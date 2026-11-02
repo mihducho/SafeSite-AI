@@ -517,3 +517,12 @@ khớp hệ thống hiện tại.
   (vector mẫu mặt của lần chạy thử bằng dòng lệnh F1).
 - Chụp lại 23 ảnh giao diện bản cuối vào `docs/anh_giao_dien/` (1920×1080, dữ liệu demo tháng 10, không commit vì có mặt người).
 - Giữ: `runs/eval` (số liệu đánh giá cho báo cáo), model, video demo, toàn bộ code và test.
+
+**2026-11-02 (theo yêu cầu của tôi): không quay bộ `cong_gia_v2`, đánh giá nhận diện bằng `cong_gia_v1`.** Khác với mục 11.2 và F4.
+- Hai người A, B: mẫu lấy từ camera cổng ngày 31/10, không lấy từ video test; điền cột `nguoi` trong `data/annotations/cong_gia_v1.csv`.
+- Người lạ: giả lập bằng cách chỉ đăng ký một người. Giữ `match_threshold` = 0,40.
+- Kết quả và giới hạn ghi ở `docs/bao_cao/06_THUC_NGHIEM.md`: số liệu chỉ từ 2 người, không đại diện cho nhiều người.
+
+**2026-11-03 (theo yêu cầu của tôi): thêm loại việc "Vắng chưa có phép" vào Việc cần xử lý.**
+- Ngày có trạng thái `vang`, trong `attendance.vang_xet_toi_da_ngay` (31) ngày gần nhất đến hôm qua, chưa được xác nhận. Quy tắc: `docs/LOGIC_CHAM_CONG.md` mục 12.3, 14.2.
+- Không đổi cấu trúc CSDL: xác nhận lưu bằng dòng nhật ký `xac_nhan_vang`. Ngày đã xác nhận vẫn tính là vắng.

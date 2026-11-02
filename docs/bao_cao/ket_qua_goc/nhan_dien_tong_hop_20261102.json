@@ -1,0 +1,447 @@
+{
+ "thu_muc": {
+  "AB": "20261102_184745_khuon_mat",
+  "A": "20261102_184916_khuon_mat",
+  "B": "20261102_185045_khuon_mat"
+ },
+ "so_video_tinh": {
+  "AB": 34,
+  "khong_xet": 9,
+  "nguoi": {
+   "B": 14,
+   "A": 20
+  }
+ },
+ "sweep_AB": [
+  {
+   "nguong": 0.3,
+   "dung": 34,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.35,
+   "dung": 34,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.4,
+   "dung": 34,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.45,
+   "dung": 33,
+   "nham": 0,
+   "khong_nhan_ra": 1,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 0.9705882352941176
+  },
+  {
+   "nguong": 0.5,
+   "dung": 27,
+   "nham": 0,
+   "khong_nhan_ra": 7,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 0.7941176470588235
+  },
+  {
+   "nguong": 0.55,
+   "dung": 20,
+   "nham": 0,
+   "khong_nhan_ra": 14,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 0.5882352941176471
+  },
+  {
+   "nguong": 0.6,
+   "dung": 10,
+   "nham": 0,
+   "khong_nhan_ra": 24,
+   "la_tu_choi_dung": 0,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 34,
+   "so_luot_nguoi_la": 0,
+   "ty_le_dung": 0.29411764705882354
+  }
+ ],
+ "sweep_chi_A": [
+  {
+   "nguong": 0.3,
+   "dung": 20,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 13,
+   "la_bi_nhan_nham": 1,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.35,
+   "dung": 20,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 14,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.4,
+   "dung": 20,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 14,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.45,
+   "dung": 20,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 14,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.5,
+   "dung": 20,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 14,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.55,
+   "dung": 18,
+   "nham": 0,
+   "khong_nhan_ra": 2,
+   "la_tu_choi_dung": 14,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 0.9
+  },
+  {
+   "nguong": 0.6,
+   "dung": 10,
+   "nham": 0,
+   "khong_nhan_ra": 10,
+   "la_tu_choi_dung": 14,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 20,
+   "so_luot_nguoi_la": 14,
+   "ty_le_dung": 0.5
+  }
+ ],
+ "sweep_chi_B": [
+  {
+   "nguong": 0.3,
+   "dung": 14,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 15,
+   "la_bi_nhan_nham": 5,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.35,
+   "dung": 14,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 19,
+   "la_bi_nhan_nham": 1,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.4,
+   "dung": 14,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "la_tu_choi_dung": 20,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 1.0
+  },
+  {
+   "nguong": 0.45,
+   "dung": 13,
+   "nham": 0,
+   "khong_nhan_ra": 1,
+   "la_tu_choi_dung": 20,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 0.9285714285714286
+  },
+  {
+   "nguong": 0.5,
+   "dung": 7,
+   "nham": 0,
+   "khong_nhan_ra": 7,
+   "la_tu_choi_dung": 20,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 0.5
+  },
+  {
+   "nguong": 0.55,
+   "dung": 2,
+   "nham": 0,
+   "khong_nhan_ra": 12,
+   "la_tu_choi_dung": 20,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 0.14285714285714285
+  },
+  {
+   "nguong": 0.6,
+   "dung": 0,
+   "nham": 0,
+   "khong_nhan_ra": 14,
+   "la_tu_choi_dung": 20,
+   "la_bi_nhan_nham": 0,
+   "so_luot_nguoi_da_dang_ky": 14,
+   "so_luot_nguoi_la": 20,
+   "ty_le_dung": 0.0
+  }
+ ],
+ "diem": {
+  "cung_nguoi": {
+   "n": 34,
+   "tb": 0.558,
+   "min": 0.432,
+   "max": 0.647,
+   "tv": 0.555
+  },
+  "khac_nguoi_khi_ca_2_dang_ky": {
+   "n": 34,
+   "tb": 0.27,
+   "min": 0.178,
+   "max": 0.35,
+   "tv": 0.268
+  },
+  "nguoi_la_chi_1_dang_ky": {
+   "n": 34,
+   "tb": 0.27,
+   "min": 0.178,
+   "max": 0.35,
+   "tv": 0.268
+  },
+  "cung_nguoi_A": {
+   "n": 20,
+   "tb": 0.6,
+   "min": 0.525,
+   "max": 0.647,
+   "tv": 0.604
+  },
+  "cung_nguoi_B": {
+   "n": 14,
+   "tb": 0.497,
+   "min": 0.432,
+   "max": 0.553,
+   "tv": 0.497
+  }
+ },
+ "phan_bo": [
+  {
+   "khoang": "0.0–0.1",
+   "cung_nguoi": 0,
+   "khac_nguoi": 0,
+   "nguoi_la": 0
+  },
+  {
+   "khoang": "0.1–0.2",
+   "cung_nguoi": 0,
+   "khac_nguoi": 2,
+   "nguoi_la": 2
+  },
+  {
+   "khoang": "0.2–0.3",
+   "cung_nguoi": 0,
+   "khac_nguoi": 26,
+   "nguoi_la": 26
+  },
+  {
+   "khoang": "0.3–0.4",
+   "cung_nguoi": 0,
+   "khac_nguoi": 6,
+   "nguoi_la": 6
+  },
+  {
+   "khoang": "0.4–0.5",
+   "cung_nguoi": 7,
+   "khac_nguoi": 0,
+   "nguoi_la": 0
+  },
+  {
+   "khoang": "0.5–0.6",
+   "cung_nguoi": 17,
+   "khac_nguoi": 0,
+   "nguoi_la": 0
+  },
+  {
+   "khoang": "0.6–0.7",
+   "cung_nguoi": 10,
+   "khac_nguoi": 0,
+   "nguoi_la": 0
+  },
+  {
+   "khoang": "0.7–0.8",
+   "cung_nguoi": 0,
+   "khac_nguoi": 0,
+   "nguoi_la": 0
+  },
+  {
+   "khoang": "0.8–0.9",
+   "cung_nguoi": 0,
+   "khac_nguoi": 0,
+   "nguoi_la": 0
+  }
+ ],
+ "khoang_cach": {
+  "cung_thap_nhat": 0.432,
+  "khac_cao_nhat": 0.35,
+  "la_cao_nhat": 0.35
+ },
+ "theo_mu": [
+  {
+   "nhom": "Có mũ bảo hộ",
+   "dieu_kien": "du_do, mu_trang, ao_cam, ao_xanh, thieu_ao",
+   "so_luot": 16,
+   "dung": 16,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "diem": {
+    "n": 16,
+    "tb": 0.537,
+    "min": 0.432,
+    "max": 0.637,
+    "tv": 0.524
+   }
+  },
+  {
+   "nhom": "Không mũ",
+   "dieu_kien": "thieu_mu, thieu_ca_hai",
+   "so_luot": 7,
+   "dung": 7,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "diem": {
+    "n": 7,
+    "tb": 0.602,
+    "min": 0.514,
+    "max": 0.647,
+    "tv": 0.616
+   }
+  },
+  {
+   "nhom": "Mũ lưỡi trai",
+   "dieu_kien": "mu_luoi_trai",
+   "so_luot": 4,
+   "dung": 4,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "diem": {
+    "n": 4,
+    "tb": 0.589,
+    "min": 0.554,
+    "max": 0.629,
+    "tv": 0.585
+   }
+  },
+  {
+   "nhom": "Mũ bảo hiểm xe máy",
+   "dieu_kien": "mubaohiem",
+   "so_luot": 4,
+   "dung": 4,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "diem": {
+    "n": 4,
+    "tb": 0.571,
+    "min": 0.549,
+    "max": 0.598,
+    "tv": 0.568
+   }
+  },
+  {
+   "nhom": "Nón lá",
+   "dieu_kien": "non_la",
+   "so_luot": 3,
+   "dung": 3,
+   "nham": 0,
+   "khong_nhan_ra": 0,
+   "diem": {
+    "n": 3,
+    "tb": 0.506,
+    "min": 0.454,
+    "max": 0.553,
+    "tv": 0.512
+   }
+  }
+ ],
+ "sai_o_040": [],
+ "la_bi_nhan_nham_040": [],
+ "bao_ho": {
+  "AB": {
+   "truoc": 39,
+   "sau": 41,
+   "tong": 43
+  },
+  "A": {
+   "truoc": 39,
+   "sau": 41,
+   "tong": 43
+  },
+  "B": {
+   "truoc": 39,
+   "sau": 41,
+   "tong": 43
+  }
+ },
+ "so_khung_tb": 10.0
+}

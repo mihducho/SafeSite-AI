@@ -25,6 +25,9 @@ data/*.db-wal
 data/*.db-shm
 # Anh chup man hinh giao dien: co hinh camera, anh mat nguoi that -> chi de tren may
 docs/anh_giao_dien/
+docs/bao_cao/anh/
+bao_cao_tai_lieu.zip
+bao_cao_tai_lieu_v2.zip
 data/eval/*
 !data/eval/.gitkeep
 !data/eval/dap_an.csv
