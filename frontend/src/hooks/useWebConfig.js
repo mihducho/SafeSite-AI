@@ -19,5 +19,6 @@ export function useWebConfig() {
     pageSize: data?.so_dong_trang ?? 20,
     maxUploadMb: data?.tai_len_toi_da_mb ?? 10,
     nguongGiaiTrinh: data?.nguong_giai_trinh_phut ?? 15,   // đi muộn / về sớm không phép quá số phút này -> Việc cần xử lý
+    vangXetToiDa: data?.vang_xet_toi_da_ngay ?? 31,        // ngày vắng trong số ngày gần nhất này -> Việc cần xử lý
   }
 }

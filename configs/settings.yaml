@@ -102,6 +102,7 @@ attendance:
   dung_sai_phep_phut: 15      # phep ve som / di muon: ra truoc gio duoc phep (vao sau gio du kien) toi da 15 phut van la co phep
   nguong_can_giai_trinh_phut: 15  # di muon / ve som KHONG phep hon 15 phut -> vao danh sach "Viec can xu ly"
   phep_toi_da_truoc_ngay: 30  # tao phep cho ngay trong tuong lai toi da 30 ngay
+  vang_xet_toi_da_ngay: 31    # ngay vang chua co phep vao "Viec can xu ly" neu trong 31 ngay gan nhat (den hom qua); 0 = tat
   default_shift:              # ca mac dinh tao boi seed_demo.py (bang shifts); sua o trang Cau hinh ca
     name: Ca hành chính
     start: "07:00"

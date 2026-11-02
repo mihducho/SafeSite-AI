@@ -346,12 +346,26 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
 - **Test:** P1–P9, `test_huy_phep_va_kiem_tra`, `test_bao_cao_thang_tach_co_phep_khong_phep`. **Ví dụ:** [KB 33], [KB 34], [KB 35].
 
 ### 12.3. Xác nhận không phép
-`POST /api/viec-can-xu-ly/xac-nhan-khong-phep` {attendance_id, ly_do?}:
+`POST /api/viec-can-xu-ly/xac-nhan-khong-phep` có hai cách gọi, lý do đều không bắt buộc.
+
+**Ngày đi muộn / về sớm:** {attendance_id, ly_do?} (hàm `xac_nhan_khong_phep`):
 - đặt `attendance.da_xac_nhan_khong_phep`;
 - ghi nhật ký `xac_nhan_khong_phep`;
 - ngày đó rời khỏi Việc cần xử lý.
 
-Test: `test_xac_nhan_khong_phep_roi_khoi_danh_sach`.
+**Ngày vắng:** {worker_id, ngay, ly_do?} (hàm `xac_nhan_vang`, chạy dưới `khoa_cong_nhan`):
+- ngày vắng thường không có dòng `attendance`, nên **không** dùng cờ ở trên và **không** tạo dòng `attendance` rỗng;
+- cách lưu duy nhất là một dòng `nhat_ky_cham_cong`: `hanh_dong = xac_nhan_vang`, `worker_id`, `ngay`, `attendance_id = NULL`, `ly_do`, `user_id`. Ngày đã có dòng này là đã xác nhận. **Không đổi cấu trúc CSDL;**
+- ngày **vẫn là `vang`**, ngày công 0, bảng tháng vẫn đếm là vắng; chỉ rời khỏi danh sách;
+- từ chối (lỗi 400, không ghi nhật ký), xét theo thứ tự:
+  - trạng thái ngày khác `vang`: `Ngày {dd/mm/yyyy} không phải ngày vắng (đang là: {trạng thái}), không xác nhận được`;
+  - đã xác nhận: `Ngày {dd/mm/yyyy} đã được xác nhận vắng không phép`;
+  - ngoài cửa sổ xét (mục 14.2): `Ngày {dd/mm/yyyy} nằm ngoài khoảng xét vắng ({từ} – {đến})`;
+- thiếu cả `attendance_id` lẫn `worker_id` + `ngay`: `Cần gửi attendance_id, hoặc worker_id và ngay`.
+
+Xác nhận được giữ lại khi ngày đổi trạng thái rồi quay về: đã xác nhận, sau đó thêm phép nghỉ cả ngày rồi huỷ phép, thì mục **không** hiện lại.
+
+Test: `test_xac_nhan_khong_phep_roi_khoi_danh_sach`, V6, V7, V9, V11. **Ví dụ:** [KB 36].
 
 ---
 
@@ -392,7 +406,20 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
 - `thieu_gio_ra`: ngày có phiên thiếu giờ ra.
 - `di_muon_khong_phep`: muộn > `nguong_can_giai_trinh_phut` (15), không phép, chưa xác nhận.
 - `ve_som_khong_phep`: tương tự, và **chỉ khi ca của ngày đó đã kết thúc**, không phải ngày cho nghỉ việc.
+- `vang_khong_phep`: mô tả `Vắng cả ngày, chưa có phép`, `attendance_id` thường null (khác null khi mọi phiên của ngày đã bị huỷ). Vào danh sách khi **đủ cả**:
+  1. trạng thái ngày do `trang_thai_ngay` tính ra (mục 10) là `vang`; hàm này đã tự loại ngày có phiên, nghỉ tuần, có phép nghỉ cả ngày, ngoài thời gian làm việc, hôm nay (`chua_vao`), tương lai (`chua_den`);
+  2. ngày nằm trong cửa sổ từ `hôm nay − vang_xet_toi_da_ngay` (31) đến **hôm qua**; đặt 0 là tắt loại việc này;
+  3. chưa có dòng nhật ký `xac_nhan_vang` (mục 12.3).
+
+  Công nhân chưa đăng ký khuôn mặt vẫn xét bình thường. Công nhân xét: đang làm, cộng người nghỉ việc từ đầu cửa sổ trở đi.
+- **Cách xử lý ngày vắng:**
+  - thêm phép nghỉ cả ngày: ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**;
+  - xác nhận không phép (mục 12.3);
+  - mở ngày công và thêm phiên: ngày có phiên nên rời danh sách.
+- **Hiệu năng:** API này được gọi ở mọi trang (số trên menu), nên phiên, phép, nhật ký xác nhận của cả cửa sổ được đọc bằng các truy vấn gộp; mỗi công nhân × mỗi ngày chỉ còn tính trong bộ nhớ. Số truy vấn không tăng theo số công nhân và số ngày (V12). `selectinload` của SQLAlchemy gộp 500 khoá một lần, nên trên 500 dòng công mỗi 500 dòng thêm một truy vấn nạp phiên. Thời gian đo: `docs/bao_cao/05_KIEM_THU.md` mục 6.
 - Báo nhầm (Q17) chưa có.
+
+Test: V1–V5, V8–V10, V12. **Ví dụ:** [KB 36].
 
 ### 14.3. Bảng công ngày / tháng / Excel
 
@@ -403,6 +430,7 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
 - **Bảng công tháng** (`GET /api/bang-cong/thang`):
   - `ngay` giữ như cũ (chỉ các ngày có dòng công);
   - **mới** `trang_thai_ngay` {ngày: mã} cho **mọi ngày** trong tháng;
+  - **mới** `da_xac_nhan_vang` [các ngày]: ngày vắng đã xác nhận không phép, chỉ để hiện trên ô ngày; vẫn đếm là vắng;
   - cột tổng: `so_ngay_cong` (theo quy tắc mục 10), `tong_phut`, `so_lan_muon`, và các cột mới `so_lan_muon_khong_phep`, `so_lan_muon_co_phep`, `so_lan_ve_som_khong_phep`, `so_lan_ve_som_co_phep`, `so_ngay_nghi_phep`, `so_ngay_vang`, `so_ngay_thieu_gio_ra`, `tong_phut_ra_ngoai`, `tong_phut_cong_tac`, `tong_phut_phep_tinh_cong`, `tong_cong_quy_doi`.
 - **Excel:**
   - sheet "Bang cong": giữ vị trí các cột ngày, thêm 14 cột tổng (từ "Số ngày công" tới "Công quy đổi", có "Giờ phép tính công");
@@ -447,6 +475,7 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
 | `attendance.dung_sai_phep_phut` | 15 | settings.yaml | phép về sớm / đi muộn, lời nhắc lúc ra (6, 7) |
 | `attendance.nguong_can_giai_trinh_phut` | 15 | settings.yaml | Việc cần xử lý, lời nhắc lúc ra (7, 14) |
 | `attendance.phep_toi_da_truoc_ngay` | 30 | settings.yaml | tạo phép trước (12.2) |
+| `attendance.vang_xet_toi_da_ngay` | 31 (0 = tắt) | settings.yaml | cửa sổ xét "Vắng chưa có phép" (12.3, 14.2) |
 | `attendance.default_shift.*` (gồm `phut_chong_trung` 10) | 07:00–17:00, nghỉ 11:30 / 60, ân hạn 5, vào sớm 60, chống trùng 10 | settings.yaml | chỉ khi `seed_demo.py` tạo ca |
 | `shifts.*` | như trên | CSDL, trang Cấu hình ca | mọi phép tính; được **chép vào dòng công** lúc tạo |
 | `shifts.phut_chong_trung` | 10 (sửa 1–120) | CSDL, `PATCH /api/ca-lam` | chống trùng (3.5) |
@@ -460,7 +489,7 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
 
 ## 17. Độ phủ test
 
-Tổng cộng **324 test**, đạt trên **SQLite** và **MariaDB** (`test_safegate`).
+Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safegate`), chạy ngày 02/11/2026.
 
 | Nhóm | Test |
 |---|---|
@@ -472,9 +501,29 @@ Tổng cộng **324 test**, đạt trên **SQLite** và **MariaDB** (`test_safeg
 | Thời điểm lượt | T23 (worker + GateService) |
 | Tổng quan, tháng, Excel | T24, T25, `BaoCaoTest`, `test_bang_cong_thang_va_excel` |
 | Phép | P1–P9, huỷ phép, xác nhận không phép, tách có / không phép trong báo cáo tháng |
+| Vắng chưa có phép | V1–V12 (`tests/test_vang_chua_phep.py`), xem bảng dưới |
 | Ca: chép giờ ca, sửa ca | `test_sua_ca_khong_doi_so_lieu_ngay_cu`, `test_sua_ca_lam_kiem_tra_va_tinh_lai_hom_nay` |
 | API mới, CSDL cũ thiếu cột | `ApiV2Test` |
 | Giao diện hiện tại (Playwright, bản build giao diện v2) | đạt trên máy chủ thử của nhánh này |
+
+**V1–V12** (thời điểm giả lập, hôm nay 14/10/2026, ca mẫu 07:00–17:00, nghỉ tuần Chủ nhật):
+
+| Mã | Tình huống | Kết quả |
+|---|---|---|
+| V1 | Có công 12/10, không có gì 13/10 | 13/10 có mục `vang_khong_phep`, 12/10 không; số ở Tổng quan tính cả loại mới |
+| V2 | 11/10 là Chủ nhật, không đi làm | Không có mục |
+| V3 | 13/10 có phép nghỉ cả ngày | Không có mục, `nghi_phep` |
+| V4 | Ngày trước `ngay_vao_lam`, sau `ngay_nghi_viec` | Không có mục |
+| V5 | Hôm nay chưa có phiên | Không có mục, `chua_vao` |
+| V6 | Xác nhận không phép 13/10 | Rời danh sách; vẫn `vang`, ngày công 0; bảng tháng đếm 1 ngày vắng; đúng 1 dòng `xac_nhan_vang`; không tạo dòng `attendance` |
+| V7 | Xác nhận lần hai, ngày không phải vắng, ngày ngoài cửa sổ | Từ chối bằng câu tiếng Việt, API trả 400, không ghi nhật ký |
+| V8 | Thêm phiên thủ công 07:00–17:00 cho 13/10 | Rời danh sách, `du_cong` |
+| V9 | Thêm rồi huỷ phép nghỉ cả ngày | Chưa xác nhận: mục hiện lại. Đã xác nhận: không hiện lại |
+| V10 | Ngày vắng cũ hơn cửa sổ | Không có mục; vẫn là `vang` trong bảng công; tham số quyết định đúng biên |
+| V11 | API kiểu cũ {attendance_id} | Hoạt động như trước |
+| V12 | 20 công nhân × 31 ngày | Số truy vấn bằng với 2 công nhân × 7 ngày, tối đa 15 |
+
+**Test cũ không xét loại việc mới:** `app_helpers.SETTINGS` đặt `vang_xet_toi_da_ngay = 0`, vì công nhân trong test vào làm từ 01/01/2026 nên ngày nào cũng là ngày vắng. Khi đặt 31, đúng 9 test cũ so danh sách chính xác sẽ khác kết quả, và phần khác chỉ là các mục `vang_khong_phep` thêm vào (đã chạy kiểm tra ngày 02/11/2026). Thân các test cũ không sửa. Kịch bản 1–35 của `scripts/kich_ban_cham_cong.py` cũng đặt 0; kịch bản 36 dùng giá trị của `settings.yaml`.
 
 **Test cũ đã sửa có chủ đích** (hành vi thay đổi theo quy tắc mới):
 
@@ -548,6 +597,7 @@ Tổng cộng **324 test**, đạt trên **SQLite** và **MariaDB** (`test_safeg
 
 - Chạy bằng `.venv\Scripts\python.exe scripts\kich_ban_cham_cong.py`.
 - Ngày chính là Thứ Hai 02/11/2026. Mỗi kịch bản dùng một CSDL SQLite mới trong bộ nhớ; [KB 23] dùng tệp SQLite tạm.
+- [KB 1]–[KB 35] là bản chạy ngày 31/10, đặt `vang_xet_toi_da_ngay = 0` để danh sách chỉ hiện việc của ngày đang minh hoạ; chạy lại ngày 03/11/2026 vẫn giống hệt. [KB 36] thêm ngày 03/11/2026, dùng giá trị của `settings.yaml`.
 - Mỗi lần chạy lại, kết quả giống hệt, **trừ [KB 23]**: thread nào thắng là ngẫu nhiên. Luôn 1 `ghi_vao` + 1 `bo_qua_trung`, nhưng số lần mỗi bên thắng thay đổi.
 
 ```
@@ -1076,5 +1126,24 @@ Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_
   → BẢNG CÔNG CN003 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: ĐI MUỘN CÓ PHÉP (di_muon_co_phep), ngày công 1, công quy đổi 1.0
       vào 08:50 | ra 17:00 | muộn 110 | về sớm 0 | làm 430 phút (7:10) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 110 | thiếu giờ ra: không
       phiên: 08:50–17:00 (dong, vào tu_dong, ra tu_dong)
+  (không có gì bất thường)
+
+=== #36. Nghỉ không báo 1 ngày → Việc cần xử lý → xác nhận không phép → biến mất, bảng tháng vẫn đếm vắng (V1, V6, V7) ===
+  [02/11 07:00:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Xin chào Nguyễn Văn An. Đã ghi giờ vào 07:00"
+                ↳ bảng công CN001 02/11: phiên [07:00–– mo] · muộn 0 · về sớm 0 · làm 0 · ra ngoài 0
+  [02/11 17:00:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng ra  | ghi_ra       | XANH: "Tạm biệt Nguyễn Văn An. Đã ghi giờ ra 17:00"
+                ↳ bảng công CN001 02/11: phiên [07:00–17:00 dong] · muộn 0 · về sớm 0 · làm 540 · ra ngoài 0
+  (ngày 03/11 không có lượt nào, không báo, không có phép; xem lúc 04/11 12:00)
+  → BẢNG CÔNG CN001 ngày 03/11 (Thứ Ba), xem lúc 04/11 12:00: VẮNG (vang), ngày công 0, công quy đổi 0.0
+      vào – | ra – | muộn 0 | về sớm 0 | làm 0 phút (0:00) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: không
+  → VIỆC CẦN XỬ LÝ (lúc 04/11 12:00): CN001 2026-11-03 Vắng cả ngày, chưa có phép
+  → BẢNG CÔNG THÁNG 11: số ngày vắng 1 | số ngày công 1 | ngày vắng đã xác nhận []
+  [04/11 12:00] XÁC NHẬN VẮNG KHÔNG PHÉP ngày 03/11 (lần 1) → chấp nhận
+  [04/11 12:00] XÁC NHẬN VẮNG KHÔNG PHÉP ngày 03/11 (lần 2) → TỪ CHỐI: Ngày 03/11/2026 đã được xác nhận vắng không phép
+  → VIỆC CẦN XỬ LÝ (lúc 04/11 12:00): không có
+  → BẢNG CÔNG THÁNG 11: số ngày vắng 1 | số ngày công 1 | ngày vắng đã xác nhận [3]
+  → BẢNG CÔNG CN001 ngày 03/11 (Thứ Ba), xem lúc 04/11 12:00: VẮNG (vang), ngày công 0, công quy đổi 0.0
+      vào – | ra – | muộn 0 | về sớm 0 | làm 0 phút (0:00) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: không
+  → NHẬT KÝ: 04/11 12:00 xac_nhan_vang: – → vắng cả ngày, không phép | lý do "Xác nhận không phép" | người sửa 1
   (không có gì bất thường)
 ```

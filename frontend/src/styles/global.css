@@ -409,7 +409,7 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
 
 /* ─── Segmented Control ───────────────────────────────────────────────────── */
 .segmented {
-  display: inline-flex; background: var(--surface-soft); border: 1px solid var(--border);
+  display: inline-flex; flex-wrap: wrap; max-width: 100%; background: var(--surface-soft); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 2px; gap: 2px;
 }
 .segmented button {

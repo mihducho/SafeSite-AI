@@ -200,7 +200,8 @@ class Phep(Base):
 
 class NhatKyChamCong(Base):
     """Nhat ky moi thao tac tay tren bang cong: them_phien / sua_vao / sua_ra / huy_phien / dong_khi_nghi_viec /
-    them_phep / huy_phep / xac_nhan_khong_phep. gia_tri_cu / gia_tri_moi: chu de doc (vd "07:00:00")."""
+    them_phep / huy_phep / xac_nhan_khong_phep / xac_nhan_vang. gia_tri_cu / gia_tri_moi: chu de doc (vd "07:00:00").
+    xac_nhan_vang: cach luu duy nhat cua "xac nhan vang khong phep" (ngay vang thuong khong co dong attendance)."""
     __tablename__ = "nhat_ky_cham_cong"
     id: Mapped[int] = mapped_column(primary_key=True)
     worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE"), index=True)

@@ -10,10 +10,10 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import DANG_LAM, Attendance, AttendanceSegment, Phep, PpeCheck, Shift, Worker
+from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, Phep, PpeCheck, Shift, Worker
 from app.services import tinh_cong as tc
-from app.services.cham_cong import (GHI_VAO, ca_mac_dinh, gio_ca_ngay, gio_phut, khoang_ngay, mui_gio, ngay_cong,
-                                    phep_cua_ngay, tinh_tu_du_lieu)
+from app.services.cham_cong import (GHI_VAO, XAC_NHAN_VANG, ca_mac_dinh, cua_so_vang, gio_ca_ngay, gio_phut, khoang_ngay,
+                                    mui_gio, ngay_cong, phep_cua_ngay, tinh_tu_du_lieu)
 from app.services.luot import DO, VANG, XANH, phan_loai_luot
 from app.services.phep import TEN_LOAI, mo_ta
 from src.checkpoint.evaluate import DAT, KHONG_DAT
@@ -83,6 +83,12 @@ def _phep(db: Session, tu: date, den: date) -> dict[tuple[int, date], list[Phep]
     return out
 
 
+def _da_xac_nhan_vang(db: Session, tu: date, den: date) -> set[tuple[int, date]]:
+    """Cac (cong nhan, ngay) trong khoang da co dong nhat ky xac_nhan_vang."""
+    return {tuple(r) for r in db.execute(select(NhatKyChamCong.worker_id, NhatKyChamCong.ngay).where(
+        NhatKyChamCong.hanh_dong == XAC_NHAN_VANG, NhatKyChamCong.ngay >= tu, NhatKyChamCong.ngay <= den))}
+
+
 def _workers_for(db: Session, worker_ids_with_rows, tu: date, team_id: int | None = None):
     """Cong nhan dang lam + cong nhan da nghi co cong trong khoang dang xem hoac nghi viec tu ngay `tu` tro di."""
     q = select(Worker).where(or_(Worker.status == DANG_LAM, Worker.id.in_(list(worker_ids_with_rows) or [-1]),
@@ -121,11 +127,12 @@ def chi_tiet_ngay(db: Session, worker: Worker, ngay: date, att_cfg: dict, now: d
 
 def bang_cong_thang(db: Session, nam: int, thang: int, att_cfg: dict, now: datetime, team_id: int | None = None) -> dict:
     """Bang cong 1 thang: moi cong nhan 1 dong. "ngay": o cua cac ngay CO dong cong (nhu truoc); "trang_thai_ngay":
-    trang thai MOI ngay trong thang (vang, nghi tuan, chua den...); cac cot tong."""
+    trang thai MOI ngay trong thang (vang, nghi tuan, chua den...); cac cot tong; "da_xac_nhan_vang": cac ngay vang da
+    duoc xac nhan khong phep (van dem la vang, chi de hien tren o ngay)."""
     shift = ca_mac_dinh(db)
     so_ngay = calendar.monthrange(nam, thang)[1]
     tu, den = date(nam, thang, 1), date(nam, thang, so_ngay)
-    rows, pheps = _bang_cong(db, tu, den, shift.id), _phep(db, tu, den)
+    rows, pheps, xac_nhan = _bang_cong(db, tu, den, shift.id), _phep(db, tu, den), _da_xac_nhan_vang(db, tu, den)
     ds = []
     for w in _workers_for(db, {wid for wid, _ in rows}, tu, team_id):
         cells, trang_thai = {}, {}
@@ -156,7 +163,9 @@ def bang_cong_thang(db: Session, nam: int, thang: int, att_cfg: dict, now: datet
             tong["so_ngay_vang"] += r["trang_thai_ngay"] == tc.TT_VANG
             tong["so_ngay_thieu_gio_ra"] += r["trang_thai_ngay"] == tc.TT_THIEU_GIO_RA
         ds.append({"worker_id": w.id, "ma": w.code, "ho_ten": w.full_name, "to_doi": w.team.name if w.team else None,
-                   "ngay": cells, "trang_thai_ngay": trang_thai, **tong, "tong_cong_quy_doi": round(cong_quy_doi, 2)})
+                   "ngay": cells, "trang_thai_ngay": trang_thai, **tong, "tong_cong_quy_doi": round(cong_quy_doi, 2),
+                   "da_xac_nhan_vang": [d for d, tt in trang_thai.items()
+                                        if tt == tc.TT_VANG and (w.id, date(nam, thang, d)) in xac_nhan]})
     return {"thang": f"{nam:04d}-{thang:02d}", "so_ngay": so_ngay, "ca": shift.name, "ds": ds}
 
 
@@ -233,14 +242,41 @@ def excel_bang_cong_thang(data: dict) -> bytes:
 
 # --- Viec can xu ly (Q9, Q14, Q21) ---
 TEN_VIEC = {"thieu_gio_ra": "Thiếu giờ ra", "di_muon_khong_phep": "Đi muộn chưa có phép",
-            "ve_som_khong_phep": "Về sớm chưa có phép"}
+            "ve_som_khong_phep": "Về sớm chưa có phép", "vang_khong_phep": "Vắng chưa có phép"}
+
+
+def _viec_vang(db: Session, att_cfg: dict, now: datetime) -> list[dict]:
+    """Ngay ma ham trang thai tinh ra la vang, trong cua so xet, chua "xac nhan khong phep". API nay goi o moi trang:
+    doc ca cua so bang vai truy van gop, moi cong nhan x moi ngay chi con tinh trong bo nho."""
+    tu, den = cua_so_vang(att_cfg, now)
+    if tu > den:
+        return []
+    shift = ca_mac_dinh(db)
+    rows, pheps, xac_nhan = _bang_cong(db, tu, den, shift.id), _phep(db, tu, den), _da_xac_nhan_vang(db, tu, den)
+    ngays = [tu + timedelta(days=i) for i in range((den - tu).days + 1)]
+    out = []
+    for w in _workers_for(db, (), tu):
+        for ngay in ngays:
+            if (w.id, ngay) in xac_nhan:
+                continue
+            a = rows.get((w.id, ngay))
+            th = tinh_tu_du_lieu(w, ngay, a, list(a.segments) if a else [], pheps.get((w.id, ngay), []), shift, att_cfg, now)
+            if th.trang_thai_ngay == tc.TT_VANG:
+                out.append({"loai": "vang_khong_phep", "ten_loai": TEN_VIEC["vang_khong_phep"],
+                            "attendance_id": a.id if a else None,  # thuong null; co khi moi phien cua ngay da bi huy
+                            "worker_id": w.id, "ma": w.code, "ho_ten": w.full_name, "ngay": ngay.isoformat(),
+                            "mo_ta": "Vắng cả ngày, chưa có phép", "phut": None, "gio_vao": None, "gio_ra": None,
+                            "segment_id": None, "phien_vao": None})
+    return out
 
 
 def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime) -> list[dict]:
     """Cac ngay can can bo xu ly: co phien thieu gio ra (chua tinh ngay cong); di muon / ve som KHONG phep qua
-    attendance.nguong_can_giai_trinh_phut chua "xac nhan khong phep" (ve som chi xet khi ca ngay do da ket thuc)."""
+    attendance.nguong_can_giai_trinh_phut chua "xac nhan khong phep" (ve som chi xet khi ca ngay do da ket thuc);
+    vang ca ngay chua co phep (_viec_vang)."""
     tz, nguong = mui_gio(att_cfg), att_cfg["nguong_can_giai_trinh_phut"]
-    out = []
+    out = _viec_vang(db, att_cfg, now)
+    nap = (selectinload(Attendance.segments), selectinload(Attendance.worker), selectinload(Attendance.shift))
 
     def item(a: Attendance, loai: str, mo_ta_viec: str, phut: int | None = None) -> dict:
         thieu = next((s for s in sorted(a.segments, key=lambda s: s.vao_at) if s.trang_thai == tc.THIEU_GIO_RA), None)
@@ -251,17 +287,18 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime) -> list[dict]:
                 "segment_id": thieu.id if loai == "thieu_gio_ra" and thieu else None,
                 "phien_vao": gio_phut(thieu.vao_at, tz) if loai == "thieu_gio_ra" and thieu else None}
 
-    thieu = db.scalars(select(Attendance).options(selectinload(Attendance.segments)).where(
+    thieu = db.scalars(select(Attendance).options(*nap).where(
         Attendance.id.in_(select(AttendanceSegment.attendance_id).where(AttendanceSegment.trang_thai == tc.THIEU_GIO_RA))
     )).all()
     for a in thieu:
         vao = [gio_phut(s.vao_at, tz) for s in a.segments if s.trang_thai == tc.THIEU_GIO_RA]
         out.append(item(a, "thieu_gio_ra", f"Phiên vào {', '.join(vao)} chưa có giờ ra"))
-    nghi_van = db.scalars(select(Attendance).options(selectinload(Attendance.segments)).where(
+    nghi_van = db.scalars(select(Attendance).options(*nap).where(
         or_(Attendance.late_minutes > nguong, Attendance.early_leave_minutes > nguong),
         Attendance.da_xac_nhan_khong_phep.is_(False))).all()
+    pheps = _phep(db, min(a.work_date for a in nghi_van), max(a.work_date for a in nghi_van)) if nghi_van else {}
     for a in nghi_van:
-        th = tinh_tu_du_lieu(a.worker, a.work_date, a, list(a.segments), phep_cua_ngay(db, a.worker_id, a.work_date),
+        th = tinh_tu_du_lieu(a.worker, a.work_date, a, list(a.segments), pheps.get((a.worker_id, a.work_date), []),
                              a.shift, att_cfg, now)
         if not th.can_giai_trinh:
             continue

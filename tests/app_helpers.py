@@ -45,7 +45,8 @@ SETTINGS["face"].update(min_samples=3, max_samples=10, match_threshold=0.40, mat
                         min_face_px=50, enroll_long_side=1280)
 SETTINGS["attendance"].update(missing_checkout_hours=4, quet_thieu_gio_ra_phut=5, timezone="Asia/Ho_Chi_Minh",
                               ngay_nghi_tuan=["chu_nhat"], dung_sai_phep_phut=15, nguong_can_giai_trinh_phut=15,
-                              phep_toi_da_truoc_ngay=30)
+                              phep_toi_da_truoc_ngay=30,
+                              vang_xet_toi_da_ngay=0)  # 0 = tat muc "vang": chi test V1-V12 (test_vang_chua_phep.py) bat
 SETTINGS["web"].update(page_size=20, max_page_size=200, max_upload_mb=10)
 
 

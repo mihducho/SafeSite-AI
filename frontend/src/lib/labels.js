@@ -105,6 +105,7 @@ export const NHAT_KY = {
   them_phep: 'Thêm phép',
   huy_phep: 'Huỷ phép',
   xac_nhan_khong_phep: 'Xác nhận không phép',
+  xac_nhan_vang: 'Xác nhận vắng không phép',
   bao_nham: 'Báo nhầm',
 }
 
@@ -113,6 +114,7 @@ export const VIEC = {
   thieu_gio_ra: ['Thiếu giờ ra', 'bad'],
   di_muon_khong_phep: ['Đi muộn chưa có phép', 'warn'],
   ve_som_khong_phep: ['Về sớm chưa có phép', 'warn'],
+  vang_khong_phep: ['Vắng chưa có phép', 'bad'],
 }
 
 /** Ngày nghỉ hằng tuần (Cấu hình ca): [mã, chữ ngắn, chữ đủ] */

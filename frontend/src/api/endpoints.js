@@ -77,6 +77,8 @@ export const huyPhep = (id, lyDo) => client.post(`/phep/${id}/huy`, { ly_do: lyD
 export const layViecCanXuLy = () => client.get('/viec-can-xu-ly').then(data)
 export const xacNhanKhongPhep = (attendanceId, lyDo) =>
   client.post('/viec-can-xu-ly/xac-nhan-khong-phep', { attendance_id: attendanceId, ly_do: lyDo || null }).then(data)
+export const xacNhanVang = (workerId, ngay, lyDo) =>
+  client.post('/viec-can-xu-ly/xac-nhan-khong-phep', { worker_id: workerId, ngay, ly_do: lyDo || null }).then(data)
 
 // ─── CA LÀM ────────────────────────────────────────────────────────────────────
 export const layCaLam = () => client.get('/ca-lam').then(data)

@@ -139,7 +139,8 @@ def web_config(request: Request):
             "giay_hien_ket_qua": s["web"]["gate_result_seconds"],
             "so_dong_trang": s["web"]["page_size"], "so_dong_toi_da": s["web"]["max_page_size"],
             "tai_len_toi_da_mb": s["web"]["max_upload_mb"],
-            "nguong_giai_trinh_phut": s["attendance"]["nguong_can_giai_trinh_phut"]}
+            "nguong_giai_trinh_phut": s["attendance"]["nguong_can_giai_trinh_phut"],
+            "vang_xet_toi_da_ngay": s["attendance"]["vang_xet_toi_da_ngay"]}
 
 
 # ---------- cong nhan ----------
@@ -561,23 +562,34 @@ def cancel_leave(phep_id: int, body: ReasonIn, request: Request, db: Session = D
 # ---------- viec can xu ly ----------
 @router.get("/viec-can-xu-ly", tags=["cham cong"])
 def todo_list(request: Request, db: Session = Depends(get_db)):
-    """Ngày thiếu giờ ra; ngày đi muộn / về sớm KHÔNG phép quá ngưỡng (attendance.nguong_can_giai_trinh_phut)."""
+    """Ngày thiếu giờ ra; ngày đi muộn / về sớm KHÔNG phép quá ngưỡng (attendance.nguong_can_giai_trinh_phut); ngày vắng
+    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất."""
     ds = bao_cao.viec_can_xu_ly(db, _state(request).settings["attendance"], utcnow())
     return {"tong": len(ds), "ds": ds}
 
 
 class ConfirmIn(BaseModel):
-    attendance_id: int
+    attendance_id: int | None = None  # ngay di muon / ve som
+    worker_id: int | None = None      # ngay vang (thuong khong co dong bang cong): worker_id + ngay
+    ngay: date | None = None
     ly_do: str | None = None
 
 
 @router.post("/viec-can-xu-ly/xac-nhan-khong-phep", tags=["cham cong"])
 def confirm_no_leave(body: ConfirmIn, request: Request, db: Session = Depends(get_db),
                      user: User = Depends(current_user)):
-    """Xác nhận ngày đi muộn / về sớm là KHÔNG có phép: ghi nhật ký, rời khỏi danh sách Việc cần xử lý."""
-    a = cham_cong.xac_nhan_khong_phep(db, _get(db, Attendance, body.attendance_id, "dòng bảng công"), body.ly_do, user,
-                                      _state(request).settings["attendance"])
-    return _day_json(db, a, request)
+    """Xác nhận KHÔNG có phép: ngày đi muộn / về sớm ({attendance_id}) hoặc ngày vắng ({worker_id, ngay}). Ghi nhật ký,
+    rời khỏi danh sách Việc cần xử lý; ngày vắng vẫn tính là vắng."""
+    att_cfg = _state(request).settings["attendance"]
+    if body.attendance_id is not None:
+        a = cham_cong.xac_nhan_khong_phep(db, _get(db, Attendance, body.attendance_id, "dòng bảng công"), body.ly_do, user,
+                                          att_cfg)
+        return _day_json(db, a, request)
+    if body.worker_id is None or body.ngay is None:
+        raise cham_cong.ChamCongError("Cần gửi attendance_id, hoặc worker_id và ngay")
+    w, now = _get(db, Worker, body.worker_id, "công nhân"), utcnow()
+    cham_cong.xac_nhan_vang(db, w, body.ngay, body.ly_do, user, att_cfg, now)
+    return bao_cao.chi_tiet_ngay(db, w, body.ngay, att_cfg, now)
 
 
 @router.get("/tong-quan", tags=["cham cong"])

@@ -37,6 +37,7 @@ NGOAI_GIO_VAO = "ngoai_gio_vao"
 # nhat ky
 THEM_PHIEN, SUA_VAO, SUA_RA, HUY_PHIEN = "them_phien", "sua_vao", "sua_ra", "huy_phien"
 DONG_KHI_NGHI_VIEC, XAC_NHAN_KHONG_PHEP = "dong_khi_nghi_viec", "xac_nhan_khong_phep"
+XAC_NHAN_VANG = "xac_nhan_vang"
 TRONG = "(trống)"
 
 
@@ -518,6 +519,37 @@ def xac_nhan_khong_phep(db: Session, att: Attendance, ly_do: str | None, user: U
                     ly_do=(ly_do or "").strip() or "Xác nhận không phép", user=user, now=now)
         db.commit()
     return att
+
+
+def cua_so_vang(att_cfg: dict, now: datetime) -> tuple[date, date]:
+    """Cac ngay xet "Vang chua co phep": tu hom nay - attendance.vang_xet_toi_da_ngay den hom qua (0 -> khong co ngay nao)."""
+    hom_nay = ngay_cong(now, mui_gio(att_cfg))
+    return hom_nay - timedelta(days=att_cfg["vang_xet_toi_da_ngay"]), hom_nay - timedelta(days=1)
+
+
+def xac_nhan_vang(db: Session, worker: Worker, ngay: date, ly_do: str | None, user: User, att_cfg: dict,
+                  now: datetime | None = None) -> NhatKyChamCong:
+    """Can bo xac nhan ngay vang la KHONG co phep. Chi ghi 1 dong nhat ky (attendance_id NULL, khong tao dong attendance):
+    ngay van la vang, ngay cong 0, bang thang van dem vang; chi roi khoi danh sach Viec can xu ly."""
+    now = now or utcnow()
+    tu, den = cua_so_vang(att_cfg, now)
+    with khoa_cong_nhan(db, worker.id):
+        shift = ca_mac_dinh(db)
+        att = tim_bang_cong(db, worker.id, ngay, shift.id)
+        th = tinh_tu_du_lieu(worker, ngay, att, list(att.segments) if att else [], phep_cua_ngay(db, worker.id, ngay),
+                             shift, att_cfg, now)
+        if th.trang_thai_ngay != tc.TT_VANG:
+            raise ChamCongError(f"Ngày {ngay:%d/%m/%Y} không phải ngày vắng "
+                                f"(đang là: {tc.TEN_TRANG_THAI[th.trang_thai_ngay]}), không xác nhận được")
+        if db.scalar(select(NhatKyChamCong.id).where(NhatKyChamCong.worker_id == worker.id, NhatKyChamCong.ngay == ngay,
+                                                     NhatKyChamCong.hanh_dong == XAC_NHAN_VANG).limit(1)) is not None:
+            raise ChamCongError(f"Ngày {ngay:%d/%m/%Y} đã được xác nhận vắng không phép")
+        if not tu <= ngay <= den:
+            raise ChamCongError(f"Ngày {ngay:%d/%m/%Y} nằm ngoài khoảng xét vắng ({tu:%d/%m/%Y} – {den:%d/%m/%Y})")
+        nk = ghi_nhat_ky(db, worker.id, ngay, XAC_NHAN_VANG, moi="vắng cả ngày, không phép",
+                         ly_do=(ly_do or "").strip() or "Xác nhận không phép", user=user, now=now)
+        db.commit()
+    return nk
 
 
 # --- sua ca lam (trang Cau hinh ca) ---

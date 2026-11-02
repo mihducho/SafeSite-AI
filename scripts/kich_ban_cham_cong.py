@@ -35,7 +35,7 @@ from app.db import Database  # noqa: E402
 from app.models import Attendance, FaceSample, NhatKyChamCong, PpeCheck, Shift, User, Worker  # noqa: E402
 from app.services import bao_cao, cong_nhan, phep  # noqa: E402
 from app.services.cham_cong import (ChamCongError, cham_thu_cong, danh_dau_thieu_gio_ra, mui_gio, ngay_cong,  # noqa: E402
-                                    sua_ca, sua_phien, them_phien)
+                                    sua_ca, sua_phien, them_phien, xac_nhan_vang)
 from app.services.dang_ky_mat import DangKyMat  # noqa: E402
 from app.services.luot import LuotKiemTra, xu_ly_luot  # noqa: E402
 from app.services.nhan_dien import NhanDien, vector_to_embedding  # noqa: E402
@@ -45,7 +45,9 @@ from src.config import load_settings  # noqa: E402
 from src.face.match import l2_normalize  # noqa: E402
 
 SETTINGS = load_settings()
-ATT = SETTINGS["attendance"]
+ATT_VANG = SETTINGS["attendance"]
+# Kich ban 1-35 minh hoa tung ngay: tat muc "vang" de Viec can xu ly khong lan cac ngay truoc do; kich ban 36 bat lai
+ATT = {**ATT_VANG, "vang_xet_toi_da_ngay": 0}
 TZ = mui_gio(ATT)
 NGAY = date(2026, 11, 2)  # thu Hai
 THU = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
@@ -216,9 +218,9 @@ class San:
             print(f"  → NHẬT KÝ: {n.thoi_diem.astimezone(TZ):%d/%m %H:%M} {n.hanh_dong}: {n.gia_tri_cu or '–'} → "
                   f"{n.gia_tri_moi or '–'} | lý do \"{n.ly_do}\" | người sửa {n.user_id}")
 
-    def in_viec(self, now: datetime) -> list[dict]:
+    def in_viec(self, now: datetime, att: dict = ATT) -> list[dict]:
         self.s.expire_all()
-        v = bao_cao.viec_can_xu_ly(self.s, ATT, now)
+        v = bao_cao.viec_can_xu_ly(self.s, att, now)
         print(f"  → VIỆC CẦN XỬ LÝ (lúc {now:%d/%m %H:%M}): " + ("; ".join(f"{x['ma']} {x['ngay']} {x['mo_ta']}"
                                                                       for x in v) or "không có"))
         return v
@@ -748,6 +750,32 @@ def kb35():
         k.done()
 
 
+def kb36():
+    with San() as k:
+        k.cong_nhan("CN001", "Nguyễn Văn An", tao_luc=vn(6, 0))  # vao lam 02/11: chi co 1 ngay vang de theo doi
+        k.luot(vn(7, 0))
+        k.luot(vn(17, 0))
+        vang, now = NGAY + timedelta(days=1), vn(12, 0, ngay=NGAY + timedelta(days=2))
+        print(f"  (ngày {vang:%d/%m} không có lượt nào, không báo, không có phép; xem lúc {now:%d/%m %H:%M})")
+        k.ket_qua("CN001", vang, now)
+        k.in_viec(now, ATT_VANG)
+
+        def in_thang():
+            k.s.expire_all()
+            th = bao_cao.bang_cong_thang(k.s, 2026, 11, ATT_VANG, now)["ds"][0]
+            print(f"  → BẢNG CÔNG THÁNG 11: số ngày vắng {th['so_ngay_vang']} | số ngày công {th['so_ngay_cong']} | "
+                  f"ngày vắng đã xác nhận {th['da_xac_nhan_vang']}")
+        in_thang()
+        for lan in ("lần 1", "lần 2"):
+            k.tay(f"XÁC NHẬN VẮNG KHÔNG PHÉP ngày {vang:%d/%m} ({lan})", lambda: xac_nhan_vang(
+                k.s, k.worker("CN001"), vang, None, k.admin, ATT_VANG, now=now), now)
+        k.in_viec(now, ATT_VANG)
+        in_thang()
+        k.ket_qua("CN001", vang, now)
+        k.in_nhat_ky()
+        k.done()
+
+
 KICH_BAN = [
     (1, "Vào 06:55 đạt, ra 17:00 (T1)", kb1),
     (2, "Vào 07:04 (trong ân hạn), ra 17:00 (T2) — thêm: người thứ hai vào 07:05:59 (T3)", kb2),
@@ -784,6 +812,7 @@ KICH_BAN = [
     (33, "(v2) Phép về sớm có trước / thêm sau (P1, P3)", kb33),
     (34, "(v2) Phép ra ngoài công việc 09:00–11:00 tính công (P5)", kb34),
     (35, "Phép về sớm / đi muộn có tính công và không tính công (P8, P9)", kb35),
+    (36, "Nghỉ không báo 1 ngày → Việc cần xử lý → xác nhận không phép → biến mất, bảng tháng vẫn đếm vắng (V1, V6, V7)", kb36),
 ]
 
 
