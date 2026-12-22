@@ -33,6 +33,7 @@ from sqlalchemy import func, select  # noqa: E402
 
 from app.db import Database  # noqa: E402
 from app.models import Attendance, FaceSample, NhatKyChamCong, PpeCheck, Shift, User, Worker  # noqa: E402
+from app.phien_ban_csdl import tao_bang_moi  # noqa: E402
 from app.services import bao_cao, cong_nhan, phep  # noqa: E402
 from app.services.cham_cong import (ChamCongError, cham_thu_cong, danh_dau_thieu_gio_ra, mui_gio, ngay_cong,  # noqa: E402
                                     sua_ca, sua_phien, them_phien, xac_nhan_vang)
@@ -90,7 +91,10 @@ class San:
     def __init__(self, url: str = "sqlite://"):
         self.tmp = tempfile.TemporaryDirectory()
         self.db = Database(url)
-        self.db.create_all()
+        if self.db.trong_bo_nho:
+            self.db.create_all()
+        else:  # CSDL tep / MariaDB (vd test_baocao_demo): danh dau ban Alembic moi nhat de ung dung mo duoc (C11)
+            tao_bang_moi(self.db)
         self.s = self.db.session()
         self.admin = User(username="admin", password_hash="-", full_name="Quản trị", role="admin", is_active=True)
         self.s.add(self.admin)

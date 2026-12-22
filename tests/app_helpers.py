@@ -27,6 +27,7 @@ from app.auth import hash_password
 from app.config import AppConfig, normalize_database_url
 from app.db import Base, Database, utcnow
 from app.models import FaceSample, Shift, User, Worker
+from app.phien_ban_csdl import tao_bang_moi, xoa_bang_phien_ban
 from app.services.luot import LuotKiemTra
 from app.services.nhan_dien import NhanDien, vector_to_embedding
 from fakes import SETTINGS as BASE_SETTINGS
@@ -75,11 +76,13 @@ if not TEST_DB.startswith("sqlite") and "test" not in (make_url(TEST_DB).databas
 
 
 def reset_db(url: str = TEST_DB) -> None:
-    """PostgreSQL: xoa het bang de moi test bat dau tu CSDL trong (SQLite trong bo nho thi luon moi)."""
+    """MariaDB / PostgreSQL: xoa het bang (ca bang alembic_version) de moi test bat dau tu CSDL trong (SQLite trong bo
+    nho thi luon moi)."""
     if not url.startswith("sqlite"):
         db = Database(url)
         db.create_all()
         Base.metadata.drop_all(db.engine)
+        xoa_bang_phien_ban(db)
         db.engine.dispose()
 
 
@@ -177,6 +180,11 @@ def app_config(database_url: str = TEST_DB, tmp: str | None = None) -> AppConfig
     """Cau hinh ung dung cho test: CSDL test (trong), anh luot + anh mau ghi vao thu muc tam; giao dien React chua build
     (thu muc frontend_dist trong thu muc tam, chua co; test giao dien React tu tao)."""
     reset_db(database_url)
+    if database_url not in ("sqlite://", "sqlite:///:memory:"):
+        # Ung dung chi khoi dong khi CSDL o phien ban Alembic head (app/main.py): tao bang + danh dau head truoc
+        db = Database(database_url)
+        tao_bang_moi(db)
+        db.engine.dispose()
     s = copy.deepcopy(SETTINGS)
     tmp = Path(tmp or tempfile.mkdtemp())
     s["paths"]["check_images"] = tmp / "anh_luot"

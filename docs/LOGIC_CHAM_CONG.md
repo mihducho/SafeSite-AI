@@ -47,7 +47,7 @@ Mỗi quy tắc ghi theo thứ tự: **Lời** · **Điều kiện / công thứ
 | C8 | Lời nhắc "Về sớm chưa có phép" | Không hiện khi lượt ra nằm trong giờ nghỉ (11:15–12:30) hoặc trong phép ra ngoài công việc | Tránh nhắc nhầm lúc đi ăn trưa |
 | C9 | Về sớm trong "Việc cần xử lý" | Chỉ xét khi ca của ngày đó đã kết thúc; bỏ qua ngày cho nghỉ việc | Ra ăn trưa / ra ngoài rồi vào lại không phải về sớm |
 | C10 | `ngay_vao_lam` mặc định | API tạo công nhân đặt bằng hôm nay; công nhân cũ chưa có thì lấy ngày tạo | Q10 |
-| C11 | CSDL cũ thiếu cột mới | Ứng dụng **không khởi động**, báo rõ cần chạy `seed_demo.py --reset` | `create_all` không thêm cột; tránh lỗi SQL khó hiểu |
+| C11 | CSDL cũ thiếu cột mới | Từ 22/12/2026 (DA0) cấu trúc CSDL đổi bằng **Alembic** (`migrations/`). Phiên bản Alembic của CSDL khác bản mới nhất (head) → ứng dụng **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head (nhớ sao lưu trước)". Đúng phiên bản mà vẫn thiếu cột → cũng không khởi động. CSDL SQLite trong bộ nhớ (test) vẫn dùng `create_all` | `create_all` không thêm cột; tránh lỗi SQL khó hiểu, và không phải xoá dữ liệu thật để thêm cột |
 | C12 | Sửa ca làm đổi số liệu ngày cũ | **Cài trước phần chép giờ ca của Q19**: dòng công giữ giờ ca lúc tạo | Bản v2 tính lại khi đọc; không chép thì ngày cũ đổi theo ca mới (hồi quy so với bản cũ) |
 | C13 | P1 không nói giờ vào | Test dùng 07:02 (làm 420 khớp đề) | 07:00 sẽ cho 422 phút |
 | C14 | Phép đi muộn / về sớm có trả công cho giờ vắng không (chọn ngày 31/10) | Tuỳ từng phép: ô **"Có tính công"** (mặc định **không**). Có tích thì phần vắng nằm trong phép được cộng vào công quy đổi | Trả lương giờ vắng là chính sách của công ty; ghi rõ từng phép để kế toán thấy |
@@ -504,6 +504,7 @@ Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safeg
 | Vắng chưa có phép | V1–V12 (`tests/test_vang_chua_phep.py`), xem bảng dưới |
 | Ca: chép giờ ca, sửa ca | `test_sua_ca_khong_doi_so_lieu_ngay_cu`, `test_sua_ca_lam_kiem_tra_va_tinh_lai_hom_nay` |
 | API mới, CSDL cũ thiếu cột | `ApiV2Test` |
+| Phiên bản CSDL (Alembic) | M1–M4 (`tests/test_migrations.py`) |
 | Giao diện hiện tại (Playwright, bản build giao diện v2) | đạt trên máy chủ thử của nhánh này |
 
 **V1–V12** (thời điểm giả lập, hôm nay 14/10/2026, ca mẫu 07:00–17:00, nghỉ tuần Chủ nhật):
