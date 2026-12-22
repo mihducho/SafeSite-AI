@@ -55,6 +55,8 @@ camera:
   rotate: 0                    # xoay hinh theo chieu kim dong ho: 0, 90, 180, 270. Dien thoai dung DOC ma app
                                # phat hinh ngang (nguoi nam ngang, dau ben trai) -> 90. Khi chay voi --gate thi
                                # dung goc da luu cung vung trong gates_file (define_zone --rotate)
+  backend: mac_dinh            # webcam (so): mac_dinh (OpenCV tu chon, nhu cu) | dshow (DirectShow) | msmf (Media Foundation).
+                               # Ket qua thu 2 webcam cung luc: docs/bao_cao/ket_qua_goc/thu_hai_camera_*.md
 
 face:
   # Nhan dien khuon mat (DE_TAI.md muc 4, 6.2, 15): YuNet tim mat, SFace lay vector 128 chieu (OpenCV co san).
@@ -77,9 +79,20 @@ face:
   max_samples: 10
   enroll_long_side: 1280      # anh tai len de dang ky: thu nho canh dai ve gia tri nay truoc khi tim mat (anh dien thoai
                               # 4000 px: YuNet cham va de bo sot mat qua to); toa do va anh mat 112x112 van lay tu anh goc
+  # --- Do an (DE_TAI_DO_AN.md muc 4, 8): chua dung o DA0; gia tri giu hanh vi cu ---
+  recognizer: sface           # sface | auraface; chuyen sang auraface sau khi DA1 do xong
+  engine: onnxruntime         # onnxruntime | openvino (cho AuraFace)
+  auraface_model: null        # DA1: weights/face/auraface/<ten tep nhan dang>.onnx
+  threads: 4
+  match_backend: bo_nho       # bo_nho | mariadb_vector
+  top_k_mau: 50
+  nguong:                     # moi mo hinh mot bo nguong
+    sface: {match_threshold: 0.40, match_margin: 0.05}
+    auraface: {match_threshold: null, match_margin: null}   # hieu chinh o DA1; null thi khong cho chay auraface
 
 gate:
   # Vong lap cong (DE_TAI.md muc 5): CHO -> KIEM_TRA -> CHO_ROI_DI -> CHO
+  che_do: khuon_mat_bao_ho    # chi_khuon_mat | khuon_mat_bao_ho (che do cu: YOLO + khuon mat). Doi sau khi DA1 duoc duyet
   idle_long_side: 640         # CHO: thu nho khung (canh dai) truoc khi tim mat
   idle_max_fps: 10            # CHO: toi da bay nhieu lan tim mat moi giay
   trigger_frames: 3           # so khung lien tiep co mat trong vung de bat dau 1 luot
@@ -112,6 +125,65 @@ attendance:
     grace_minutes: 5          # vao sau 07:05:00 (tinh ca giay) -> muon, so phut muon tinh tu 07:00, lam tron len
     early_checkin_minutes: 60 # chi ghi VAO trong [bat dau - 60 phut, ket thuc]; ngoai khung -> khong ghi
     phut_chong_trung: 10      # 2 lan ghi cong (vao / ra) cua 1 nguoi cach nhau duoi 10 phut -> bo_qua_trung
+
+# ===== Giai doan do an (DE_TAI_DO_AN.md muc 8). Thieu khoi nao thi src/config.py dung gia tri mac dinh giu hanh vi cu.
+# Gia tri co ghi "hieu chinh" phai do roi moi chot (nhat ky quyet dinh). DA0 chua co chuc nang nao doc cac khoi nay.
+cong_nhanh:                   # chi dung khi gate.che_do = chi_khuon_mat (DA1)
+  trigger_frames: 2
+  thoi_gian_toi_da_s: 0.8
+  so_khung_toi_da: 5
+  so_khung_nhan_dang: 2
+  dung_som: true
+  cooldown_seconds: 3
+chong_gia_mao:
+  bat: false                  # DE_TAI_DO_AN ghi true; DA0 de false (chua cai dat), DA1 bat cung che do chi_khuon_mat
+  model: null                 # DA1: weights/face/minifasnet/<ten tep MiniFASNetV2>.onnx
+  ty_le_cat: 2.7
+  nguong_that: 0.7            # hieu chinh
+  so_khung_toi_thieu: 2
+dang_ky_mat:
+  so_mau_toi_thieu: 5
+  rong_mat_toi_thieu_px: 80   # hieu chinh theo camera laptop
+  do_net_toi_thieu: null      # hieu chinh: phuong sai Laplacian cua anh mat 112x112
+dieu_kien:
+  che_do: canh_bao            # canh_bao | chan
+  bao_truoc_ngay: 30
+  bat_buoc_kham_suc_khoe: true
+  bat_buoc_hop_dong: false
+tang_ca:
+  ty_le_toi_da_ngay: 0.5
+  gio_toi_da_ngay_gom_ca: 12
+  gio_toi_da_thang: 40
+  gio_toi_da_nam: 200
+  gio_toi_da_nam_dac_biet: 300
+  cho_phep_300_gio: false
+  canh_bao_ty_le: 0.8
+lam_dem: {tu: "22:00", den: "06:00"}
+giam_sat:
+  bat: false
+  nguon: "1"                  # webcam USB; URL co mat khau dat GIAM_SAT_SOURCE trong .env
+  model: weights/ppe_s/weights/best.pt   # doi sang YOLO26s neu DA4 cho ket qua tot hon
+  backend: pytorch            # pytorch | openvino
+  imgsz: 640
+  conf: 0.35
+  fps: 5
+  tracker: bytetrack.yaml     # bytetrack.yaml | botsort.yaml
+  cua_so_giay: 3.0
+  ty_le_thieu_bat: 0.7
+  ty_le_thieu_tat: 0.4
+  min_face_px: 36             # hieu chinh theo webcam giam sat
+  so_khung_mat_toi_thieu: 3
+  iou_cat_nhau: 0.3
+  chong_lap_phut: 5
+  clip_truoc_giay: 5
+  clip_sau_giay: 5
+  luu_anh_ngay: 90
+  so_nguoi_toi_da: 5
+vi_pham:
+  cua_so_ngay: 30
+  dia_diem: "Phòng lab"
+  don_vi: "Ban chỉ huy công trường"
+  telegram: {bat: false, chat_id_nhom: null, so_lan_thu: 5}   # TELEGRAM_BOT_TOKEN dat trong .env
 
 web:
   session_hours: 12           # dang nhap het han sau bay nhieu gio

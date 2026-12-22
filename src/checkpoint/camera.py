@@ -70,16 +70,27 @@ def parse_source(source) -> Source:
     return Source("file", s)
 
 
+# camera.backend -> backend OpenCV cho webcam (so). mac_dinh: de OpenCV tu chon (nhu truoc DA0).
+WEBCAM_BACKENDS = {"mac_dinh": None, "dshow": cv2.CAP_DSHOW, "msmf": cv2.CAP_MSMF}
+
+
 def open_capture(src: Source, cam_cfg: dict) -> cv2.VideoCapture:
     """Mo nguon hinh; khong mo duoc thi bao CameraError.
     URL (camera dien thoai): dat thoi gian cho khi mo / doc (camera.url_open_timeout_s, url_read_timeout_s). Khong dat thi
-    FFmpeg cho mac dinh ~30 giay moi bao loi khi dien thoai khoa man hinh hoac mat wifi -> tu ket noi lai rat cham."""
+    FFmpeg cho mac dinh ~30 giay moi bao loi khi dien thoai khoa man hinh hoac mat wifi -> tu ket noi lai rat cham.
+    Webcam: camera.backend (mac_dinh / dshow / msmf; thieu khoa = mac_dinh)."""
     if src.kind == "file" and not Path(src.value).exists():
         raise CameraError(f"Khong tim thay file video: {src.value}")
     if src.kind == "url":
         ms = lambda key: int(cam_cfg.get(key, 5) * 1000)  # noqa: E731
         cap = cv2.VideoCapture(src.value, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, ms("url_open_timeout_s"),
                                                            cv2.CAP_PROP_READ_TIMEOUT_MSEC, ms("url_read_timeout_s")])
+    elif src.kind == "webcam":
+        backend = cam_cfg.get("backend") or "mac_dinh"
+        if backend not in WEBCAM_BACKENDS:
+            raise CameraError(f"camera.backend = {backend!r} khong hop le, chon: {', '.join(WEBCAM_BACKENDS)}")
+        api = WEBCAM_BACKENDS[backend]
+        cap = cv2.VideoCapture(src.value) if api is None else cv2.VideoCapture(src.value, api)
     else:
         cap = cv2.VideoCapture(src.value)
     if src.kind == "webcam":
