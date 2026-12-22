@@ -10,8 +10,9 @@
      giay dong y cua cac cong nhan do; ghi consent_at, consent_by = admin).
 
   --reset: XOA SACH CSDL (moi bang, ca alembic_version), data/anh_luot/, data/anh_mau_mat/ roi tao lai bang bang
-     `alembic upgrade head` va du lieu ban dau (hoi xac nhan; them --yes de khong hoi). Chay truoc buoi demo, tren CSDL
-     demo / test. CSDL co du lieu can giu: sao luu truoc (scripts/sao_luu_csdl.py).
+     `alembic upgrade head` va du lieu ban dau (hoi xac nhan; them --yes de khong hoi). CHI CHAY voi CSDL co chu
+     "test" hoac "demo" trong ten (SQLite tep: ten tep); CSDL khac, vd CSDL that `safegate`, bi chan han, khong xoa
+     gi (DE_TAI_DO_AN.md muc 13, sau DA0). CSDL co du lieu can giu: sao luu truoc (scripts/sao_luu_csdl.py).
   Khong --reset: CSDL trong thi tao bang bang `alembic upgrade head`; CSDL da co bang thi phai o phien ban head
      (khong thi dung lai, bao can chay alembic upgrade head), KHONG tu nang cap.
 
@@ -32,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import func, select
+from sqlalchemy.engine import make_url
 
 from app.auth import hash_password, verify_password
 from app.config import load_app_config, mask_source
@@ -67,9 +69,39 @@ def parse_shift_hours(s: str) -> tuple[time, time]:
     return start, end
 
 
+CHU_CHO_PHEP_RESET = ("test", "demo")  # --reset chi chay voi CSDL co mot trong cac chu nay trong ten
+
+
+class ResetBiChanError(RuntimeError):
+    """--reset tren CSDL khong phai CSDL demo / test (vd CSDL that safegate)."""
+
+
+def ten_csdl(url) -> str | None:
+    """Ten CSDL de xet --reset. MariaDB / MySQL / PostgreSQL: ten database; SQLite tep: ten tep (khong gom thu muc);
+    SQLite trong bo nho: None."""
+    url = make_url(url)
+    if url.get_backend_name() == "sqlite":
+        return Path(url.database).name if url.database not in (None, "", ":memory:") else None
+    return url.database or ""
+
+
+def kiem_tra_cho_phep_reset(url) -> None:
+    """Ten CSDL khong co chu "test" hoac "demo" (khong phan biet hoa thuong) -> ResetBiChanError.
+    CSDL SQLite trong bo nho (test) luon cho: tat la mat, khong co du lieu that."""
+    ten = ten_csdl(url)
+    if ten is None:
+        return
+    if not any(chu in ten.lower() for chu in CHU_CHO_PHEP_RESET):
+        raise ResetBiChanError(
+            f"--reset bi chan: CSDL '{ten}' khong co chu 'test' hoac 'demo' trong ten, khong xoa gi. --reset xoa sach "
+            "moi bang va anh mau mat nen chi dung cho CSDL demo / test (DE_TAI_DO_AN.md muc 13). Muon demo tren CSDL "
+            "sach: tao CSDL rieng co chu test hoac demo trong ten roi tro DATABASE_URL toi do.")
+
+
 def reset_all(db, settings, ask: bool) -> None:
     """Xoa moi bang cua ung dung (ca bang alembic_version) va anh luot, anh mau mat (du lieu sinh trac hoc), roi tao
-    lai bang bang `alembic upgrade head`."""
+    lai bang bang `alembic upgrade head`. CSDL khong phai demo / test -> ResetBiChanError, truoc khi hoi va xoa."""
+    kiem_tra_cho_phep_reset(db.engine.url)
     dirs = [settings["paths"]["check_images"], settings["paths"]["face_samples"]]
     print(f"SE XOA SACH: moi bang trong CSDL {db.kind} + thu muc {', '.join(str(d) for d in dirs)}")
     if ask:
@@ -237,7 +269,10 @@ def main():
     db = Database(cfg.database_url)
     print(f"CSDL: {db.kind}")
     if args.reset:
-        reset_all(db, settings, ask=not args.yes)
+        try:
+            reset_all(db, settings, ask=not args.yes)
+        except ResetBiChanError as e:
+            sys.exit(f"Loi: {e}")
     chuan_bi_csdl(db)
     with db.session() as s:
         admin = seed_admin(s, cfg)

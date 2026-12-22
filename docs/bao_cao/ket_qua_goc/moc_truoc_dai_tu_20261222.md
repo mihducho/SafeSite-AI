@@ -43,12 +43,14 @@ Chạy toàn bộ `python -m unittest discover -s tests`. MariaDB: `TEST_DATABAS
 |---|---|---|
 | Trước DA0 (17:51) | `Ran 350 tests in 34.254s` — `OK` | `Ran 350 tests in 131.915s` — `OK` |
 | Sau DA0 (18:09) | `Ran 373 tests in 26.921s` — `OK (skipped=4)` | `Ran 373 tests in 161.001s` — `OK` |
+| Kết thúc DA0 (19:49) | `Ran 376 tests in 27.045s` — `OK (skipped=4)` | `Ran 376 tests in 113.697s` — `OK` |
 
-- 23 test mới: 12 trong `tests/test_migrations.py` (M1–M4), 11 trong `tests/test_cau_hinh_do_an.py`. 4 test bị
+- 26 test mới: 12 trong `tests/test_migrations.py` (M1–M4), 11 trong `tests/test_cau_hinh_do_an.py`, 3 trong
+  `tests/test_seed.py` (chặn `seed_demo.py --reset` với CSDL không có chữ `test` / `demo` trong tên). 4 test bị
   bỏ qua trên SQLite là test M4 / M1 / M2 chạy trên MariaDB. Không sửa kỳ vọng của test cũ.
-- Thời gian chạy **không dùng để so sánh**: lần "trước" chạy cùng lúc với việc tải gói pip và thử tracker. Lần
-  "sau" trên MariaDB chậm hơn khoảng 30 giây; chưa đo riêng nguyên nhân (mỗi test MariaDB giờ còn tạo bảng
-  `alembic_version` và đánh dấu bản mới nhất).
+- Thời gian chạy **không dùng để so sánh**: lần "trước" chạy cùng lúc với việc tải gói pip và thử tracker. Trên
+  MariaDB ba lần chạy lần lượt mất 131,9 / 161,0 / 113,7 giây, tức dao động theo tải của máy, không phải do thay đổi
+  của DA0.
 
 ## 3. Thời gian một lượt ở cổng (webcam laptop)
 
@@ -103,8 +105,9 @@ Kiểm tra script với riêng webcam laptop (5 giây mỗi cách mở, xin 1280
 | `dshow` | DSHOW | 1280×720 | 10,0 | -1 | 1739 | 0 | 0 |
 | `msmf` | MSMF | 1280×720 | 30,3 | 30,0 | 2385 | 0 | 0 |
 
-Webcam laptop mở bằng DirectShow chỉ được 10 khung/giây ở 1280×720, MSMF được 30. Vì vậy giữ mặc định
-(`mac_dinh` = MSMF trên máy này).
+Webcam laptop mở bằng DirectShow chỉ được 10 khung/giây ở 1280×720, MSMF được 30. Sau DA0 đã chốt
+`camera.backend: msmf` trong `configs/settings.yaml` (DE_TAI_DO_AN.md mục 13). Mở lại bằng cấu hình đó: MSMF, 1280×720,
+30,0 khung/giây, đọc lỗi 0.
 
 ## 5. Kiểm kê cho các giai đoạn sau (chỉ đọc và thử, chưa cài vào dự án)
 

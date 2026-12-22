@@ -37,7 +37,9 @@ data/eval/*
 *.pth
 *.onnx
 runs/
-weights/
+# Trong so mo hinh khong vao git; chi tep ghi nguon va giay phep (DE_TAI_DO_AN.md muc 4)
+weights/*
+!weights/NGUON_MO_HINH.md
 
 # Notebooks checkpoints
 .ipynb_checkpoints/

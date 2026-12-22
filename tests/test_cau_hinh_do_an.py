@@ -23,6 +23,8 @@ KHOI_MOI = ["cong_nhanh", "chong_gia_mao", "dang_ky_mat", "dieu_kien", "tang_ca"
 KHOA_MOI_TRONG_KHOI_CU = {"gate": ["che_do"], "camera": ["backend"],
                           "face": ["recognizer", "engine", "auraface_model", "threads", "match_backend", "top_k_mau",
                                    "nguong"]}
+# Khoa ma settings.yaml dat khac mac dinh "thieu khoa": camera.backend chot msmf sau DA0; thieu khoa van mac_dinh nhu cu
+KHAC_SETTINGS_YAML = {("camera", "backend")}
 
 
 def goc() -> dict:
@@ -42,7 +44,7 @@ class DocCauHinhMoiTest(unittest.TestCase):
         self.assertEqual(s["gate"]["che_do"], "khuon_mat_bao_ho")
         self.assertEqual(s["face"]["recognizer"], "sface")
         self.assertEqual(s["face"]["match_backend"], "bo_nho")
-        self.assertEqual(s["camera"]["backend"], "mac_dinh")
+        self.assertEqual(s["camera"]["backend"], "msmf")  # chot sau DA0 (DE_TAI_DO_AN.md muc 8, 13)
         self.assertFalse(s["giam_sat"]["bat"])
         self.assertFalse(s["vi_pham"]["telegram"]["bat"])
         self.assertFalse(s["chong_gia_mao"]["bat"])
@@ -77,7 +79,10 @@ class DocCauHinhMoiTest(unittest.TestCase):
             self.assertEqual(s[khoi], day_du[khoi], khoi)  # settings.yaml dang dung = mac dinh
         for khoi, khoa in KHOA_MOI_TRONG_KHOI_CU.items():
             for k in khoa:
+                if (khoi, k) in KHAC_SETTINGS_YAML:
+                    continue
                 self.assertEqual(s[khoi][k], day_du[khoi][k], f"{khoi}.{k}")
+        self.assertEqual(s["camera"]["backend"], "mac_dinh")  # thieu khoa: OpenCV tu chon, nhu truoc DA0
         self.assertEqual(s["gate"]["che_do"], "khuon_mat_bao_ho")
         self.assertFalse(s["giam_sat"]["bat"])
 

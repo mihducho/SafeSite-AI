@@ -94,8 +94,10 @@ nền sáng, màn hình cổng nền tối; font Be Vietnam Pro 5.3.0 (`@fontsou
   cd frontend
   $env:SAFEGATE_PASSWORD = "<ADMIN_PASSWORD trong .env>"; npm run test:ui; Remove-Item Env:SAFEGATE_PASSWORD
   ```
-- **Trước buổi demo**: `seed_demo.py --reset` (xoá sạch CSDL, ảnh lượt, ảnh mẫu mặt rồi tạo lại dữ liệu ban đầu; hỏi xác nhận;
-  muốn giữ dữ liệu cũ thì sao lưu trước, xem mục Sao lưu dưới)
+- **Trước buổi demo**: `seed_demo.py --reset` (xoá sạch CSDL, ảnh lượt, ảnh mẫu mặt rồi tạo lại dữ liệu ban đầu; hỏi xác nhận).
+  Chỉ chạy được với CSDL có chữ `test` hoặc `demo` trong tên (SQLite: tên tệp). CSDL thật `safegate` bị chặn hẳn, không xoá gì.
+  Muốn demo trên CSDL sạch: tạo CSDL riêng, ví dụ `test_demo` (tài khoản `safegate` đã có quyền trên các CSDL `test_...`), rồi trỏ
+  `DATABASE_URL` tới đó.
   và chỉnh giờ ca cho hợp giờ thi: `seed_demo.py --ca 13:00-17:00` (hoặc trang Ca làm). Chống quét trùng mặc định 10 phút; khi
   demo nên đặt 1 phút ở trang Cấu hình ca (`PATCH /api/ca-lam` `phut_chong_trung`).
 - **Chấm công v2** (phiên vào-ra, phép, nhật ký, Việc cần xử lý): quy tắc trong `docs/LOGIC_CHAM_CONG.md`; thử bằng

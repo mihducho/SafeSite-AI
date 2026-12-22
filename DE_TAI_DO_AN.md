@@ -74,12 +74,13 @@ chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ c
 **Thư viện được phép thêm** (đã được duyệt, không cần hỏi lại): `onnxruntime`, `openvino`, `alembic`, `reportlab`, `httpx` (đã có khi test, nay thành phụ thuộc chạy).
 Thư viện khác: hỏi trước. Ghim phiên bản trong `requirements.txt`.
 
-**Mô hình mới** đặt ở `weights/` (không đưa vào git), có script tải, ghi nguồn và giấy phép trong `weights/NGUON_MO_HINH.md`.
+**Mô hình mới** đặt ở `weights/` (không đưa vào git), có script tải, ghi nguồn và giấy phép trong `weights/NGUON_MO_HINH.md` (tệp duy nhất trong `weights/` được đưa vào git: `.gitignore` dùng `weights/*` và `!weights/NGUON_MO_HINH.md`).
 
 ## 5. Vai trò và quyền
 
 Mỗi tài khoản **một vai trò** (`users.role`). Tổ trưởng gắn với **một tổ** (`users.team_id`) và chỉ thấy, chỉ thao tác trên công nhân của tổ mình.
-Quyền kiểm tra ở **backend** (lỗi 403, câu tiếng Việt); giao diện chỉ ẩn nút và menu cho gọn. Tài khoản `admin` hiện có chuyển thành `quan_tri`.
+Quyền kiểm tra ở **backend** (lỗi 403, câu tiếng Việt); giao diện chỉ ẩn nút và menu cho gọn. Tài khoản `admin` hiện có chuyển thành `quan_tri`; code vẫn coi giá trị cũ `admin` là `quan_tri` (để test và dữ liệu cũ chạy được).
+`teams.leader_name` giữ nguyên làm tên hiển thị; quyền của tổ trưởng **chỉ** dựa vào tài khoản có `users.team_id`.
 
 | Quyền | Quản trị `quan_tri` | Ban chỉ huy `ban_chi_huy` | Giám sát an toàn `giam_sat_an_toan` | Tổ trưởng `to_truong` | Nhân sự `nhan_su` | Bảo vệ `bao_ve` |
 |---|---|---|---|---|---|---|
@@ -116,7 +117,7 @@ Người tạo phép có quyền duyệt thì phép được duyệt ngay (giữ
    `face_status = GIA_MAO` (mới), **không ghi công**, màn hình đỏ "Không xác thực được khuôn mặt. Mời gặp cán bộ", ảnh lưu để xem lại.
 5. **Ghi VÀO** cần: đã nhận ra; không `GIA_MAO`; `result` là `DAT` **hoặc** `KHONG_KIEM_TRA`; đang làm và đã đồng ý; trong cửa sổ vào (theo ca của ngày, mục 6.5);
    **điều kiện vào làm** không đỏ, hoặc đỏ nhưng `dieu_kien.che_do = canh_bao` (mục 6.3). Ghi RA giữ quy tắc cũ, thêm: `GIA_MAO` không ghi ra.
-6. Màn hình cổng: tên, mã, giờ, câu ngắn, đọc bằng giọng `vi-VN`; **không hiện ảnh mặt mẫu** (dữ liệu sinh trắc). Không còn hướng dẫn đội mũ, mặc áo.
+6. Màn hình cổng: tên, mã, giờ, câu ngắn, đọc bằng giọng `vi-VN`; **không hiện ảnh mặt mẫu đăng ký** (dữ liệu sinh trắc); ảnh chụp của lượt vừa xong được hiện trong lúc hiện kết quả. Không còn hướng dẫn đội mũ, mặc áo.
 7. **Mục tiêu:** từ lúc thấy mặt đến lúc có kết quả **khoảng 1 giây** trên laptop; đo bằng `detail.tu_luc_thay_mat_ms` như hiện nay.
 
 ### 6.2. Đăng ký khuôn mặt chặt hơn
@@ -226,6 +227,8 @@ Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi đ
 Giá trị có ghi "hiệu chỉnh" phải đo rồi mới chốt; ghi kết quả đo vào nhật ký quyết định.
 
 ```yaml
+camera:
+  backend: msmf                    # thêm ở DA0; webcam laptop: MSMF 30 khung/giây, DSHOW 10
 gate:
   che_do: chi_khuon_mat            # chi_khuon_mat | khuon_mat_bao_ho (chế độ cũ). DA0 tạm đặt khuon_mat_bao_ho; đổi sau khi DA1 được duyệt
 cong_nhanh:                        # chỉ dùng khi che_do = chi_khuon_mat
@@ -238,21 +241,21 @@ cong_nhanh:                        # chỉ dùng khi che_do = chi_khuon_mat
 face:
   recognizer: sface                # sface | auraface; chuyển sang auraface sau khi DA1 đo xong
   engine: onnxruntime              # onnxruntime | openvino (cho AuraFace)
-  auraface_model: weights/face/auraface/<tên tệp nhận dạng>.onnx
-  threads: 4
+  auraface_model: null              # DA1 điền đường dẫn tệp sau khi tải
+  threads: 4                       # số luồng cho ONNX Runtime / OpenVINO (AuraFace, MiniFASNet); khác face.opencv_threads (YuNet, SFace)
   match_backend: bo_nho            # bo_nho | mariadb_vector
   top_k_mau: 50
   nguong:                          # mỗi mô hình một bộ ngưỡng
     sface: {match_threshold: 0.40, match_margin: 0.05}
     auraface: {match_threshold: null, match_margin: null}   # hiệu chỉnh ở DA1; null thì không cho chạy auraface
 chong_gia_mao:
-  bat: true
-  model: weights/face/minifasnet/<tên tệp MiniFASNetV2>.onnx
+  bat: false                       # DA1 bật sau khi cài xong và được duyệt
+  model: null                      # DA1 điền đường dẫn tệp sau khi tải
   ty_le_cat: 2.7
   nguong_that: 0.7                 # hiệu chỉnh
   so_khung_toi_thieu: 2
 dang_ky_mat:
-  so_mau_toi_thieu: 5
+  so_mau_toi_thieu: 5              # chỉ áp cho đăng ký ("đủ mẫu"); nhận diện vẫn cần tối thiểu face.min_samples = 3
   rong_mat_toi_thieu_px: 80        # hiệu chỉnh theo camera laptop
   do_net_toi_thieu: null           # hiệu chỉnh: phương sai Laplacian của ảnh mặt 112×112
 dieu_kien:
@@ -330,7 +333,7 @@ Không bịa số. Mọi con số trong báo cáo phải có tệp kết quả g
 
 1. Đọc `DE_TAI_DO_AN.md`, `DE_TAI.md`, `docs/LOGIC_CHAM_CONG.md` và **code hiện có** trước khi viết. Tái sử dụng hàm đã chạy được; không viết lại.
 2. Làm **đúng một giai đoạn** mỗi lần. Hết giai đoạn: tóm tắt, cách chạy thử, kết quả đo, quyết định nhỏ đã tự chọn, **dừng chờ xác nhận**.
-3. **Mọi test cũ phải vẫn qua** trên SQLite và MariaDB (`TEST_DATABASE_URL`). **Không sửa kỳ vọng của test cũ.** Đổi giá trị mặc định làm test cũ hỏng
+3. **Mọi test cũ phải vẫn qua** trên SQLite và MariaDB (`TEST_DATABASE_URL`). **Không sửa kỳ vọng (phần `assert`) của test cũ.** Phần chuẩn bị dữ liệu của test chỉ sửa khi bắt buộc, và liệt kê trong báo cáo. Đổi giá trị mặc định làm test cũ hỏng
    vì test đọc `settings.yaml` → cho test đó dùng cấu hình cố định với giá trị cũ, ghi rõ trong báo cáo. Code mới phải có test.
 4. **Mọi chức năng mới nằm sau cờ cấu hình**; tắt cờ thì hệ thống chạy như trước.
 5. Đổi cấu trúc CSDL chỉ bằng **Alembic**, có `downgrade`. **Sao lưu CSDL thật** (`mysqldump`/`mariadb-dump`) trước khi `upgrade`. Test migration trên CSDL test riêng trước.
@@ -338,7 +341,7 @@ Không bịa số. Mọi con số trong báo cáo phải có tệp kết quả g
 7. **Không** dùng `git reset --hard`, `git checkout -- .`, `git clean -fd`, `git push --force`. Làm trên nhánh `do-an`. Commit sau mỗi giai đoạn, thông điệp rõ ràng.
 8. Chỉ một trợ lý sửa `frontend/` tại một thời điểm. Giao diện theo **hệ thống thiết kế v2** đã có; không emoji; không lộ mã kỹ thuật (`KHONG_KIEM_TRA`, `cho_xac_minh`…) trên giao diện.
 9. Chạy thử thật trước khi báo xong. Không chạy được thì nói rõ lỗi. **Không bịa số liệu**; số chưa đo thì ghi "chưa đo".
-10. Không xoá file cũ; cần bỏ thì chuyển vào `_old/` và báo.
+10. Không xoá file cũ; cần bỏ thì chuyển vào `_old/` (tạo lại thư mục nếu chưa có) và báo.
 11. Giải thích ngắn gọn bằng tiếng Việt, đủ để chủ dự án hiểu và bảo vệ được.
 12. Thông tin pháp lý trong file này là căn cứ để thiết kế, không phải tư vấn pháp lý; giao diện và báo cáo ghi "theo quy định hiện hành, cần đối chiếu văn bản gốc".
 
@@ -360,3 +363,19 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 - Đổi lõi: AuraFace (nhận dạng), MiniFASNet (chống giả mạo), MariaDB Vector (lưu và tìm vector), YOLO26s + OpenVINO (phòng lab), ByteTrack/BoT-SORT (theo dõi).
 - Phân quyền: một vai trò mỗi tài khoản, ma trận quyền viết trong code (`app/quyen.py`), không làm bảng vai trò riêng — đủ cho 6 vai trò, dễ test, dễ giải thích.
 - Không tính lương, không phạt tiền, không tự kỷ luật; hệ thống dừng ở biên bản nhắc nhở và đề xuất.
+
+**2026-12-22 (sau DA0, trả lời 17 điểm trong báo cáo DA0):**
+1. Ngưỡng nhận dạng: từ DA1, `face.nguong.<mô hình>` là nguồn chính; thiếu khối này thì đọc `face.match_threshold` / `match_margin` cũ.
+2. `face.threads` là số luồng cho ONNX Runtime / OpenVINO; `face.opencv_threads` giữ cho YuNet, SFace.
+3–4. Đồng ý: `chong_gia_mao.bat = false`, đường dẫn mô hình `null` cho tới DA1.
+5. `dang_ky_mat.so_mau_toi_thieu = 5` chỉ áp cho đăng ký mới; nhận diện vẫn cần tối thiểu 3 mẫu (`face.min_samples`). Công nhân có 3–4 mẫu vẫn được nhận, giao diện nhắc bổ sung cho đủ 5.
+6. `.gitignore`: `weights/*` và `!weights/NGUON_MO_HINH.md`.
+7. Bộ prompt đưa vào repo ở `prompt_dai_tu/`.
+8. Giữ quy tắc chuyển vào `_old/`; tạo lại thư mục khi cần.
+9. Giữ cột `teams.leader_name` làm tên hiển thị; quyền tổ trưởng chỉ dựa vào `users.team_id`.
+10. Code coi `admin` là `quan_tri`, để test cũ không phải đổi. Nếu buộc phải sửa phần chuẩn bị dữ liệu của test thì được, **không sửa `assert`**, liệt kê trong báo cáo.
+11. "Không hiện ảnh mặt mẫu" chỉ áp cho ảnh mẫu đăng ký. Màn hình cổng được hiện **ảnh chụp của lượt vừa xong** trong lúc hiện kết quả; danh sách hoạt động gần nhất ở cổng không hiện ảnh.
+12. `seed_demo.py --reset` **chặn hẳn** với CSDL không có chữ `test` hoặc `demo` trong tên.
+13–17. Đồng ý như đề xuất trong báo cáo DA0 (tên bảng theo mục 7; thêm `camera.backend`, mặc định MSMF; 10 lượt chỉ là mốc, đánh giá chính thức ở DA8; thứ tự cột theo CSDL thật; bộ báo cáo 02/11 để nguyên tới DA8).
+- `reportlab`: dùng bản không đòi nâng Pillow (4.5.1 theo kiểm kê DA0).
+- Mốc trước đại tu: chế độ cổng cũ, 10 lượt bằng webcam laptop, thấy mặt → kết quả trung bình 1816 ms; lúc kiểm tra dùng khoảng 5,2 nhân CPU (94% cả máy). Đây là lý do phải bỏ YOLO ở cổng để còn CPU cho giám sát.
