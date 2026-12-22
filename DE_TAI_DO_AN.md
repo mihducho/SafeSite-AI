@@ -1,0 +1,362 @@
+# MÔ TẢ ĐỒ ÁN: SafeGate (bản đại tu sau góp ý của giảng viên)
+
+> **Nguồn thông tin chính của giai đoạn đồ án tốt nghiệp, từ 22/12/2026.**
+> Đặt ở gốc dự án, cạnh `DE_TAI.md`. Chỗ nào hai file khác nhau thì **theo file này**. Phần nào file này không nói tới
+> thì vẫn theo `DE_TAI.md`, `docs/LOGIC_CHAM_CONG.md` và code đang chạy.
+> Trợ lý AI phải đọc file này trước mỗi giai đoạn. Điểm nào mâu thuẫn với code hoặc chưa rõ thì dừng lại hỏi, không tự đoán.
+
+## 1. Vì sao đại tu
+
+Góp ý của giảng viên hướng dẫn sau buổi kiểm tra tiến độ:
+
+1. Hệ thống chưa giải quyết bài toán thực tế; **quản lý công nhân chưa chuyên sâu**.
+2. Kiểm tra bảo hộ ở cổng **làm mất thời gian của công nhân**. Cổng chỉ cần **chấm công bằng khuôn mặt thật nhanh, thật chính xác**.
+3. **Giám sát bảo hộ bằng camera AI** đặt trong **phạm vi phòng lab** để giảm nhận nhầm người.
+4. Giám sát phải biết **chính xác ai vi phạm** và **báo về tổ giám sát** để **lập biên bản nhắc nhở**.
+5. Nâng cấp nghiệp vụ, **đổi công nghệ lõi tiên tiến hơn**.
+
+Ba trụ cột của bản đại tu:
+
+| Trụ cột | Nội dung | Giai đoạn |
+|---|---|---|
+| Cổng chấm công nhanh và chính xác | Chỉ nhận khuôn mặt, không kiểm tra bảo hộ ở cổng; chống giả mạo; mô hình nhận dạng mạnh hơn; đăng ký mẫu chặt hơn; "không chắc thì không ghi công" | DA1 |
+| Quản lý công nhân chuyên sâu | Phân quyền 6 vai trò; nhà thầu; chứng chỉ và huấn luyện an toàn; khám sức khoẻ; hợp đồng; điều kiện được vào làm; nhiều ca, ca qua đêm, ngày lễ, tăng ca theo giới hạn luật | DA2, DA3, DA7 |
+| Giám sát bảo hộ trong phòng lab | Webcam giám sát, theo dõi từng người, biết đúng tên người vi phạm (hoặc ghi "chưa rõ danh tính"), báo tổ giám sát, xác minh, biên bản PDF, đếm lần tái phạm | DA4, DA5, DA6 |
+
+## 2. Phạm vi
+
+### 2.1. Bắt buộc
+- Cổng chế độ **chỉ khuôn mặt** (mục 6.1), chống giả mạo bằng MiniFASNet, nhận dạng AuraFace, so khớp có ngưỡng và khoảng cách với người thứ hai, đo được thời gian từ lúc thấy mặt đến lúc có kết quả.
+- Phân quyền 6 vai trò (mục 5), quản lý tài khoản, **duyệt phép**.
+- Hồ sơ an toàn: nhà thầu, chứng chỉ / huấn luyện, khám sức khoẻ, hợp đồng; **điều kiện vào làm** xanh / vàng / đỏ dùng ở cổng.
+- Nhiều ca, phân ca theo tổ và cá nhân, ca qua đêm, ngày lễ, **đăng ký và duyệt tăng ca** có kiểm tra giới hạn luật.
+- Giám sát phòng lab: YOLO (YOLO26s hoặc YOLO11s, chọn theo số đo) qua OpenVINO, tracking, trạng thái bảo hộ theo từng người, danh tính bằng khuôn mặt.
+- Quy trình vi phạm: sự kiện có ảnh và clip ngắn → thông báo (web, Telegram nếu có mạng) → tổ giám sát xác minh → biên bản PDF → đếm lần trong 30 ngày.
+- Đánh giá có số liệu thật (mục 10) và cập nhật bộ tài liệu báo cáo.
+
+### 2.2. Nếu kịp
+Cấp phát đồ bảo hộ; báo cáo tổng hợp theo nhà thầu; tinh chỉnh YOLO bằng ảnh phòng lab; Excel có tô màu ô; báo nhầm lượt cổng có tác dụng (Q17).
+
+### 2.3. Không làm
+Thẻ QR, kiosk, vân tay; **tính lương, thuế, bảo hiểm** (chỉ xuất số phút / số giờ); **phạt tiền** (cấm theo Điều 127 BLLĐ 2019);
+**tự động kỷ luật** (kỷ luật phải theo trình tự Điều 122, hệ thống chỉ lập biên bản nhắc nhở và đề xuất); giám sát toàn công trường;
+camera IP qua Internet; lưu video liên tục.
+
+## 3. Phần cứng và môi trường demo
+
+| Thành phần | Thực tế |
+|---|---|
+| Máy | Laptop Intel Core i5-1135G7, Iris Xe, **không có CUDA**, Windows. Python 3.13.7, MariaDB 12.2.2 cổng 3307. |
+| Camera cổng | **Webcam của laptop** (chấm công khuôn mặt). Đăng ký mẫu mặt bằng chính camera này. |
+| Camera giám sát | **Webcam USB** (ví dụ Rapoo C260) gắn trên gậy cao khoảng 2–2,5 m, đặt cạnh laptop, nhìn về khu "phòng lab" (khoảng trống trước bục khi bảo vệ). |
+| Mạng | **Không phụ thuộc mạng.** Mọi thứ chạy trên laptop. Telegram chỉ là kênh phụ, mất mạng thì xếp hàng gửi sau, không làm treo hệ thống. |
+| Dự phòng | Cả hai nguồn hình đều chạy được từ **file video quay sẵn**. |
+
+## 4. Quyết định kỹ thuật (thay mục 4 của `DE_TAI.md` cho giai đoạn đồ án)
+
+**Kiến trúc giữ nguyên:** một tiến trình `uvicorn app.main:app`, React + Vite, MariaDB qua SQLAlchemy 2. Phần AI ở `src/` **không đọc CSDL**,
+chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ chạy nền `GiamSatService` song song với `GateService`.
+
+| Thành phần | Trước | Đồ án | Ghi chú |
+|---|---|---|---|
+| Cổng | YOLO11s + YuNet + SFace mỗi lượt 1,5 giây | `gate.che_do: chi_khuon_mat`: **không chạy YOLO ở cổng** | Chế độ cũ `khuon_mat_bao_ho` giữ nguyên để so sánh, test cũ vẫn chạy |
+| Tìm mặt | YuNet | **Giữ YuNet** | MIT, nhanh trên CPU |
+| Nhận dạng | SFace 128 chiều | **AuraFace v1** (ResNet100, 512 chiều, Apache-2.0) chạy bằng ONNX Runtime hoặc OpenVINO | Đầu vào là ảnh 112×112 đã căn bằng `alignCrop` hiện có. SFace giữ làm dự phòng và để so sánh |
+| So sánh thêm | — | InsightFace `buffalo_l` **chỉ chạy trong script thực nghiệm** | Giấy phép phi thương mại: không đưa vào ứng dụng, không đưa vào `requirements.txt` |
+| Chống giả mạo | Không có | **MiniFASNet V2** (Apache-2.0), ONNX | Bắt ảnh in, màn hình, video phát lại; mặt nạ 3D cao cấp có thể lọt (ghi là hạn chế) |
+| Lưu vector | `face_samples.embedding` BLOB | Giữ BLOB làm **nguồn chính**, thêm cột phiên bản mô hình; **trên MariaDB** thêm bảng `mau_mat_vector` cột `VECTOR(512)` + `VECTOR INDEX` (cosine) | Hai cách so khớp `bo_nho` / `mariadb_vector`, test chứng minh cho cùng kết quả |
+| Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s** huấn luyện lại cùng dataset; chọn YOLO26s hay YOLO11s theo số đo | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
+| Theo dõi người | Không (cổng) | **ByteTrack / BoT-SORT** của Ultralytics, chỉ theo dõi lớp người | Khác `DE_TAI.md` cũ vì phòng lab có nhiều người đi lại |
+| Thông báo | WebSocket | WebSocket (kênh chính) + **Telegram Bot API** (kênh phụ, gọi bằng `httpx`) | Token trong `.env` |
+| Biên bản | — | **ReportLab** + font TTF Be Vietnam Pro (giấy phép OFL) để có tiếng Việt | Font đặt ở `assets/fonts/` kèm tệp giấy phép |
+| Đổi cấu trúc CSDL | `create_all` + chặn khởi động khi thiếu cột | **Alembic**: mốc gốc khớp 11 bảng hiện có, mỗi giai đoạn một bản migration có bước quay lại | Sao lưu CSDL thật trước mỗi lần `upgrade` |
+
+**Thư viện được phép thêm** (đã được duyệt, không cần hỏi lại): `onnxruntime`, `openvino`, `alembic`, `reportlab`, `httpx` (đã có khi test, nay thành phụ thuộc chạy).
+Thư viện khác: hỏi trước. Ghim phiên bản trong `requirements.txt`.
+
+**Mô hình mới** đặt ở `weights/` (không đưa vào git), có script tải, ghi nguồn và giấy phép trong `weights/NGUON_MO_HINH.md`.
+
+## 5. Vai trò và quyền
+
+Mỗi tài khoản **một vai trò** (`users.role`). Tổ trưởng gắn với **một tổ** (`users.team_id`) và chỉ thấy, chỉ thao tác trên công nhân của tổ mình.
+Quyền kiểm tra ở **backend** (lỗi 403, câu tiếng Việt); giao diện chỉ ẩn nút và menu cho gọn. Tài khoản `admin` hiện có chuyển thành `quan_tri`.
+
+| Quyền | Quản trị `quan_tri` | Ban chỉ huy `ban_chi_huy` | Giám sát an toàn `giam_sat_an_toan` | Tổ trưởng `to_truong` | Nhân sự `nhan_su` | Bảo vệ `bao_ve` |
+|---|---|---|---|---|---|---|
+| Xem công nhân, tổ đội | Có | Có | Có | Tổ mình | Có | Không |
+| Thêm, sửa công nhân, nhà thầu, tổ đội, hợp đồng | Có | Không | Không | Không | Có | Không |
+| Đồng ý và mẫu khuôn mặt (dữ liệu sinh trắc) | Có | Không | Không | Không | Có | Không |
+| Chứng chỉ, huấn luyện an toàn | Có | Xem | Có | Xem tổ mình | Có | Không |
+| Khám sức khoẻ: **chi tiết** (dữ liệu sức khoẻ) | Có | Không | Không | Không | Có | Không |
+| Điều kiện vào làm (chỉ màu và lý do chung) | Có | Có | Có | Tổ mình | Có | Có |
+| Xem bảng công, lịch sử lượt cổng | Có | Có | Không | Tổ mình | Có | Lượt hôm nay |
+| Chấm công tay (thêm, sửa, huỷ phiên), xác nhận không phép | Có | Không | Không | Không | Có | Không |
+| Đề nghị phép, đề nghị tăng ca | Có | Không | Không | Tổ mình | Có | Không |
+| Duyệt phép | Có | Có | Không | Không | Có | Không |
+| Duyệt tăng ca | Có | Có | Không | Không | Không | Không |
+| Phân ca | Có | Không | Không | Tổ mình | Có | Không |
+| Cấu hình ca, ngày lễ, cổng, camera giám sát, tài khoản | Có | Không | Không | Không | Không | Không |
+| Màn hình cổng | Có | Có | Có | Có | Có | Có |
+| Xem giám sát trực tiếp | Có | Có | Có | Không | Không | Không |
+| Xem sự kiện vi phạm | Có | Có | Có | Tổ mình | Không | Không |
+| Xác minh vi phạm, lập biên bản | Có | Không | Có | Không | Không | Không |
+| Đánh giá lượt cổng đúng / báo nhầm | Có | Không | Không | Không | Có | Có |
+| Báo cáo, xuất Excel | Có | Có | Có (an toàn) | Tổ mình | Có | Không |
+
+Người tạo phép có quyền duyệt thì phép được duyệt ngay (giữ hành vi cũ và các test cũ).
+
+## 6. Quy tắc nghiệp vụ mới
+
+### 6.1. Cổng chỉ khuôn mặt (`gate.che_do: chi_khuon_mat`)
+1. **Chờ:** YuNet trên ảnh thu nhỏ; có mặt đủ lớn trong khoảng x của vùng cổng `cong_nhanh.trigger_frames` khung liên tiếp → bắt đầu lượt.
+2. **Lượt:** trong tối đa `cong_nhanh.thoi_gian_toi_da_s`, lấy tối đa `cong_nhanh.so_khung_toi_da` khung. Mỗi khung: YuNet khung đầy đủ; **mặt chính** = mặt rộng nhất có tâm trong khoảng x của vùng và rộng ≥ `face.min_face_px`; đếm mặt cho luật nhiều người (giữ `count_faces_in_zone`); điểm chất lượng; **chống giả mạo** trên mặt chính.
+   Đủ `cong_nhanh.so_khung_nhan_dang` khung tốt và chống giả mạo đã kết luận → **kết thúc sớm**.
+3. **Nhận dạng** chỉ trên `so_khung_nhan_dang` khung tốt nhất (AuraFace tốn thời gian nhất).
+4. **Kết quả lượt:** `ppe_checks.result = KHONG_KIEM_TRA` (mới), hoặc `NHIEU_NGUOI` theo luật nhiều mặt. Điểm "thật" trung bình < `chong_gia_mao.nguong_that` →
+   `face_status = GIA_MAO` (mới), **không ghi công**, màn hình đỏ "Không xác thực được khuôn mặt. Mời gặp cán bộ", ảnh lưu để xem lại.
+5. **Ghi VÀO** cần: đã nhận ra; không `GIA_MAO`; `result` là `DAT` **hoặc** `KHONG_KIEM_TRA`; đang làm và đã đồng ý; trong cửa sổ vào (theo ca của ngày, mục 6.5);
+   **điều kiện vào làm** không đỏ, hoặc đỏ nhưng `dieu_kien.che_do = canh_bao` (mục 6.3). Ghi RA giữ quy tắc cũ, thêm: `GIA_MAO` không ghi ra.
+6. Màn hình cổng: tên, mã, giờ, câu ngắn, đọc bằng giọng `vi-VN`; **không hiện ảnh mặt mẫu** (dữ liệu sinh trắc). Không còn hướng dẫn đội mũ, mặc áo.
+7. **Mục tiêu:** từ lúc thấy mặt đến lúc có kết quả **khoảng 1 giây** trên laptop; đo bằng `detail.tu_luc_thay_mat_ms` như hiện nay.
+
+### 6.2. Đăng ký khuôn mặt chặt hơn
+- Tối thiểu `dang_ky_mat.so_mau_toi_thieu` = 5 mẫu, chụp bằng **camera cổng**, nhìn thẳng và hơi nghiêng hai bên.
+- Mỗi mẫu phải đạt: điểm YuNet ≥ `face.enroll_min_score`; rộng mặt ≥ `dang_ky_mat.rong_mat_toi_thieu_px`; đủ nét (độ nét Laplacian ≥ `dang_ky_mat.do_net_toi_thieu`);
+  **chống giả mạo kết luận là mặt thật**.
+- **Một người hai hồ sơ:** mẫu mới giống một công nhân **khác** ≥ ngưỡng nhận ra → từ chối, nêu mã người giống.
+- **Mẫu lạc:** mẫu mới không giống các mẫu đã có của chính người đó (dưới ngưỡng) → từ chối.
+- Không tự cập nhật mẫu từ các lượt ở cổng.
+- Đổi mô hình nhận dạng: vector của mô hình cũ không so được với mô hình mới. Thử **tạo lại vector từ ảnh mẫu 112×112 đã lưu**; đánh giá lại; không đạt thì đăng ký lại.
+
+### 6.3. Điều kiện vào làm
+Một hàm duy nhất ở backend trả về `mau` (`xanh` / `vang` / `do`) và danh sách lý do tiếng Việt cho một công nhân ở một ngày:
+- **Đỏ:** thiếu hoặc hết hạn chứng chỉ bắt buộc với nhóm huấn luyện của người đó; khám sức khoẻ quá hạn hoặc kết luận không đủ sức khoẻ
+  (khi `dieu_kien.bat_buoc_kham_suc_khoe`); hợp đồng đã hết hạn (khi `dieu_kien.bat_buoc_hop_dong`).
+- **Vàng:** không đỏ, nhưng có mục hết hạn trong `dieu_kien.bao_truoc_ngay` ngày tới.
+- **Xanh:** còn lại.
+- `dieu_kien.che_do`: `canh_bao` (mặc định: vẫn ghi công, màn hình thêm dòng nhắc) hoặc `chan` (đỏ thì không ghi VÀO, `action_reason = khong_du_dieu_kien`).
+- Ở cổng **không nêu chi tiết sức khoẻ** (dữ liệu nhạy cảm): chỉ nói "Hồ sơ an toàn chưa đủ, mời gặp cán bộ". Chứng chỉ thì nêu được tên và ngày hết hạn.
+
+Căn cứ để đặt dữ liệu mẫu (cán bộ vẫn sửa được trên web):
+- NĐ 44/2016/NĐ-CP (sửa bởi NĐ 140/2018): 6 nhóm huấn luyện; nhóm 3 là công việc có yêu cầu nghiêm ngặt về an toàn, được cấp **thẻ an toàn**;
+  giấy chứng nhận và thẻ an toàn có hạn **2 năm**; nhóm 4 huấn luyện định kỳ **hằng năm**.
+- Luật ATVSLĐ 2015 Điều 21: khám sức khoẻ ít nhất **mỗi năm một lần**; nghề nặng nhọc, độc hại, nguy hiểm, người khuyết tật, chưa thành niên, cao tuổi: **6 tháng một lần**.
+  Hệ thống dùng cờ `workers.kham_6_thang` do nhân sự đặt, không tự suy ra từ tuổi.
+
+### 6.4. Phép có duyệt
+`phep.trang_thai`: `cho_duyet`, `da_duyet`, `tu_choi`, `huy`. **Chỉ phép `da_duyet` có tác dụng** với trạng thái ngày và công.
+Tổ trưởng đề nghị → ban chỉ huy / nhân sự / quản trị duyệt hoặc từ chối (bắt buộc lý do khi từ chối). Mỗi bước ghi `nhat_ky_cham_cong`.
+Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền duyệt.
+
+### 6.5. Ca, phân ca, ca qua đêm, ngày lễ, tăng ca
+- **Ca của một công nhân trong một ngày:** `phan_ca` cá nhân của ngày đó → ca mặc định của tổ (`teams.ca_mac_dinh_id`) → ca mặc định hệ thống (ca `dang_dung` có id nhỏ nhất).
+- **Ca qua đêm** (`is_overnight`): giờ kết thúc nhỏ hơn giờ bắt đầu; **ngày công là ngày bắt đầu ca**. Mọi phép tính dùng mốc ngày-giờ tuyệt đối.
+- **Làm đêm:** phút làm trong khung 22:00–06:00 (Điều 106 BLLĐ 2019) tính riêng thành `phut_lam_dem` để xuất cho kế toán.
+- **Ngày lễ** (`ngay_le`): không có phiên → `nghi_le`; có phiên → tính bình thường, cờ `lam_ngay_le`.
+- **Tăng ca:** tổ trưởng đăng ký theo khoảng giờ tuyệt đối → duyệt. Chỉ thời gian **nằm trong khoảng tăng ca đã duyệt** mới thành `phut_tang_ca`;
+  ngoài ca mà không có tăng ca được duyệt thì vẫn không tính như hiện nay. Có tăng ca được duyệt bắt đầu trước giờ ca thì cửa sổ VÀO mở từ đầu khoảng tăng ca.
+- **Giới hạn khi duyệt** (Điều 107 BLLĐ 2019; số giờ đặt trong cấu hình `tang_ca`):
+  - một ngày: tăng ca ≤ 50% số giờ làm bình thường của ca, và giờ ca + tăng ca ≤ 12 giờ;
+  - một tháng ≤ 40 giờ; một năm ≤ 200 giờ, hoặc ≤ 300 giờ khi bật `tang_ca.cho_phep_300_gio` (một số ngành và trường hợp theo luật, doanh nghiệp phải thông báo bằng văn bản cho cơ quan lao động cấp tỉnh — hệ thống chỉ nhắc, không thay thủ tục này);
+  - đạt `tang_ca.canh_bao_ty_le` (80%) giới hạn → cảnh báo; vượt → **không cho duyệt**, nêu rõ số giờ đã dùng và giới hạn.
+- Hệ thống **không tính tiền** tăng ca, làm đêm, ngày lễ; chỉ xuất số phút trong bảng công và Excel.
+
+### 6.6. Giám sát phòng lab: danh tính
+1. Chỉ theo dõi lớp người (`Person`). Mỗi track có trạng thái bảo hộ riêng.
+2. **Ứng viên** để gắn tên: trước hết là công nhân **đang có phiên mở** (đã chấm công vào ở cổng). Phòng lab giới hạn tối đa 5 người cùng lúc.
+3. Gắn tên khi có **≥ `giam_sat.so_khung_mat_toi_thieu` khung mặt tốt** cùng chỉ một người, đạt ngưỡng và khoảng cách với người thứ hai. Tên đã gắn giữ theo track.
+4. **Bỏ tên** khi mất track, hoặc khi hai track cắt nhau mạnh (IoU ≥ `giam_sat.iou_cat_nhau`) — tránh đổi tên khi hai người đi chéo nhau.
+5. Không đủ điều kiện gắn tên → **"chưa rõ danh tính"**. Thà ghi "chưa rõ" còn hơn gắn sai tên: tổ giám sát sẽ "Sửa người" khi xác minh.
+6. Mặt rõ, không khớp ai đang có mặt: tìm trong toàn bộ mẫu. Khớp một công nhân → sự kiện `chua_cham_cong` (có mặt trong lab mà chưa chấm công);
+   không khớp ai → sự kiện `nguoi_la`.
+
+### 6.7. Giám sát phòng lab: vi phạm
+- Trong cửa sổ `giam_sat.cua_so_giay` (khoảng 3 giây), tỷ lệ khung thiếu một món ≥ `ty_le_thieu_bat` → bật vi phạm; chỉ tắt khi < `ty_le_thieu_tat` (có trễ để không nhấp nháy).
+- Một vi phạm đang diễn ra của một track là **một sự kiện**; cùng người, cùng món, trong `giam_sat.chong_lap_phut` phút không tạo sự kiện mới.
+- Mỗi sự kiện: ảnh minh chứng có vẽ khung, clip khoảng 10 giây (5 giây trước, 5 giây sau), món thiếu, danh tính và điểm.
+
+### 6.8. Vi phạm → biên bản nhắc nhở
+1. Phát hiện → sự kiện `cho_xac_minh` → thông báo web cho người có quyền xem, Telegram cho nhóm tổ giám sát.
+2. Tổ giám sát xem ảnh, clip: **Đúng** / **Báo nhầm** (bắt buộc lý do) / **Sửa người** (chọn đúng công nhân; giữ lại người AI đoán để thống kê sai số).
+3. Sự kiện **đúng** và đã có tên → lập **biên bản nhắc nhở** PDF (số biên bản, thời gian, địa điểm, người vi phạm, nội dung, ảnh, lần thứ mấy trong 30 ngày,
+   mức xử lý, ý kiến người lao động, chữ ký người lập, người vi phạm, người chứng kiến).
+4. In → ký → tải bản đã ký lên → `da_ky`.
+5. **Mức theo số lần trong `vi_pham.cua_so_ngay` ngày** (tính sự kiện đúng): lần 1 `nhac_nho`; lần 2 `bao_to_truong` (báo tổ trưởng); từ lần 3 `de_xuat_xu_ly` (báo ban chỉ huy, đề xuất xử lý theo nội quy lao động).
+6. Ghi rõ trên biên bản và trong báo cáo: đây là **biên bản nhắc nhở**, không phải quyết định kỷ luật. Kỷ luật (Điều 124: khiển trách; kéo dài thời hạn nâng lương ≤ 6 tháng; cách chức; sa thải)
+   phải theo trình tự Điều 122 (chứng minh lỗi, có tổ chức đại diện người lao động, lập biên bản họp), thời hiệu Điều 123. **Không phạt tiền, không trừ lương** (Điều 127).
+
+### 6.9. Dữ liệu cá nhân
+- Dữ liệu sinh trắc học (vector, ảnh mặt) và dữ liệu sức khoẻ là **dữ liệu cá nhân nhạy cảm** (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP).
+  Chỉ vai trò có quyền mới xem; không đưa vào log, sự kiện WebSocket, tin Telegram, tài liệu, git.
+- Tin Telegram chỉ gồm: thời gian, camera, món thiếu, tên (nếu đã xác định), ảnh minh chứng, đường dẫn tới trang xác minh. Không gửi vector, không gửi dữ liệu sức khoẻ.
+- Ảnh và clip vi phạm có thời hạn lưu `giam_sat.luu_anh_ngay`; ảnh trong biên bản đã lập thì giữ cùng biên bản.
+- Người đóng vai trong video thử nghiệm phải đồng ý bằng văn bản; xoá mẫu mặt của họ sau khi đánh giá xong.
+
+## 7. Cơ sở dữ liệu: thay đổi
+
+Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi được duyệt. Mã trạng thái lưu bằng chữ không dấu như hiện nay; giao diện luôn hiện câu tiếng Việt.
+
+| Bảng | Thay đổi | Giai đoạn |
+|---|---|---|
+| `face_samples` | thêm `model_version`, `dim`, `spoof_score`, `do_net` | DA1 |
+| `mau_mat_vector` (chỉ MariaDB) | `sample_id` (PK, FK), `worker_id`, `vec VECTOR(512) NOT NULL`, `VECTOR INDEX (vec) DISTANCE=cosine` | DA1 |
+| `ppe_checks` | giá trị mới: `result = KHONG_KIEM_TRA`, `face_status = GIA_MAO`, `action_reason = gia_mao / khong_du_dieu_kien`; số liệu chống giả mạo ghi vào `detail` | DA1, DA3 |
+| `users` | `role` dùng 6 giá trị mục 5; thêm `team_id`, `telegram_chat_id`, `doi_mat_khau_luc` | DA2 |
+| `phep` | `trang_thai` thêm `cho_duyet`, `tu_choi`; thêm `nguoi_duyet`, `thoi_diem_duyet`, `ly_do_tu_choi` | DA2 |
+| `nhat_ky_he_thong` (mới) | nhật ký thao tác ngoài bảng công: tài khoản, hồ sơ, chứng chỉ, sức khoẻ, cấu hình, xác minh vi phạm, biên bản | DA2 |
+| `nha_thau` (mới) | tên, mã số thuế, loại `chinh` / `phu`, người liên hệ, điện thoại, đang hoạt động | DA3 |
+| `teams` | thêm `nha_thau_id` (DA3, chuyển dữ liệu từ cột chữ `contractor`, giữ cột cũ); `ca_mac_dinh_id` (DA7) | DA3, DA7 |
+| `workers` | thêm `ngay_sinh`, `nhom_huan_luyen` (mặc định 4), `kham_6_thang` | DA3 |
+| `loai_chung_chi`, `chung_chi` (mới) | loại: tên, nhóm áp dụng, thời hạn tháng; chứng chỉ: công nhân, loại, số hiệu, nơi cấp, ngày cấp, ngày hết hạn, ảnh scan, trạng thái | DA3 |
+| `kham_suc_khoe` (mới) | ngày khám, nơi khám, kết luận `du` / `khong_du`, ghi chú, ngày khám tiếp | DA3 |
+| `hop_dong` (mới) | số, loại `xac_dinh_thoi_han` / `khong_xac_dinh_thoi_han`, ngày bắt đầu, ngày kết thúc | DA3 |
+| `cap_phat_bao_ho` (mới, nếu kịp) | món, cỡ, số lượng, ngày cấp, hạn thay, đã ký nhận | DA3 |
+| `camera_giam_sat` (mới) | tên, nguồn, xoay, vùng (tỷ lệ 0–1), đồ bắt buộc, bật | DA5 |
+| `su_kien_vi_pham` (mới) | camera, loại (`thieu_bao_ho` / `chua_cham_cong` / `nguoi_la`), công nhân (có thể rỗng), danh tính (`da_xac_dinh` / `chua_ro`), điểm, người AI đoán, món thiếu, bắt đầu, kết thúc, ảnh, clip, trạng thái (`cho_xac_minh` / `dung` / `bao_nham`), người và lúc xác minh, chi tiết JSON | DA5, DA6 |
+| `bien_ban` (mới) | số (duy nhất), sự kiện (duy nhất), công nhân, lần thứ, mức xử lý, nội dung, ý kiến người lao động, người lập, người chứng kiến, trạng thái (`nhap` / `cho_ky` / `da_ky` / `huy`), tệp PDF, tệp đã ký | DA6 |
+| `thong_bao` (mới) | kênh, người nhận, nội dung, sự kiện, trạng thái gửi, số lần thử, lỗi | DA6 |
+| `shifts` | thêm `dang_dung`; dùng thật `is_overnight` | DA7 |
+| `phan_ca` (mới) | công nhân, ngày, ca; duy nhất (công nhân, ngày) | DA7 |
+| `ngay_le` (mới) | ngày (duy nhất), tên | DA7 |
+| `dang_ky_tang_ca` (mới) | công nhân, ngày công, từ, đến (ngày-giờ), lý do, trạng thái duyệt, người đề nghị, người duyệt | DA7 |
+| `attendance` | thêm `phut_tang_ca`, `phut_lam_dem` | DA7 |
+
+## 8. Tham số cấu hình mới (`configs/settings.yaml`, giá trị ban đầu)
+
+Giá trị có ghi "hiệu chỉnh" phải đo rồi mới chốt; ghi kết quả đo vào nhật ký quyết định.
+
+```yaml
+gate:
+  che_do: chi_khuon_mat            # chi_khuon_mat | khuon_mat_bao_ho (chế độ cũ). DA0 tạm đặt khuon_mat_bao_ho; đổi sau khi DA1 được duyệt
+cong_nhanh:                        # chỉ dùng khi che_do = chi_khuon_mat
+  trigger_frames: 2
+  thoi_gian_toi_da_s: 0.8
+  so_khung_toi_da: 5
+  so_khung_nhan_dang: 2
+  dung_som: true
+  cooldown_seconds: 3
+face:
+  recognizer: sface                # sface | auraface; chuyển sang auraface sau khi DA1 đo xong
+  engine: onnxruntime              # onnxruntime | openvino (cho AuraFace)
+  auraface_model: weights/face/auraface/<tên tệp nhận dạng>.onnx
+  threads: 4
+  match_backend: bo_nho            # bo_nho | mariadb_vector
+  top_k_mau: 50
+  nguong:                          # mỗi mô hình một bộ ngưỡng
+    sface: {match_threshold: 0.40, match_margin: 0.05}
+    auraface: {match_threshold: null, match_margin: null}   # hiệu chỉnh ở DA1; null thì không cho chạy auraface
+chong_gia_mao:
+  bat: true
+  model: weights/face/minifasnet/<tên tệp MiniFASNetV2>.onnx
+  ty_le_cat: 2.7
+  nguong_that: 0.7                 # hiệu chỉnh
+  so_khung_toi_thieu: 2
+dang_ky_mat:
+  so_mau_toi_thieu: 5
+  rong_mat_toi_thieu_px: 80        # hiệu chỉnh theo camera laptop
+  do_net_toi_thieu: null           # hiệu chỉnh: phương sai Laplacian của ảnh mặt 112×112
+dieu_kien:
+  che_do: canh_bao                 # canh_bao | chan
+  bao_truoc_ngay: 30
+  bat_buoc_kham_suc_khoe: true
+  bat_buoc_hop_dong: false
+tang_ca:
+  ty_le_toi_da_ngay: 0.5
+  gio_toi_da_ngay_gom_ca: 12
+  gio_toi_da_thang: 40
+  gio_toi_da_nam: 200
+  gio_toi_da_nam_dac_biet: 300
+  cho_phep_300_gio: false
+  canh_bao_ty_le: 0.8
+lam_dem: {tu: "22:00", den: "06:00"}
+giam_sat:
+  bat: false
+  nguon: "1"                      # webcam USB; URL có mật khẩu đặt GIAM_SAT_SOURCE trong .env
+  model: weights/ppe_s/weights/best.pt   # đổi sang YOLO26s nếu DA4 cho kết quả tốt hơn
+  backend: pytorch                 # pytorch | openvino
+  imgsz: 640
+  conf: 0.35
+  fps: 5
+  tracker: bytetrack.yaml          # bytetrack.yaml | botsort.yaml
+  cua_so_giay: 3.0
+  ty_le_thieu_bat: 0.7
+  ty_le_thieu_tat: 0.4
+  min_face_px: 36                  # hiệu chỉnh theo webcam giám sát
+  so_khung_mat_toi_thieu: 3
+  iou_cat_nhau: 0.3
+  chong_lap_phut: 5
+  clip_truoc_giay: 5
+  clip_sau_giay: 5
+  luu_anh_ngay: 90
+  so_nguoi_toi_da: 5
+vi_pham:
+  cua_so_ngay: 30
+  dia_diem: "Phòng lab"
+  don_vi: "Ban chỉ huy công trường"
+  telegram: {bat: false, chat_id_nhom: null, so_lan_thu: 5}   # TELEGRAM_BOT_TOKEN đặt trong .env
+```
+
+## 9. Giai đoạn
+
+Làm lần lượt. **Hết mỗi giai đoạn: chạy toàn bộ test, báo cáo, commit, dừng chờ xác nhận.**
+
+| Mã | Nội dung | Prompt |
+|---|---|---|
+| DA0 | Chuẩn bị: nhánh, sao lưu, Alembic, đo mốc, thử hai camera cùng lúc | `PROMPT_DA0_CHUAN_BI.md` |
+| DA1 | Lõi khuôn mặt mới, cổng chỉ khuôn mặt, chống giả mạo, MariaDB Vector | `PROMPT_DA1_KHUON_MAT.md` |
+| DA2 | Phân quyền 6 vai trò, tài khoản, duyệt phép, nhật ký hệ thống | `PROMPT_DA2_PHAN_QUYEN.md` |
+| DA3 | Nhà thầu, hồ sơ an toàn, sức khoẻ, hợp đồng, điều kiện vào làm | `PROMPT_DA3_HO_SO_DIEU_KIEN.md` |
+| DA4 | YOLO26s: huấn luyện trên Colab, OpenVINO, so sánh với YOLO11s | `PROMPT_DA4_YOLO26.md` + `train_yolo26s_colab.ipynb` |
+| DA5 | Giám sát phòng lab: camera, tracking, bảo hộ theo người, danh tính | `PROMPT_DA5_GIAM_SAT_LAB.md` |
+| DA6 | Vi phạm, thông báo, xác minh, biên bản PDF, mức tái phạm | `PROMPT_DA6_VI_PHAM_BIEN_BAN.md` |
+| DA7 | Nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca | `PROMPT_DA7_CA_TANG_CA.md` |
+| DA8 | Đánh giá, tài liệu báo cáo, kịch bản demo | `PROMPT_DA8_DANH_GIA_TAI_LIEU.md` |
+
+## 10. Đánh giá (số liệu cho báo cáo)
+
+Không bịa số. Mọi con số trong báo cáo phải có tệp kết quả gốc trong `docs/bao_cao/ket_qua_goc/`.
+
+| Hạng mục | Dữ liệu | Chỉ số |
+|---|---|---|
+| Nhận dạng ở cổng | 10–15 người đăng ký, mỗi người ~10 lượt (ánh sáng, đội/không đội mũ); ≥ 10 người lạ × 5 lượt | Nhận đúng, không nhận ra, **người lạ bị nhận nhầm (mục tiêu 0)**; so SFace, AuraFace, buffalo_l |
+| Kiểm tra cài đặt mô hình | LFW (cặp ảnh công khai) | Độ chính xác xác minh, đối chiếu số công bố |
+| Chống giả mạo | ≥ 50 lần tấn công (ảnh in, ảnh trên điện thoại, video phát lại) + ≥ 50 lượt người thật | Tỷ lệ tấn công lọt, tỷ lệ người thật bị từ chối |
+| Tốc độ cổng | 100 lượt trên laptop | Thời gian thấy mặt → kết quả (trung bình, trung vị, lớn nhất), CPU |
+| Phát hiện bảo hộ | Tập test Construction Site Safety + tập test ảnh phòng lab (không dùng khi huấn luyện) | mAP50 theo lớp YOLO11s / YOLO26s; ms/khung PyTorch / OpenVINO |
+| Giám sát vi phạm | Video kịch bản 30–60 phút, 3–5 người, có đáp án từng lần vi phạm | Tỷ lệ bắt được, giây đến khi cảnh báo, % gắn đúng tên / chưa rõ / **gắn sai (mục tiêu 0)**, báo nhầm mỗi giờ, FPS, CPU khi chạy cùng cổng |
+| Nghiệp vụ | Test tự động | Điều kiện vào làm, tăng ca, phân quyền, biên bản; **350 test cũ vẫn qua** trên SQLite và MariaDB |
+
+## 11. Quy tắc làm việc cho trợ lý AI
+
+1. Đọc `DE_TAI_DO_AN.md`, `DE_TAI.md`, `docs/LOGIC_CHAM_CONG.md` và **code hiện có** trước khi viết. Tái sử dụng hàm đã chạy được; không viết lại.
+2. Làm **đúng một giai đoạn** mỗi lần. Hết giai đoạn: tóm tắt, cách chạy thử, kết quả đo, quyết định nhỏ đã tự chọn, **dừng chờ xác nhận**.
+3. **Mọi test cũ phải vẫn qua** trên SQLite và MariaDB (`TEST_DATABASE_URL`). **Không sửa kỳ vọng của test cũ.** Đổi giá trị mặc định làm test cũ hỏng
+   vì test đọc `settings.yaml` → cho test đó dùng cấu hình cố định với giá trị cũ, ghi rõ trong báo cáo. Code mới phải có test.
+4. **Mọi chức năng mới nằm sau cờ cấu hình**; tắt cờ thì hệ thống chạy như trước.
+5. Đổi cấu trúc CSDL chỉ bằng **Alembic**, có `downgrade`. **Sao lưu CSDL thật** (`mysqldump`/`mariadb-dump`) trước khi `upgrade`. Test migration trên CSDL test riêng trước.
+6. Không đưa `.env`, mật khẩu, token, vector khuôn mặt, dữ liệu sức khoẻ, địa chỉ camera, trọng số mô hình, ảnh, video vào git hay tài liệu.
+7. **Không** dùng `git reset --hard`, `git checkout -- .`, `git clean -fd`, `git push --force`. Làm trên nhánh `do-an`. Commit sau mỗi giai đoạn, thông điệp rõ ràng.
+8. Chỉ một trợ lý sửa `frontend/` tại một thời điểm. Giao diện theo **hệ thống thiết kế v2** đã có; không emoji; không lộ mã kỹ thuật (`KHONG_KIEM_TRA`, `cho_xac_minh`…) trên giao diện.
+9. Chạy thử thật trước khi báo xong. Không chạy được thì nói rõ lỗi. **Không bịa số liệu**; số chưa đo thì ghi "chưa đo".
+10. Không xoá file cũ; cần bỏ thì chuyển vào `_old/` và báo.
+11. Giải thích ngắn gọn bằng tiếng Việt, đủ để chủ dự án hiểu và bảo vệ được.
+12. Thông tin pháp lý trong file này là căn cứ để thiết kế, không phải tư vấn pháp lý; giao diện và báo cáo ghi "theo quy định hiện hành, cần đối chiếu văn bản gốc".
+
+## 12. Kịch bản demo (khoảng 7 phút)
+
+1. Đăng nhập **Nhân sự**: thêm công nhân, ghi nhận đồng ý, chụp 5 mẫu (một mẫu bị từ chối vì mờ hoặc vì giống người khác). Nhập thẻ an toàn nhóm 3 còn 10 ngày hết hạn.
+2. **Cổng**: người đó nhìn camera laptop → xanh trong khoảng 1 giây, có dòng nhắc "thẻ an toàn hết hạn sau 10 ngày". Người lạ → vàng. Giơ ảnh trên điện thoại → đỏ "không xác thực được khuôn mặt".
+3. Đổi `dieu_kien.che_do = chan`, một công nhân có thẻ đã hết hạn → đỏ, không ghi công.
+4. **Phòng lab**: hai người đã chấm công đi vào vùng webcam giám sát, tên hiện trên khung. Một người tháo mũ → sau khoảng 3 giây có cảnh báo trên web và Telegram.
+5. Đăng nhập **Giám sát an toàn**: xem ảnh, clip → Đúng → lập biên bản PDF (lần 2 trong 30 ngày → "báo tổ trưởng") → in.
+6. Đăng nhập **Tổ trưởng**: chỉ thấy tổ mình; đăng ký tăng ca vượt giới hạn tháng → ban chỉ huy không duyệt được, hệ thống nêu số giờ.
+7. Bảng công tháng có cột tăng ca, làm đêm; tổng quan có thẻ vi phạm hôm nay, chứng chỉ sắp hết hạn.
+Dự phòng: cả hai camera chạy từ file video quay sẵn.
+
+## 13. Nhật ký quyết định
+
+**2026-12-22 (sau góp ý của giảng viên ở buổi kiểm tra tiến độ):**
+- Cổng chỉ chấm công bằng khuôn mặt; kiểm tra bảo hộ chuyển sang giám sát trong phòng lab.
+- Đổi lõi: AuraFace (nhận dạng), MiniFASNet (chống giả mạo), MariaDB Vector (lưu và tìm vector), YOLO26s + OpenVINO (phòng lab), ByteTrack/BoT-SORT (theo dõi).
+- Phân quyền: một vai trò mỗi tài khoản, ma trận quyền viết trong code (`app/quyen.py`), không làm bảng vai trò riêng — đủ cho 6 vai trò, dễ test, dễ giải thích.
+- Không tính lương, không phạt tiền, không tự kỷ luật; hệ thống dừng ở biên bản nhắc nhở và đề xuất.

@@ -1,5 +1,7 @@
 # MÔ TẢ DỰ ÁN: SafeGate
 
+> **Từ 22/12/2026, giai đoạn đồ án theo [DE_TAI_DO_AN.md](DE_TAI_DO_AN.md). Chỗ nào khác nhau thì theo DE_TAI_DO_AN.md.**
+
 > File này là nguồn thông tin chính của dự án. Trợ lý AI phải đọc file này trước khi làm bất kỳ việc gì,
 > và làm đúng theo phạm vi, quy tắc ở đây. Nếu có điểm mâu thuẫn hoặc chưa rõ thì hỏi lại, không tự đoán.
 >
