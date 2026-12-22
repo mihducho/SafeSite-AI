@@ -18,6 +18,8 @@ data/anh_mau_mat/
 # Ho so Edge rieng cua man hinh cong (cong.bat): cookie dang nhap, khong commit
 data/edge_cong/
 .env
+# Ban sao luu CSDL (scripts/sao_luu_csdl.py): co du lieu cong nhan, vector khuon mat
+backups/
 # CSDL SQLite cua ung dung web (du lieu cong nhan, cham cong)
 data/*.db
 data/*.db-journal
