@@ -143,6 +143,8 @@ cong_nhanh:                   # chi dung khi gate.che_do = chi_khuon_mat (DA1)
   so_khung_nhan_dang: 3       # 23/12/2026 (sau C.5): 3 vector moi luot; du tinh SFace ~0,4 s tu luc thay mat
   dung_som: true
   cooldown_seconds: 3
+  ty_le_tim_mat: 0.5          # 23/12/2026: luot o cong tim mat (YuNet) tren khung thu nho theo ti le nay (1 = khung day du);
+                              # toa do mat nhan lai ve khung goc, can mat / chong gia mao / nhan dang van tren khung goc
 chong_gia_mao:
   bat: false                  # chi bat khi do o DA1 phan E dat: nguoi that bi chan nham <= 5 % sau lan thu lai
   model: weights/face/minifasnet/minifasnet_v2.onnx      # MiniFASNet V2, cat 2,7 x mat

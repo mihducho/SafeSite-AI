@@ -2,7 +2,9 @@
 tra bao ho: kiem tra bao ho chuyen vao giam sat phong lab (DA5).
 
 Moi khung (FaceOnlyRound.add):
-  1. YuNet tren khung DAY DU;
+  1. YuNet tren khung THU NHO theo cong_nhanh.ty_le_tim_mat (mac dinh 0,5; 1 = khung day du), khung mat va 5 diem moc
+     nhan lai ve toa do khung goc (FaceDetector.detect) -> cac buoc sau (min_face_px, dem mat, can mat, chong gia mao,
+     nhan dang) deu dung khung GOC va kich thuoc mat theo pixel khung goc;
   2. mat chinh = mat rong nhat co tam trong khoang x cua vung cong, rong >= face.min_face_px (chon_mat_chinh_khong_yolo);
   3. dem mat trong vung cho luat nhieu nguoi (count_faces_in_zone, giu nguyen nhu che do cu);
   4. diem chat luong cua mat chinh (face_quality); giu toi da cong_nhanh.so_khung_nhan_dang khung tot nhat;
@@ -30,6 +32,7 @@ from src.checkpoint.camera import CameraError
 from src.checkpoint.evaluate import NHIEU_NGUOI
 from src.face.analyze import (CO_MAT, KHONG_THAY_MAT, chon_mat_chinh_khong_yolo, count_faces_in_zone, face_quality,
                               zone_x_range)
+from src.face.face_detector import canh_dai_theo_ty_le
 from src.utils.visualize import draw_faces, draw_header
 from src.zone.zone import zone_to_pixels
 
@@ -61,6 +64,7 @@ class FaceOnlyRound:
         self.face_cfg, self.cn, self.cgm = settings["face"], settings["cong_nhanh"], settings["chong_gia_mao"]
         self.fd, self.aligner, self.rec = face_detector, aligner, recognizer
         self.anti_spoof = anti_spoof if self.cgm["bat"] else None
+        self.ty_le_tim_mat = float(self.cn.get("ty_le_tim_mat", 1.0))
         self.record = record
         self.frames = self.frames_multi = self.frames_with_face = 0
         self.tot: list[tuple[float, int, np.ndarray, np.ndarray]] = []  # (chat luong, thu tu, khung, dong mat) tot nhat
@@ -75,7 +79,7 @@ class FaceOnlyRound:
     # --- moi khung ---
     def add(self, frame: np.ndarray):
         t0 = time.perf_counter()
-        faces = self.fd.detect(frame)
+        faces = self.fd.detect(frame, long_side=canh_dai_theo_ty_le(frame.shape, self.ty_le_tim_mat))
         self.ms["tim_mat"].append((time.perf_counter() - t0) * 1000)
         h, w = frame.shape[:2]
         zone_px = None if self.zone is None else zone_to_pixels(self.zone, w, h)

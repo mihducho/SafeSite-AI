@@ -31,9 +31,10 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
 - **So với:** 22/12 (2 khung, chưa lật, chỉ V2): 319 ms. Mốc trước đại tu (DA0): 1816 ms. Dự tính 0,5 giây; thực tế
   chậm hơn chủ yếu vì YuNet chạy trên cả 4 khung (khoảng 330 ms mỗi lượt).
 
-### 3. Đo 20 lượt thật với w600k_r50
+### 3. Đo 20 lượt thật với w600k_r50 và tìm mặt trên khung thu nhỏ
 
-- **Vì sao treo:** từ 23/12/2026 bộ nhận dạng mặc định là w600k_r50 + OpenVINO; cần người thật đứng trước camera.
+- **Vì sao treo:** từ 23/12/2026 bộ nhận dạng mặc định là w600k_r50 + OpenVINO, và lượt tìm mặt trên khung thu nhỏ một
+  nửa (`cong_nhanh.ty_le_tim_mat: 0.5`); cần người thật đứng trước camera.
 - **Lệnh** (tắt ứng dụng web trước; cùng cách với lần đo SFace ở việc 2 để so được; script tự đọc
   `face.recognizer: w600k_r50` trong `settings.yaml`):
 
@@ -42,9 +43,12 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
   ```
 
   Mỗi lượt: đứng vào vị trí, đợi dòng "[Luot n]", bước ra khỏi khung hình ít nhất 1 giây rồi đứng vào lại. Dòng đầu
-  báo cáo phải ghi "nhận dạng `buffalo_l_w600k_r50` + lật ngang".
-- **So với:** SFace 660 ms (việc 2). Đo riêng (không camera, 23/12): 3 mặt có lật mất khoảng 240 ms với w600k_r50 +
-  OpenVINO, so với khoảng 95 ms của SFace. Dự tính 0,8–0,85 giây mỗi lượt, **chưa đo**. Mục tiêu: dưới 1 giây.
+  báo cáo phải ghi "nhận dạng `buffalo_l_w600k_r50` + lật ngang, … tìm mặt trên khung thu nhỏ tỷ lệ 0,5". Muốn đo lại
+  không thu nhỏ để so: thêm `--ty-le-tim-mat 1`.
+- **So với:** SFace, tỷ lệ 1: 660 ms (việc 2), trong đó YuNet 82 ms mỗi khung × 4 khung. Đo riêng (không camera, 23/12):
+  YuNet trên khung 1280×720 giảm 78 → 20,5 ms mỗi khung ở tỷ lệ 0,5 (`do_ty_le_tim_mat_20261223.md`); nhận dạng có lật
+  khoảng 100 ms mỗi mặt với w600k_r50 + OpenVINO, so với 45 ms của SFace. Dự tính khoảng 0,55–0,6 giây mỗi lượt,
+  **chưa đo**. Mục tiêu: dưới 1 giây.
 - **Kết quả:** `docs/bao_cao/do_truc_tiep/<thời gian>_do_truc_tiep.md`; bổ sung vào báo cáo C.5 mục 9.5.
 
 ### 4. Hiệu chỉnh ngưỡng nhận dạng chính thức khi đủ người
@@ -57,6 +61,9 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
   - `face.nguong.sface` 0,40 / 0,05 (giữ khi đổi về SFace). Đề xuất cũ 0,43 / 0,10 chưa áp dụng
     (`hieu_chinh_nguong_sface_20261223.md`).
   - `dang_ky_mat.do_net_toi_thieu` chưa đặt (không chặn ảnh mờ); cả hai lần hiệu chỉnh đều đề xuất 282.
+- **Lưu ý từ lần đo 23/12** (`do_ty_le_tim_mat_20261223.md`, 170 ảnh cắt từ video 480×854 so với mẫu đăng ký): điểm cao
+  nhất của **người khác** trên một ảnh là 0,28–0,30, chỉ thấp hơn ngưỡng tạm 0,31 một chút. Ở cổng điểm là trung bình 3
+  vector nên ít cực trị hơn, nhưng cần ảnh người lạ thật (`data/eval_mat/LA*`) trước khi chốt ngưỡng.
 - **Khi nào làm:** khi có **≥ 8–10 người đăng ký đủ 5 mẫu**. Nếu có ảnh người lạ thì để ở `data/eval_mat/` (thư mục bắt
   đầu bằng `LA`), script tự tính là người lạ.
 - **Lệnh** (chỉ đọc CSDL):

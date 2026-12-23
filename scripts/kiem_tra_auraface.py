@@ -58,9 +58,11 @@ TEN_CAN = {"alignCrop": "alignCrop (OpenCV, cổng đang dùng)", "lmeds": "esti
 
 
 def doc_anh_mau(folder: Path) -> tuple[list[np.ndarray], list[str]]:
+    """Anh mat 112x112 da luu, moi cong nhan 1 thu muc. Bo ban chep "<ten>__<phien ban>.jpg" (tao lai vector cho mo
+    hinh khac, app/services/tao_lai_mau.py): cung anh goc, de lai thi thanh cap trung nhau, d' cao gia."""
     anh, nhan = [], []
     for d in sorted((p for p in folder.iterdir() if p.is_dir()), key=lambda p: p.name) if folder.is_dir() else []:
-        files = sorted(d.glob("*.jpg"))
+        files = sorted(f for f in d.glob("*.jpg") if "__" not in f.stem)
         if len(files) < 2:
             continue
         for f in files:

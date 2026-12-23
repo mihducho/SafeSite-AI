@@ -45,9 +45,23 @@ def empty_faces() -> Faces:
     return Faces(np.zeros((0, 15), np.float32))
 
 
+# Cot cua 1 dong YuNet theo truc: x (khung x, rong, 5 diem moc x) va y (khung y, cao, 5 diem moc y); cot 14 = score
+COT_X = [0, 2, 4, 6, 8, 10, 12]
+COT_Y = [1, 3, 5, 7, 9, 11, 13]
+
+
+def canh_dai_theo_ty_le(shape, ty_le: float | None) -> int | None:
+    """Ty le thu nho anh truoc khi tim mat (cong_nhanh.ty_le_tim_mat) -> long_side cho FaceDetector.detect.
+    None / >= 1: giu nguyen anh (None)."""
+    if ty_le is None or ty_le >= 1:
+        return None
+    return max(1, round(max(shape[:2]) * float(ty_le)))
+
+
 class FaceDetector:
-    """Boc YuNet. detect(anh) -> Faces. long_side: thu nho anh truoc khi tim (che do CHO, cho nhanh),
-    toa do tra ve van theo anh goc."""
+    """Boc YuNet. detect(anh) -> Faces. long_side: thu nho anh truoc khi tim (che do CHO; luot o cong chi khuon mat theo
+    cong_nhanh.ty_le_tim_mat), toa do tra ve van theo anh goc: khung va 5 diem moc nhan lai theo dung ti le tung truc
+    (rong / cao anh goc chia cho anh da thu nho), diem tin cay giu nguyen."""
 
     def __init__(self, model_path: str | Path, score_threshold: float, nms_threshold: float):
         quiet_opencv_logs()
@@ -68,8 +82,9 @@ class FaceDetector:
         if rows is None:
             return empty_faces()
         rows = rows.astype(np.float32)
-        if scale != 1.0:
-            rows[:, :14] /= scale  # khung + diem moc ve toa do anh goc; score giu nguyen
+        if scale != 1.0:  # khung + diem moc ve toa do anh goc (lam tron kich thuoc nen ti le 2 truc co the lech chut)
+            rows[:, COT_X] *= w / size[0]
+            rows[:, COT_Y] *= h / size[1]
         return Faces(rows)
 
 

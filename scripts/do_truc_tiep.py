@@ -152,6 +152,8 @@ def viet_bao_cao(path: Path, kq: dict) -> None:
         f"- **Khung hình (sau khi xoay):** {kq['khung_hinh']}, xoay {kq['xoay']}°",
         f"- **Chế độ cổng:** `{kq.get('che_do', 'khuon_mat_bao_ho')}`"
         + (f", nhận dạng `{kq['nhan_dang']}`, chống giả mạo {'bật' if kq['chong_gia_mao'] else 'tắt'}"
+           + (f", tìm mặt trên khung thu nhỏ tỷ lệ {kq['ty_le_tim_mat']:g}".replace(".", ",")
+              if kq.get("ty_le_tim_mat") is not None else "")
            if kq.get("che_do") == "chi_khuon_mat" else ""),
         f"- **Máy:** {kq['may'].get('cpu')}, {kq['may'].get('so_nhan_logic')} nhân logic, RAM {kq['may'].get('ram_gb', '?')} GB, "
         f"{kq['may'].get('he_dieu_hanh')}", "",
@@ -195,11 +197,18 @@ def main():
     parser.add_argument("--che-do", choices=["khuon_mat_bao_ho", "chi_khuon_mat"], default=None,
                         help="Che do cong; bo trong = gate.che_do trong settings.yaml.")
     parser.add_argument("--khong-chong-gia-mao", action="store_true", help="Che do chi_khuon_mat: tat chong gia mao.")
+    parser.add_argument("--ty-le-tim-mat", type=float, default=None,
+                        help="Che do chi_khuon_mat: ti le thu nho khung truoc khi tim mat; bo trong = cong_nhanh.ty_le_tim_mat "
+                             "(1 = khung day du, de so voi truoc khi toi uu).")
     parser.add_argument("--out", default="docs/bao_cao/do_truc_tiep")
     args = parser.parse_args()
     settings = load_settings()
     if args.che_do:
         settings["gate"]["che_do"] = args.che_do
+    if args.ty_le_tim_mat is not None:
+        if not 0 < args.ty_le_tim_mat <= 1:
+            sys.exit("Loi: --ty-le-tim-mat phai trong khoang (0; 1]")
+        settings["cong_nhanh"]["ty_le_tim_mat"] = args.ty_le_tim_mat
     che_do = settings["gate"]["che_do"]
     if che_do == "chi_khuon_mat":
         from src.config import project_path
@@ -283,7 +292,8 @@ def main():
     kq = {"bat_dau": bat_dau, "lenh": "python " + " ".join(an_nguon(a) for a in sys.argv), "nguon": an_nguon(nguon["source"]),
           "khung_hinh": size, "xoay": nguon["rotate"] or 0, "chay_thu": args.thu, "may": thong_tin_may(), "fps_nhan": fps,
           "fps_giay": args.giay_fps, "luot": luot, "so_luot_bo": so_luot_bo[0], "cpu": tong_hop_cpu(cpu.mau, so_nhan),
-          "che_do": che_do, "nhan_dang": getattr(recognizer, "phien_ban", "sface_2021dec")
+          "che_do": che_do, "ty_le_tim_mat": settings["cong_nhanh"].get("ty_le_tim_mat") if che_do == "chi_khuon_mat" else None,
+          "nhan_dang": getattr(recognizer, "phien_ban", "sface_2021dec")
           + (" + lật ngang" if type(recognizer).__name__ == "LatNgang" else ""), "chong_gia_mao": anti_spoof is not None,
           "thong_ke": {"tu_luc_thay_mat_ms": thong_ke([r["tu_luc_thay_mat_ms"] for r in luot]),
                        "thoi_gian_luot_ms": thong_ke([r["thoi_gian_ms"] for r in luot]),

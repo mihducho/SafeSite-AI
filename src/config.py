@@ -40,8 +40,9 @@ ITEM_KEYS = ["class_name", "region", "missing_code"]  # moi mon trong ppe.items
 # giam sat, Telegram; dieu kien vao lam chi canh bao. Chuc nang moi (DA1-DA7) chi doc cac khoa nay.
 MAC_DINH_DO_AN = {
     "gate": {"che_do": "khuon_mat_bao_ho"},
+    # ty_le_tim_mat: chi dung o luot cong chi_khuon_mat (che do cu khong doi)
     "cong_nhanh": {"trigger_frames": 2, "thoi_gian_toi_da_s": 0.8, "so_khung_toi_da": 6, "so_khung_nhan_dang": 3,
-                   "dung_som": True, "cooldown_seconds": 3},
+                   "dung_som": True, "cooldown_seconds": 3, "ty_le_tim_mat": 0.5},
     "camera": {"backend": "mac_dinh"},
     # face.w600k_r50_model: noi scripts/download_face_models.py tai ve; chi dung khi chon recognizer w600k_r50
     "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None,
@@ -121,6 +122,10 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
                              "dùng recognizer: sface")
         if not face.get(f"{ten}_model"):
             raise ValueError(f"Cấu hình sai ({path}): face.recognizer = '{ten}' nhưng chưa đặt face.{ten}_model")
+    ty_le = settings["cong_nhanh"]["ty_le_tim_mat"]
+    if isinstance(ty_le, bool) or not isinstance(ty_le, (int, float)) or not 0 < ty_le <= 1:
+        raise ValueError(f"Cấu hình sai ({path}): cong_nhanh.ty_le_tim_mat = {ty_le!r}. Giá trị hợp lệ: số trong khoảng "
+                         "(0; 1], ví dụ 0.5 (tìm mặt trên ảnh thu nhỏ một nửa) hoặc 1 (ảnh đầy đủ)")
     if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
         raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
                          "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")
