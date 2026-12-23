@@ -238,7 +238,7 @@ Hộp dùng chung:
 
 ### 6.1. Ma trận quyền
 
-Bảng sinh từ `app/quyen.py` bằng `python scripts/ma_tran_quyen.py --ghi`, không sửa tay. "Có": mọi tổ; "Tổ mình": chỉ tổ của tổ trưởng; "Không": không có quyền. Cột "Dòng mục 5": dòng tương ứng của bảng quyền trong `DE_TAI_DO_AN.md` mục 5; dòng nào ở mục 5 có hai mức (xem / sửa) được tách thành hai mã. `luot.xem_hom_nay` chỉ dành cho bảo vệ, vai trò có `cham_cong.xem` đã xem được mọi ngày. Mã của phần chưa làm (chứng chỉ, sức khoẻ, giám sát, vi phạm, tăng ca, phân ca) khai báo sẵn, chưa có đường dẫn dùng. Test Q2 so bảng này với một bản chép độc lập của mục 5.
+Đây là bảng quyền chính thức (`DE_TAI_DO_AN.md` mục 13, 23/12/2026): sinh từ `app/quyen.py` bằng `python scripts/ma_tran_quyen.py --ghi`, không sửa tay. "Có": mọi tổ; "Tổ mình": chỉ tổ của tổ trưởng; "Không": không có quyền. Cột "Dòng mục 5": dòng tương ứng của bảng quyền trong `DE_TAI_DO_AN.md` mục 5; dòng nào ở mục 5 có hai mức (xem / sửa) được tách thành hai mã. `luot.xem_hom_nay` chỉ dành cho bảo vệ, vai trò có `cham_cong.xem` đã xem được mọi ngày. Mã của phần chưa làm (chứng chỉ, sức khoẻ, giám sát, vi phạm, tăng ca, phân ca) khai báo sẵn, chưa có đường dẫn dùng. Test Q2 so bảng này với một bản chép độc lập của mục 5.
 
 <!-- MA_TRAN_QUYEN: bat dau -->
 | Mã quyền | Quyền | Dòng mục 5 | Quản trị `quan_tri` | Ban chỉ huy `ban_chi_huy` | Giám sát an toàn `giam_sat_an_toan` | Tổ trưởng `to_truong` | Nhân sự `nhan_su` | Bảo vệ `bao_ve` |

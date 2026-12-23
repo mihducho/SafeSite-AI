@@ -14,8 +14,12 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".
 - Test dùng SQLite trong bộ nhớ vẫn tạo bảng bằng `create_all` (nhanh). Test trên tệp SQLite / MariaDB tạo bảng rồi
-  đánh dấu head (`tests/app_helpers.py`). `tests/test_migrations.py` (M1–M4) kiểm tra migration tạo ra đúng cấu trúc
+  đánh dấu head (`tests/app_helpers.py`). `tests/test_migrations.py` (M1–M5) kiểm tra migration tạo ra đúng cấu trúc
   như `app/models.py`.
+
+Test không ghi cứng số bảng hay mã bản mới nhất (DA2): bảng, cột mong đợi lấy từ `Base.metadata`, bản mới nhất
+lấy từ Alembic (M5 kiểm chỉ có một head). Thêm migration mới không phải sửa test cũ; test kiểm riêng một bước thì ghi
+rõ mã hai đầu của bước đó (ví dụ K19: `0001_moc_goc` → `0002_mau_mat_v2`), không dùng `head`.
 
 ## Lệnh thường dùng
 

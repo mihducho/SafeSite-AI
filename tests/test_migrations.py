@@ -7,6 +7,11 @@ M3  CSDL thieu phien ban Alembic hoac khac head -> ung dung tu choi khoi dong vo
     "CSDL dang o phien ban X, can chay alembic upgrade head (nho sao luu truoc)".
 M4  M1, M2 tren MariaDB khi co TEST_DATABASE_URL; them: SHOW CREATE TABLE sau upgrade head giong create_all
     (ten rang buoc, chi muc, kieu JSON cua MariaDB), bo qua thu tu dong va AUTO_INCREMENT.
+M5  migrations/versions chi co 1 head (doc tu Alembic), head() tra dung ma do; ban nao cung co ham downgrade.
+
+Khong ghi cung so bang hay ma phien ban moi nhat (DA2, 23/12/2026): bang / cot mong doi lay tu Base.metadata, ban moi
+nhat lay tu Alembic. Them migration moi (DA3 tro di) khong phai sua test nay. Test kiem RIENG mot buoc (vd K19:
+0001 -> 0002, Q15: 0002 -> 0003) thi ghi ro ma hai dau cua buoc do, khong dung "head".
 Chay: .venv\\Scripts\\python.exe -m unittest discover -s tests -v
 """
 import contextlib
@@ -23,14 +28,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app_helpers import PASSWORD, SETTINGS, TEST_DB, fake_face_models, reset_db  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from alembic.script import ScriptDirectory  # noqa: E402
 from sqlalchemy import inspect, text  # noqa: E402
 
 from app.config import AppConfig  # noqa: E402
 from app.db import Base, Database  # noqa: E402
 from app.models import BANG_VECTOR  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.phien_ban_csdl import (BANG_PHIEN_BAN, PhienBanCsdlError, danh_dau, ha_cap, head,  # noqa: E402
-                                kiem_tra_phien_ban, nang_cap, phien_ban_hien_tai, tao_bang_moi, xoa_bang_phien_ban)
+from app.phien_ban_csdl import (BANG_PHIEN_BAN, PhienBanCsdlError, cau_hinh, danh_dau, ha_cap,  # noqa: E402
+                                head, kiem_tra_phien_ban, nang_cap, phien_ban_hien_tai, tao_bang_moi,
+                                xoa_bang_phien_ban)
 
 CAU_TU_CHOI = "cần chạy alembic upgrade head (nhớ sao lưu trước)"
 
@@ -60,7 +67,7 @@ def cau_truc(engine) -> dict:
     return out
 
 
-MONG_DOI = {t.name: {c.name: c.nullable for c in t.columns} for t in Base.metadata.sorted_tables}
+MONG_DOI = {t.name: {c.name: c.nullable for c in t.columns} for t in Base.metadata.sorted_tables}  # tu app/models.py
 
 
 class MigrationMixin:
@@ -76,7 +83,7 @@ class MigrationMixin:
         db = self.db_moi()
         nang_cap(db, "head")
         self.assertEqual(phien_ban_hien_tai(db.engine), head())
-        self.assertEqual(len(MONG_DOI), 12)  # 11 bang moc goc + nhat_ky_he_thong (DA2, 0003_phan_quyen)
+        self.assertIn("workers", MONG_DOI)  # Base.metadata da nap app.models (khong so sanh voi tap rong)
         self.assertEqual(bang_ung_dung(db.engine), set(MONG_DOI))
         self.assertEqual(cot_cho_phep_null(db.engine), MONG_DOI)  # ten cot + cot nao cho phep NULL
         kiem_tra_phien_ban(db)  # khong bao loi
@@ -99,6 +106,24 @@ class MigrationMixin:
         nang_cap(db, "head")
         self.assertEqual(cot_cho_phep_null(db.engine), MONG_DOI)
         self.assertEqual(phien_ban_hien_tai(db.engine), head())
+
+
+class DanhSachMigrationTest(unittest.TestCase):
+    """M5: doc truc tiep thu muc migrations/versions bang Alembic."""
+
+    def setUp(self):
+        self.script = ScriptDirectory.from_config(cau_hinh())
+
+    def test_M5_chi_mot_head_va_head_doc_tu_alembic(self):
+        heads = self.script.get_heads()
+        self.assertEqual(len(heads), 1, f"migrations/versions co {len(heads)} nhanh: {heads} (can alembic merge)")
+        self.assertEqual(head(), heads[0])
+
+    def test_M5_ban_nao_cung_co_downgrade(self):
+        for rev in self.script.walk_revisions():
+            with self.subTest(ban=rev.revision):
+                self.assertTrue(callable(getattr(rev.module, "downgrade", None)))
+                self.assertTrue(callable(getattr(rev.module, "upgrade", None)))
 
 
 class SQLiteMigrationTest(MigrationMixin, unittest.TestCase):
@@ -196,7 +221,7 @@ class KhoiDongTheoPhienBanTest(unittest.TestCase):
         self.assertIn(self.khoi_dong(), (200, 401))
 
     def test_M3_danh_dau_moc_goc_roi_khoi_dong(self):
-        """CSDL that (tao bang create_all truoc 22/12): stamp 0001_moc_goc la du de khoi dong (head hien la 0001)."""
+        """CSDL tao bang create_all truoc 22/12, stamp 0001_moc_goc: khoi dong duoc chi khi head la 0001, con lai tu choi."""
         self.db.create_all()
         xoa_bang_phien_ban(self.db)
         danh_dau(self.db, "0001_moc_goc")

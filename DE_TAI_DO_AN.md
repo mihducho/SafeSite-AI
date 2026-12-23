@@ -413,3 +413,17 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 4. CSDL thật: sao lưu (`backups/safegate_20261223_175446.sql`) rồi tạo vector w600k_r50 từ 24 ảnh mẫu đã lưu của 4 công nhân (`scripts/tao_lai_vector.py --mo-hinh w600k_r50`); mẫu SFace giữ nguyên.
 5. **Ngưỡng w600k_r50 tạm: 0,31 / 0,10** (`hieu_chinh_nguong_w600k_r50_20261223.md`: 4 người, 24 mẫu, chưa có ảnh người lạ; cặp khác người cao nhất 0,279; trên LFW, ngưỡng để không cặp khác người nào lọt là 0,25–0,27). Hiệu chỉnh chính thức khi có ≥ 8–10 người đăng ký đủ 5 mẫu (`docs/VIEC_TREO.md`).
 6. Mục 8 sửa số khung theo giá trị hiện tại (3 / 4 / 6) và khối `face`. Đo 20 lượt thật với số khung mới (SFace, chống giả mạo bật, webcam laptop): từ lúc thấy mặt tới lúc có kết quả trung bình 660 ms, riêng lượt kiểm tra 527 ms (`../do_truc_tiep/20261223_173957_do_truc_tiep.md`).
+
+**2026-12-23 (DA2 được duyệt):**
+1. **Bảng quyền chính thức là bảng sinh từ `app/quyen.py` bằng `scripts/ma_tran_quyen.py`** (in ra màn hình; `--ghi` chép vào `docs/bao_cao/03_API_VA_GIAO_DIEN.md` mục 6.1, không sửa tay bảng đó). Mục 5 của tài liệu này là bảng gốc để đối chiếu; test Q2 (`tests/test_phan_quyen.py`) so hai bảng. Muốn đổi quyền: sửa `app/quyen.py`, chạy lại script, sửa test Q2 nếu mục 5 cũng đổi.
+2. Dòng nào ở mục 5 có hai mức (ví dụ "Chứng chỉ: Có / Xem") tách thành hai mã `.xem` / `.sua`: `cong_nhan.xem` / `cong_nhan.sua`, `chung_chi.xem` / `chung_chi.sua`. Dòng gộp hai việc tách thành hai mã: `phep.de_nghi` / `tang_ca.de_nghi`.
+3. Mã quyền tách thêm:
+   - `luot.xem_hom_nay`: chỉ bảo vệ, xem lượt kiểm tra hôm nay; vai trò có `cham_cong.xem` xem được mọi ngày;
+   - `tai_khoan.quan_ly` và `nhat_ky_he_thong.xem`: tách từ dòng "Cấu hình ca, ngày lễ, cổng, camera giám sát, tài khoản" (`cau_hinh.sua`); cả ba hiện chỉ Quản trị có;
+   - `bao_cao.xem` (báo cáo chấm công, xuất Excel) và `bao_cao.an_toan` (báo cáo an toàn): tách từ dòng "Báo cáo, xuất Excel".
+4. **Cột `users.phai_doi_mat_khau`** (NOT NULL, mặc định 0, migration `0003_phan_quyen`): bật khi quản trị tạo tài khoản hoặc đặt lại mật khẩu (mật khẩu tạm sinh ngẫu nhiên, trả về một lần). Khi bật, mọi API trả 403 "Bạn cần đổi mật khẩu trước khi tiếp tục", trừ `/api/toi`, `/api/toi/doi-mat-khau`, `/api/cau-hinh-web`, `/api/dang-xuat`. Tài khoản có từ trước DA2 không bị bắt đổi.
+5. **Bảo vệ đăng nhập xong vào thẳng Màn hình cổng**; nút quay lại của Màn hình cổng dẫn tới Lịch sử kiểm tra (chỉ hôm nay).
+6. Test migration không ghi cứng số bảng hay mã bản mới nhất: tên bảng, cột so với `Base.metadata`; bản mới nhất đọc từ Alembic (M5: chỉ một head, bản nào cũng có `downgrade`). Test kiểm riêng một bước ghi rõ mã hai đầu (K19: 0001 → 0002, Q15: 0002 → 0003). Thử thêm một bản rỗng `0004` thì các test này vẫn qua. Hai `assert` cũ phải sửa trong DA2 (`test_migrations` số bảng, K19) đã được duyệt.
+7. Test giao diện Playwright (`giao_dien.spec.js`, `phan_quyen.spec.js`) chạy với cổng bật, nguồn hình là một video trong `data/raw/cong_gia_v1/`, ảnh lượt ghi ra thư mục tạm trong `runs/`; không còn bỏ qua lỗi 503 của ảnh camera.
+8. `docs/VIEC_TREO.md` việc 6 xong: API mẫu mặt cần `mau_mat.quan_ly` (Quản trị, Nhân sự); vai trò khác không thấy điểm "thật", độ nét.
+9. CSDL thật nâng lên `0003_phan_quyen` ngày 23/12/2026, sau khi sao lưu (`backups/safegate_20261223_200732.sql`) và thử nâng, hạ, nâng lại trên bản khôi phục.

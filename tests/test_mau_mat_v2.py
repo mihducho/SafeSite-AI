@@ -341,7 +341,7 @@ class K19MigrationMixin:
                            "'2026-12-23 00:00:00')"))
             c.execute(text("INSERT INTO face_samples (id, worker_id, embedding, quality, thumb_path, source, created_at) "
                            "VALUES (7, 1, :e, 0.9, '1/a.jpg', 'upload', '2026-12-23 00:00:00')"), {"e": vector_to_embedding(v)})
-        nang_cap(db, "0002_mau_mat_v2")  # DA2: head la 0003_phan_quyen; test nay kiem rieng buoc 0001 -> 0002
+        nang_cap(db, "0002_mau_mat_v2")  # kiem rieng buoc 0001 -> 0002 (khong dung "head": DA2 tro di head doi)
         self.assertEqual(phien_ban_hien_tai(db.engine), "0002_mau_mat_v2")
         with db.engine.connect() as c:
             r = c.execute(text("SELECT model_version, dim, spoof_score, do_net, embedding FROM face_samples")).one()
@@ -365,7 +365,7 @@ class K19MigrationMixin:
 
     def test_k19_tu_choi_ha_cap_khi_co_mau_mo_hinh_khac(self):
         db = self.db_moi()
-        nang_cap(db, "head")
+        nang_cap(db, "0002_mau_mat_v2")  # cau truc dung luc 0002: cau INSERT duoi khong hong khi ban sau them cot
         with db.engine.begin() as c:
             c.execute(text("INSERT INTO workers (id, code, full_name, status, created_at) VALUES (1, 'CN001', 'An', 'dang_lam', "
                            "'2026-12-23 00:00:00')"))

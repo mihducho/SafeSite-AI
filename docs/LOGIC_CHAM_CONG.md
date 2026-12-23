@@ -579,7 +579,7 @@ Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safeg
 | Vắng chưa có phép | V1–V12 (`tests/test_vang_chua_phep.py`), xem bảng dưới |
 | Ca: chép giờ ca, sửa ca | `test_sua_ca_khong_doi_so_lieu_ngay_cu`, `test_sua_ca_lam_kiem_tra_va_tinh_lai_hom_nay` |
 | API mới, CSDL cũ thiếu cột | `ApiV2Test` |
-| Phiên bản CSDL (Alembic) | M1–M4 (`tests/test_migrations.py`) |
+| Phiên bản CSDL (Alembic) | M1–M5 (`tests/test_migrations.py`) |
 | Giao diện hiện tại (Playwright, bản build giao diện v2) | đạt trên máy chủ thử của nhánh này |
 
 **V1–V12** (thời điểm giả lập, hôm nay 14/10/2026, ca mẫu 07:00–17:00, nghỉ tuần Chủ nhật):

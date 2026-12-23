@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test'
 // demo / test), kiểm tra menu đúng ma trận quyền (DE_TAI_DO_AN.md mục 5), trang mở đầu tiên đúng vai trò, mở thẳng địa chỉ
 // trang không có quyền -> báo không có quyền; không có lỗi JavaScript và không API nào trả lỗi (giao diện không gọi API
 // mà vai trò không được dùng). Chỉ đọc dữ liệu.
-// Chạy (PowerShell, backend chạy trên CSDL demo):
+// Chạy (PowerShell, backend chạy trên CSDL demo, cổng BẬT với nguồn hình có khung, ví dụ GATE_SOURCE là một video trong
+// data/raw/cong_gia_v1/: tắt cổng thì /api/cong/anh-hien-tai trả 503 và test hỏng, như giao_dien.spec.js):
 //   $env:SAFEGATE_URL="http://127.0.0.1:8010"; $env:DEMO_PASSWORD="<mật khẩu demo>"; npx playwright test phan_quyen
 // SAFEGATE_ANH=<thư mục> (tuỳ chọn): lưu ảnh chụp trang Tài khoản và menu của 3 vai trò (để vào runs/, không đưa vào git).
 
@@ -40,8 +41,6 @@ for (const [user, tenVaiTro, trangDau, menu, trangCam, trangMenu] of VAI_TRO) {
     page.on('pageerror', (e) => errors.push(`JS: ${e.message}`))
     page.on('response', (r) => {
       const u = new URL(r.url())
-      // 503 ảnh hiện tại của camera: chạy với GATE_ENABLED=0 (không mở camera) thì chưa có hình, không phải lỗi quyền
-      if (r.status() === 503 && u.pathname === '/api/cong/anh-hien-tai') return
       if (u.pathname.startsWith('/api/') && r.status() >= 400 && u.pathname !== '/api/toi') errors.push(`API ${r.status()} ${u.pathname}`)
     })
 
