@@ -5,6 +5,8 @@
                    hoac sqlite:///data/safegate.db, postgresql+psycopg://user:mat_khau@localhost:5432/safegate
   SECRET_KEY       chuoi ngau nhien de ky cookie dang nhap
   ADMIN_USERNAME, ADMIN_PASSWORD   tai khoan quan tri ban dau (scripts/seed_demo.py tao)
+  DEMO_PASSWORD    (tuy chon) mat khau chung cua 6 tai khoan demo (seed_demo.py --tai-khoan-demo, chi CSDL demo / test);
+                   bo trong -> sinh ngau nhien, in ra man hinh 1 lan
   GATE_SOURCE      (tuy chon) ghi de nguon hinh cua cong: so webcam, URL dien thoai, file video
   GATE_ENABLED     (tuy chon) 0 = khong chay vong lap cong (chi xem web, chay test)
 """
@@ -27,6 +29,7 @@ class AppConfig:
     secret_key: str
     admin_username: str = "admin"
     admin_password: str | None = None
+    demo_password: str | None = None
     gate_source: str | None = None
     gate_enabled: bool = True
     secret_from_env: bool = True  # False: SECRET_KEY ngau nhien moi lan chay (khoi dong lai thi phai dang nhap lai)
@@ -62,6 +65,7 @@ def load_app_config(env_file: str | Path = ENV_FILE, settings_path: str | Path =
         secret_key=secret or secrets.token_urlsafe(32),
         admin_username=env("ADMIN_USERNAME", default="admin"),
         admin_password=env("ADMIN_PASSWORD", default="") or None,
+        demo_password=env("DEMO_PASSWORD", default="") or None,
         gate_source=gate_source or None,
         gate_enabled=env("GATE_ENABLED", cast=str, default="1").strip().lower() not in ("0", "false", "no", "off"),
         secret_from_env=bool(secret),

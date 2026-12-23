@@ -3,13 +3,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, CalendarDays, Camera, CircleAlert, CircleCheck, ClipboardList, FileClock, History, Images, Pencil,
+  ArrowLeft, CalendarDays, Camera, Check, CircleAlert, CircleCheck, ClipboardList, FileClock, History, Images, Pencil,
   PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
 } from 'lucide-react'
 import {
-  capNhatCongNhan, chupMauMat, diLamLai, ghiNhanDongY, huyPhep, layBangCongCongNhan, layCaLam, layChiTietCongNhan,
+  capNhatCongNhan, chupMauMat, diLamLai, duyetPhep, ghiNhanDongY, huyPhep, layBangCongCongNhan, layCaLam, layChiTietCongNhan,
   layDanhSachMauMat, layDanhSachPhep, layDanhSachToDoi, layLichSuLuot, layNoiDungDongY, nghiViec, taiLenMauMat, taoLaiMauMat,
-  xoaMauMat, xoaTatCaMauMat,
+  tuChoiPhep, xoaMauMat, xoaTatCaMauMat,
 } from '../api/endpoints.js'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
 import CheckTable from '../components/common/CheckTable.jsx'
@@ -26,8 +26,9 @@ import { useLamMoiCong } from '../hooks/useLamMoiCong.js'
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents } from '../lib/events.js'
 import { gio, gioPhutChu, ngay, soVN, thuNgay } from '../lib/format.js'
-import { CONG_NHAN } from '../lib/labels.js'
+import { CONG_NHAN, TRANG_THAI_PHEP } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 
 // ─── Sửa thông tin (cửa sổ) ───────────────────────────────────────────────────
 function EditModal({ worker, teams, onClose }) {
@@ -89,7 +90,9 @@ function EditModal({ worker, teams, onClose }) {
 
 // ─── Thẻ hồ sơ ─────────────────────────────────────────────────────────────────
 function ProfileCard({ worker, onEdit, onQuit, onRejoin }) {
-  const { data: shift } = useQuery({ queryKey: ['ca-lam'], queryFn: layCaLam, staleTime: 60_000 })
+  const co = useQuyen()
+  const { data: shift } = useQuery({ queryKey: ['ca-lam'], queryFn: layCaLam, staleTime: 60_000,
+    enabled: co(Q.CHAM_CONG_XEM, Q.CAU_HINH) })
   const active = worker.status === 'dang_lam'
   const rows = [
     ['Mã công nhân', worker.code],
@@ -111,12 +114,14 @@ function ProfileCard({ worker, onEdit, onQuit, onRejoin }) {
       <table className="kv"><tbody>
         {rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
       </tbody></table>
-      <div className="d-flex flex-column gap-2 mt-3">
-        <Button variant="secondary" onClick={onEdit}><Pencil size={17} />Sửa thông tin</Button>
-        {active
-          ? <Button variant="text-danger" className="btn-text-danger" onClick={onQuit}><UserX size={17} />Cho nghỉ việc</Button>
-          : <Button variant="secondary" onClick={onRejoin}><UserRoundCheck size={17} />Cho đi làm lại</Button>}
-      </div>
+      {co(Q.CONG_NHAN_SUA) && (
+        <div className="d-flex flex-column gap-2 mt-3">
+          <Button variant="secondary" onClick={onEdit}><Pencil size={17} />Sửa thông tin</Button>
+          {active
+            ? <Button variant="text-danger" className="btn-text-danger" onClick={onQuit}><UserX size={17} />Cho nghỉ việc</Button>
+            : <Button variant="secondary" onClick={onRejoin}><UserRoundCheck size={17} />Cho đi làm lại</Button>}
+        </div>
+      )}
     </Card>
   )
 }
@@ -362,6 +367,7 @@ function HistoryTab({ workerId, onOpen, onManual }) {
 
 // ─── Tab Bảng công 30 ngày: mỗi ngày các phiên vào – ra ──────────────────────────
 function SheetTab({ workerId, onOpenDay, onOpenCheck }) {
+  const co = useQuyen()
   const { data, isLoading } = useQuery({ queryKey: ['bang-cong-cn', workerId, 30], queryFn: () => layBangCongCongNhan(workerId, 30) })
   return (
     <div className="table-wrap no-max">
@@ -380,7 +386,7 @@ function SheetTab({ workerId, onOpenDay, onOpenCheck }) {
                   <td><DayStatus r={r} /></td>
                   <td className="shrink">
                     <RowMenu items={[
-                      { label: 'Chấm công thủ công', icon: PencilLine, onClick: () => onOpenDay(r.ngay, 'phien') },
+                      co(Q.CHAM_CONG_SUA) && { label: 'Chấm công thủ công', icon: PencilLine, onClick: () => onOpenDay(r.ngay, 'phien') },
                       { label: 'Nhật ký sửa', icon: FileClock, onClick: () => onOpenDay(r.ngay, 'nhat_ky') },
                     ]} />
                   </td>
@@ -395,16 +401,33 @@ function SheetTab({ workerId, onOpenDay, onOpenCheck }) {
 // ─── Tab Phép: danh sách phép của công nhân, thêm / huỷ (kèm lý do) ───────────────
 function LeaveTab({ worker }) {
   const lamMoi = useLamMoiCong()
+  const co = useQuyen()
   const [add, setAdd] = useState(false)
   const [cancel, setCancel] = useState(null)
+  const [reject, setReject] = useState(null)
+  const duyetQ = co(Q.PHEP_DUYET)
+  const duocHuy = (p) => (p.trang_thai === 'cho_duyet' ? co(Q.PHEP_DE_NGHI, Q.PHEP_DUYET) : p.trang_thai === 'da_duyet' && duyetQ)
+  const duyet = async (p) => {
+    try {
+      await duyetPhep(p.id)
+      toast.success(`Đã duyệt phép: ${p.mo_ta}`)
+      lamMoi()
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
   const { data, isLoading } = useQuery({
     queryKey: ['phep', { worker_id: worker.id }], queryFn: () => layDanhSachPhep({ worker_id: worker.id, ca_huy: true }),
   })
   return (
     <>
       <div className="sg-card__body d-flex align-items-center gap-2" style={{ paddingBottom: 0 }}>
-        <span className="small muted">Phép về sớm, đi muộn, ra ngoài vì công việc, nghỉ cả ngày (tạo là duyệt luôn).</span>
-        <Button size="sm" className="ms-auto" onClick={() => setAdd(true)} disabled={worker.status !== 'dang_lam'}><Plus size={16} />Thêm phép</Button>
+        <span className="small muted">
+          Phép về sớm, đi muộn, ra ngoài vì công việc, nghỉ cả ngày. {duyetQ ? 'Phép bạn thêm được duyệt luôn.' : 'Phép bạn thêm chờ ban chỉ huy hoặc nhân sự duyệt.'} Chỉ phép đã duyệt tính vào ngày công.
+        </span>
+        {co(Q.PHEP_DE_NGHI) && (
+          <Button size="sm" className="ms-auto" onClick={() => setAdd(true)} disabled={worker.status !== 'dang_lam'}><Plus size={16} />Thêm phép</Button>
+        )}
       </div>
       <div className="table-wrap no-max">
         <table className="sg-table">
@@ -413,15 +436,32 @@ function LeaveTab({ worker }) {
             {isLoading ? <SkeletonRows cols={5} rows={3} />
               : !data?.ds.length ? <EmptyRow colSpan={5} icon={ClipboardList} title="Chưa có phép nào" text="Bấm Thêm phép để ghi phép về sớm, đi muộn, công tác hoặc nghỉ." />
                 : data.ds.map((p) => (
-                  <tr key={p.id} className={p.trang_thai === 'huy' ? 'muted-row' : ''}>
+                  <tr key={p.id} className={p.trang_thai === 'huy' || p.trang_thai === 'tu_choi' ? 'muted-row' : ''}>
                     <td className="nowrap num" style={{ fontWeight: 600 }}>{thuNgay(p.ngay)}</td>
                     <td>{p.mo_ta}</td>
-                    <td><span className="note-cell" title={p.ly_do}>{p.ly_do}</span></td>
-                    <td>{p.trang_thai === 'huy' ? <Pill tone="neutral">Đã huỷ</Pill> : <Pill tone="ok">Đã duyệt</Pill>}</td>
+                    <td>
+                      <span className="note-cell" title={p.ly_do}>{p.ly_do}</span>
+                      {p.trang_thai === 'tu_choi' && p.ly_do_tu_choi && <div className="small text-bad">Lý do từ chối: {p.ly_do_tu_choi}</div>}
+                    </td>
+                    <td className="nowrap">
+                      <StatusBadge map={TRANG_THAI_PHEP} value={p.trang_thai} />
+                      <div className="small muted mt-1">
+                        {p.trang_thai === 'cho_duyet' ? `Đề nghị: ${p.ten_nguoi_tao ?? ''}`
+                          : p.ten_nguoi_duyet ? `${p.trang_thai === 'tu_choi' ? 'Từ chối' : 'Duyệt'}: ${p.ten_nguoi_duyet}` : ''}
+                      </div>
+                    </td>
                     <td className="shrink">
-                      {p.trang_thai !== 'huy' && (
-                        <Button size="sm" variant="secondary" onClick={() => setCancel(p)}><Trash2 size={15} />Huỷ</Button>
-                      )}
+                      <div className="d-inline-flex gap-2">
+                        {p.trang_thai === 'cho_duyet' && duyetQ && (
+                          <>
+                            <Button size="sm" onClick={() => duyet(p)}><Check size={15} />Duyệt</Button>
+                            <Button size="sm" variant="secondary" onClick={() => setReject(p)}><X size={15} />Từ chối</Button>
+                          </>
+                        )}
+                        {duocHuy(p) && (
+                          <Button size="sm" variant="secondary" onClick={() => setCancel(p)}><Trash2 size={15} />Huỷ</Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -431,9 +471,16 @@ function LeaveTab({ worker }) {
       {add && <LeaveModal worker={{ id: worker.id, ma: worker.code, ten: worker.full_name }} defaults={{ ngay: '' }} onClose={() => setAdd(false)} />}
       {cancel && (
         <ReasonModal title={`Huỷ phép ${cancel.mo_ta.toLowerCase()} ngày ${ngay(cancel.ngay)}?`} variant="danger" confirmLabel="Huỷ phép"
-          message="Ngày công đó được tính lại như chưa có phép. Thao tác ghi vào nhật ký."
+          message={cancel.trang_thai === 'cho_duyet' ? 'Phép chưa được duyệt nên ngày công không đổi. Thao tác ghi vào nhật ký.'
+            : 'Ngày công đó được tính lại như chưa có phép. Thao tác ghi vào nhật ký.'}
           onConfirm={async (lyDo) => { await huyPhep(cancel.id, lyDo); toast.success('Đã huỷ phép'); lamMoi() }}
           onClose={() => setCancel(null)} />
+      )}
+      {reject && (
+        <ReasonModal title={`Từ chối phép ${reject.mo_ta.toLowerCase()} ngày ${ngay(reject.ngay)}?`} variant="danger" confirmLabel="Từ chối phép"
+          message="Phép bị từ chối không có tác dụng, ngày công giữ nguyên. Thao tác ghi vào nhật ký."
+          onConfirm={async (lyDo) => { await tuChoiPhep(reject.id, lyDo); toast.success('Đã từ chối phép'); lamMoi() }}
+          onClose={() => setReject(null)} />
       )}
     </>
   )
@@ -445,8 +492,16 @@ export default function WorkerDetailPage() {
   const workerId = Number(id)
   const qc = useQueryClient()
   const lamMoi = useLamMoiCong()
+  const co = useQuyen()
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState('mat')
+  // tab theo quyền: Khuôn mặt (dữ liệu sinh trắc) chỉ quản trị / nhân sự; lượt, bảng công cần quyền xem chấm công
+  const tabs = [
+    co(Q.MAU_MAT) && { key: 'mat', label: 'Khuôn mặt', icon: ScanFace },
+    co(Q.CHAM_CONG_XEM) && { key: 'luot', label: 'Lịch sử kiểm tra', icon: History },
+    co(Q.CHAM_CONG_XEM) && { key: 'cong', label: 'Bảng công', icon: CalendarDays },
+    co(Q.CHAM_CONG_XEM, Q.PHEP_DUYET) && { key: 'phep', label: 'Phép', icon: ClipboardList },
+  ].filter(Boolean)
+  const [tab, setTab] = useState(() => tabs[0]?.key ?? null)
   const [confirm, setConfirm] = useState(null)   // 'nghi' | 'lai'
   const [checkId, setCheckId] = useState(null)
   const [manual, setManual] = useState(null)
@@ -459,6 +514,7 @@ export default function WorkerDetailPage() {
   const { data: teamData } = useQuery({ queryKey: ['to-doi'], queryFn: layDanhSachToDoi, staleTime: 60_000 })
   const { data: checkCount } = useQuery({
     queryKey: ['lich-su-luot', { cong_nhan_id: workerId, so_dong: 1 }], queryFn: () => layLichSuLuot({ cong_nhan_id: workerId, so_dong: 1 }),
+    enabled: co(Q.CHAM_CONG_XEM),
   })
   useGateEvents((ev) => {
     if (ev.loai === 'luot' && ev.cong_nhan?.id === workerId) {
@@ -506,15 +562,17 @@ export default function WorkerDetailPage() {
           : <ProfileCard worker={worker} onEdit={() => setParams({ sua: '1' }, { replace: true })}
               onQuit={() => setConfirm('nghi')} onRejoin={() => setConfirm('lai')} />}
         <section className="sg-card">
-          <Tabs active={tab} onChange={setTab} tabs={[
-            { key: 'mat', label: 'Khuôn mặt', icon: ScanFace },
-            { key: 'luot', label: 'Lịch sử kiểm tra', icon: History, count: checkCount?.tong },
-            { key: 'cong', label: 'Bảng công', icon: CalendarDays },
-            { key: 'phep', label: 'Phép', icon: ClipboardList },
-          ]} />
+          {tabs.length > 0 && (
+            <Tabs active={tab} onChange={setTab}
+              tabs={tabs.map((t) => (t.key === 'luot' ? { ...t, count: checkCount?.tong } : t))} />
+          )}
           {!worker ? <div className="sg-card__body"><Skeleton height={300} /></div>
+            : !tab ? (
+              <EmptyState icon={ShieldCheck} title="Chỉ xem được hồ sơ"
+                text="Vai trò của bạn không xem được khuôn mặt, lượt kiểm tra hay bảng công của công nhân." />
+            )
             : tab === 'mat' ? <FaceTab worker={worker} />
-              : tab === 'luot' ? <HistoryTab workerId={workerId} onOpen={setCheckId} onManual={setManual} />
+              : tab === 'luot' ? <HistoryTab workerId={workerId} onOpen={setCheckId} onManual={co(Q.CHAM_CONG_SUA) ? setManual : undefined} />
                 : tab === 'phep' ? <LeaveTab worker={worker} />
                   : <SheetTab workerId={workerId} onOpenCheck={setCheckId} onOpenDay={(d, t2) => setDayModal({ ngay: d, tab: t2 })} />}
         </section>

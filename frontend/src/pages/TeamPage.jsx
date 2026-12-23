@@ -4,6 +4,7 @@ import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
 import { Building2, ChevronRight, CircleAlert, Pencil, Plus, UserRound, UsersRound } from 'lucide-react'
 import { capNhatToDoi, layDanhSachToDoi, taoMoiToDoi } from '../api/endpoints.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 import { Avatar, Card, EmptyState, PageHead, Skeleton } from '../components/common/ui.jsx'
 import { toast } from '../lib/toast.js'
 
@@ -72,7 +73,7 @@ function TeamCard({ team, onEdit }) {
             <span><UserRound size={14} strokeWidth={1.5} />Tổ trưởng</span><b>{team.leader_name}</b>
           </div>
         </div>
-        <Button variant="text" className="btn-text btn-icon" onClick={() => onEdit(team)} aria-label={`Sửa ${team.name}`} title="Sửa"><Pencil size={16} strokeWidth={1.5} /></Button>
+        {onEdit && <Button variant="text" className="btn-text btn-icon" onClick={() => onEdit(team)} aria-label={`Sửa ${team.name}`} title="Sửa"><Pencil size={16} strokeWidth={1.5} /></Button>}
       </div>
       <Link to={`/cong-nhan?to_doi=${team.id}`} className="team-foot">
         <span><b className="num">{team.so_cong_nhan ?? 0}</b> công nhân đang làm</span><ChevronRight size={16} strokeWidth={1.5} />
@@ -83,6 +84,8 @@ function TeamCard({ team, onEdit }) {
 
 export default function TeamPage() {
   const [modalData, setModalData] = useState(null)   // null = đóng, {} = thêm, {id,...} = sửa
+  const co = useQuyen()
+  const sua = co(Q.CONG_NHAN_SUA)
   const { data, isLoading } = useQuery({ queryKey: ['to-doi'], queryFn: layDanhSachToDoi })
   const ds = data?.ds ?? []
 
@@ -90,13 +93,13 @@ export default function TeamPage() {
     <div className="page">
       {modalData !== null && <ToDoiModal initial={modalData} onClose={() => setModalData(null)} />}
       <PageHead title="Tổ đội" sub={data ? `${ds.length} tổ · ${ds.reduce((s, t) => s + (t.so_cong_nhan ?? 0), 0)} công nhân đang làm` : ' '}>
-        <Button onClick={() => setModalData({})}><Plus size={16} strokeWidth={1.5} />Thêm tổ đội</Button>
+        {sua && <Button onClick={() => setModalData({})}><Plus size={16} strokeWidth={1.5} />Thêm tổ đội</Button>}
       </PageHead>
       {isLoading ? <div className="grid team-grid">{[1, 2, 3].map((k) => <Card key={k}><Skeleton height={90} /></Card>)}</div>
         : !ds.length ? (
           <Card><EmptyState icon={UsersRound} title="Chưa có tổ đội nào" text="Tạo tổ đội để xếp công nhân và lọc bảng công theo tổ."
-            action={<Button onClick={() => setModalData({})}><Plus size={16} strokeWidth={1.5} />Thêm tổ đội đầu tiên</Button>} /></Card>
-        ) : <div className="grid team-grid">{ds.map((t) => <TeamCard key={t.id} team={t} onEdit={setModalData} />)}</div>}
+            action={sua && <Button onClick={() => setModalData({})}><Plus size={16} strokeWidth={1.5} />Thêm tổ đội đầu tiên</Button>} /></Card>
+        ) : <div className="grid team-grid">{ds.map((t) => <TeamCard key={t.id} team={t} onEdit={sua ? setModalData : undefined} />)}</div>}
     </div>
   )
 }

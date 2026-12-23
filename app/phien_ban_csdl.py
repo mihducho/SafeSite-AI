@@ -77,6 +77,9 @@ def _co_trong_ma_nguon(script: ScriptDirectory, rev: str) -> bool:
 def _chay(db, ham, *args) -> None:
     with db.engine.begin() as conn:
         ham(cau_hinh(conn), *args)
+    if db.engine.dialect.name == "sqlite":  # migrations/env.py tat kiem tra khoa ngoai trong luc chay: bat lai
+        with db.engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
 def nang_cap(db, rev: str = "head") -> None:

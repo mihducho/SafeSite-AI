@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Inbox, MoreHorizontal } from 'lucide-react'
 import { layDanhSachMauMat, STREAM_URL } from '../../api/endpoints.js'
 import { chuCaiDau } from '../../lib/format.js'
+import { Q, useQuyen } from '../../lib/quyen.js'
 
 const BLANK_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
@@ -69,9 +70,11 @@ export function Pager({ page, pages, onChange }) {
 
 /**
  * Ảnh đại diện: ảnh mẫu khuôn mặt đầu tiên nếu có (đọc /api/cong-nhan/{id}/mau-mat, có bộ nhớ đệm), không thì chữ cái
- * đầu của tên trên nền trung tính.
+ * đầu của tên trên nền trung tính. Ảnh mẫu là dữ liệu sinh trắc: chỉ tải khi tài khoản có quyền mẫu khuôn mặt.
  */
-export function Avatar({ name, workerId, size = 34, face = true }) {
+export function Avatar({ name, workerId, size = 34, face: faceProp = true }) {
+  const co = useQuyen()
+  const face = faceProp && co(Q.MAU_MAT)
   const { data } = useQuery({
     queryKey: ['mau-mat', workerId],
     queryFn: () => layDanhSachMauMat(workerId),

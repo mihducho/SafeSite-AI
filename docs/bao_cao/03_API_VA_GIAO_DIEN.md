@@ -1,114 +1,132 @@
 # API và giao diện
 
-Danh sách đường dẫn trích trực tiếp từ các đối tượng router trong code (`app/routers/*.py`) ngày 02/11/2026. Giờ trả về theo giờ Việt Nam, ISO 8601, `+07:00`.
+Danh sách đường dẫn trích trực tiếp từ các đối tượng router trong code (`app/routers/*.py`) ngày 02/11/2026, cập nhật phân quyền ngày 23/12/2026 (DA2). Giờ trả về theo giờ Việt Nam, ISO 8601, `+07:00`.
 
 ## 1. Quy ước chung
 
 | Nội dung | Thực tế |
 |---|---|
 | Đăng nhập | Cookie phiên `safegate_session` có chữ ký (`SessionMiddleware`), chỉ chứa id người dùng, hết hạn sau `web.session_hours` = 12 giờ, `same_site=lax`. |
-| Chưa đăng nhập | API: `401 {"detail": "Chưa đăng nhập"}`. WebSocket: đóng mã 1008. Trang giao diện cũ và `/docs`: chuyển hướng tới trang đăng nhập. |
-| Lỗi nghiệp vụ | `400 {"detail": "<câu tiếng Việt>"}` với `DangKyMatError`, `ChamCongError`, `CongNhanError`. |
+| Chưa đăng nhập | API: `401 {"detail": "Chưa đăng nhập"}`. WebSocket: đóng mã 1008. Trang giao diện cũ và `/docs`: chuyển hướng tới trang đăng nhập. Tài khoản bị khoá được coi như chưa đăng nhập, kể cả phiên đang mở (yêu cầu kế tiếp trả 401). |
+| Không có quyền | `403 {"detail": "Bạn không có quyền <mô tả quyền>"}`. Tổ trưởng gọi tới công nhân tổ khác: `403 "Công nhân này không thuộc tổ của bạn"`. WebSocket: đóng mã 1008. Luồng hình: 403. Bảng quyền: mục 6. |
+| Phải đổi mật khẩu | Tài khoản vừa được tạo hoặc đặt lại mật khẩu: mọi API trả `403 "Bạn cần đổi mật khẩu trước khi tiếp tục"`, trừ `/api/toi`, `/api/toi/doi-mat-khau`, `/api/cau-hinh-web`, `/api/dang-xuat`. |
+| Lỗi nghiệp vụ | `400 {"detail": "<câu tiếng Việt>"}` với `DangKyMatError`, `ChamCongError`, `CongNhanError`, `TaiKhoanError`. |
 | Không tìm thấy | `404 {"detail": "Không có <tên> id=<id>"}`. |
 | Dữ liệu trùng | `409 {"detail": "Dữ liệu bị trùng hoặc tham chiếu không hợp lệ"}` (`IntegrityError`). |
-| Tài liệu API | `/docs`, `/openapi.json`, cần đăng nhập. |
+| Tài liệu API | `/docs`, `/openapi.json`, chỉ Quản trị (mã `cau_hinh.sua`). |
 
 ## 2. Bảng API
 
-Cột "Đăng nhập": Có = bị chặn nếu chưa đăng nhập.
+Cột "Quyền": mã quyền cần có, đọc từ dependency `yeu_cau(...)` của từng đường dẫn (`app/quyen.py`); nhiều mã nối bằng "hoặc" = có một trong các mã là được. "Chỉ đăng nhập" = mọi vai trò. Mã có mức "Tổ mình" (tổ trưởng): danh sách chỉ trả dữ liệu tổ mình, đường dẫn tới công nhân tổ khác trả 403. Test Q1 (`tests/test_phan_quyen.py`) hỏng nếu một đường dẫn `/api` mới không gắn `yeu_cau`.
 
 ### Đăng nhập, cấu hình
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
 | POST | `/api/dang-nhap` | Đăng nhập. Sai: `401 "Sai tên đăng nhập hoặc mật khẩu"`. | Không |
 | POST | `/api/dang-xuat` | Đăng xuất | Không |
-| GET | `/api/toi` | Người đang đăng nhập: id, username, full_name, role | Có |
-| GET | `/api/cau-hinh-web` | Tham số cho giao diện: ngày hôm nay, múi giờ, số mẫu tối thiểu và tối đa, số giây hiện kết quả, phân trang, dung lượng tải lên, ngưỡng giải trình | Có |
-| GET | `/api/tong-quan` | Số liệu trang Tổng quan | Có |
+| GET | `/api/toi` | Người đang đăng nhập: id, username, full_name, role, vai_tro, ten_vai_tro, quyen (danh sách mã quyền), to (tổ của tổ trưởng), phai_doi_mat_khau | Chỉ đăng nhập (dùng được cả khi phải đổi mật khẩu) |
+| POST | `/api/toi/doi-mat-khau` | Đổi mật khẩu của chính mình. Thân `{mat_khau_cu, mat_khau_moi}`; mật khẩu mới tối thiểu 8 ký tự, khác mật khẩu cũ. Ghi nhật ký hệ thống (không ghi mật khẩu) | Chỉ đăng nhập (dùng được cả khi phải đổi mật khẩu) |
+| GET | `/api/cau-hinh-web` | Tham số cho giao diện: ngày hôm nay, múi giờ, số mẫu tối thiểu và tối đa, số giây hiện kết quả, phân trang, dung lượng tải lên, ngưỡng giải trình | Chỉ đăng nhập (dùng được cả khi phải đổi mật khẩu) |
+| GET | `/api/tong-quan` | Số liệu trang Tổng quan (tổ trưởng: tổ mình) | `cham_cong.xem` |
 
 ### Công nhân, tổ đội
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/api/cong-nhan` | Danh sách. Tham số: `q`, `to_doi`, `trang_thai` | Có |
-| POST | `/api/cong-nhan` | Thêm công nhân | Có |
-| GET | `/api/cong-nhan/{worker_id}` | Chi tiết | Có |
-| PATCH | `/api/cong-nhan/{worker_id}` | Sửa thông tin | Có |
-| POST | `/api/cong-nhan/{worker_id}/nghi-viec` | Cho nghỉ việc: lưu ngày nghỉ, đóng phiên đang mở, xoá toàn bộ mẫu mặt | Có |
-| POST | `/api/cong-nhan/{worker_id}/di-lam-lai` | Nhận lại: phải ghi nhận đồng ý và đăng ký mặt lại | Có |
-| GET | `/api/cong-nhan/{worker_id}/bang-cong` | Bảng công các ngày gần đây. Tham số: `so_ngay` | Có |
-| GET | `/api/to-doi` | Danh sách tổ | Có |
-| POST | `/api/to-doi` | Thêm tổ | Có |
-| PATCH | `/api/to-doi/{team_id}` | Sửa tổ | Có |
+| GET | `/api/cong-nhan` | Danh sách. Tham số: `q`, `to_doi`, `trang_thai` | `cong_nhan.xem` |
+| POST | `/api/cong-nhan` | Thêm công nhân | `cong_nhan.sua` |
+| GET | `/api/cong-nhan/{worker_id}` | Chi tiết. Không có điểm thật giả, độ nét của mẫu mặt (chỉ ở API mẫu mặt) | `cong_nhan.xem` |
+| PATCH | `/api/cong-nhan/{worker_id}` | Sửa thông tin | `cong_nhan.sua` |
+| POST | `/api/cong-nhan/{worker_id}/nghi-viec` | Cho nghỉ việc: lưu ngày nghỉ, đóng phiên đang mở, xoá toàn bộ mẫu mặt | `cong_nhan.sua` |
+| POST | `/api/cong-nhan/{worker_id}/di-lam-lai` | Nhận lại: phải ghi nhận đồng ý và đăng ký mặt lại | `cong_nhan.sua` |
+| GET | `/api/cong-nhan/{worker_id}/bang-cong` | Bảng công các ngày gần đây. Tham số: `so_ngay` | `cham_cong.xem` |
+| GET | `/api/to-doi` | Danh sách tổ | `cong_nhan.xem` |
+| POST | `/api/to-doi` | Thêm tổ | `cong_nhan.sua` |
+| PATCH | `/api/to-doi/{team_id}` | Sửa tổ | `cong_nhan.sua` |
 
 ### Đồng ý, mẫu khuôn mặt
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/api/dong-y/noi-dung` | Nội dung đồng ý | Có |
-| POST | `/api/cong-nhan/{worker_id}/dong-y` | Ghi nhận đồng ý, lưu thời điểm và người thực hiện | Có |
-| GET | `/api/cong-nhan/{worker_id}/mau-mat` | Danh sách mẫu | Có |
-| POST | `/api/cong-nhan/{worker_id}/mau-mat/chup` | Chụp 1 mẫu từ khung hiện tại của camera cổng | Có |
-| POST | `/api/cong-nhan/{worker_id}/mau-mat/tai-len` | Tải nhiều ảnh lên, trường `files`. Không lưu ảnh gốc | Có |
-| GET | `/api/mau-mat/{sample_id}/anh` | Ảnh mặt 112×112 của mẫu | Có |
-| DELETE | `/api/mau-mat/{sample_id}` | Xoá một mẫu | Có |
-| DELETE | `/api/cong-nhan/{worker_id}/mau-mat` | Xoá toàn bộ mẫu của công nhân | Có |
+| GET | `/api/dong-y/noi-dung` | Nội dung đồng ý | `mau_mat.quan_ly` |
+| POST | `/api/cong-nhan/{worker_id}/dong-y` | Ghi nhận đồng ý, lưu thời điểm và người thực hiện | `mau_mat.quan_ly` |
+| GET | `/api/cong-nhan/{worker_id}/mau-mat` | Danh sách mẫu | `mau_mat.quan_ly` |
+| POST | `/api/cong-nhan/{worker_id}/mau-mat/chup` | Chụp 1 mẫu từ khung hiện tại của camera cổng | `mau_mat.quan_ly` |
+| POST | `/api/cong-nhan/{worker_id}/mau-mat/tai-len` | Tải nhiều ảnh lên, trường `files`. Không lưu ảnh gốc | `mau_mat.quan_ly` |
+| GET | `/api/mau-mat/{sample_id}/anh` | Ảnh mặt 112×112 của mẫu | `mau_mat.quan_ly` |
+| POST | `/api/cong-nhan/{worker_id}/mau-mat/tao-lai` | Tạo mẫu cho mô hình nhận dạng đang dùng từ ảnh mặt 112×112 của mẫu mô hình cũ | `mau_mat.quan_ly` |
+| DELETE | `/api/mau-mat/{sample_id}` | Xoá một mẫu | `mau_mat.quan_ly` |
+| DELETE | `/api/cong-nhan/{worker_id}/mau-mat` | Xoá toàn bộ mẫu của công nhân | `mau_mat.quan_ly` |
 
 ### Lượt kiểm tra
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/api/luot` | Lịch sử. Tham số: `ngay`, `cong_nhan_id`, `ket_qua`, `hanh_dong`, `trang`, `so_dong` | Có |
-| GET | `/api/luot/{check_id}` | Chi tiết lượt | Có |
-| GET | `/api/luot/{check_id}/anh` | Ảnh minh chứng | Có |
-| PATCH | `/api/luot/{check_id}/danh-gia` | Cán bộ đánh giá `dung` hoặc `bao_nham`. Chỉ lưu lại, chưa tác động tới công | Có |
+| GET | `/api/luot` | Lịch sử. Tham số: `ngay`, `cong_nhan_id`, `ket_qua`, `hanh_dong`, `trang`, `so_dong`. Bảo vệ (`luot.xem_hom_nay`): chỉ hôm nay, ngày khác 403 | `cham_cong.xem` hoặc `luot.xem_hom_nay` |
+| GET | `/api/luot/{check_id}` | Chi tiết lượt. Bảo vệ: lượt ngày khác 403 | `cham_cong.xem` hoặc `luot.xem_hom_nay` |
+| GET | `/api/luot/{check_id}/anh` | Ảnh minh chứng | `cham_cong.xem` hoặc `luot.xem_hom_nay` |
+| PATCH | `/api/luot/{check_id}/danh-gia` | Cán bộ đánh giá `dung` hoặc `bao_nham`. Chỉ lưu lại, chưa tác động tới công | `luot.danh_gia` |
 
 ### Bảng công, phiên, phép
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/api/bang-cong` | Bảng công ngày. Tham số: `ngay`, `to_doi` | Có |
-| GET | `/api/bang-cong/thang` | Bảng công tháng. Tham số: `thang`, `to_doi` | Có |
-| GET | `/api/bang-cong/thang/excel` | Xuất tệp `.xlsx` | Có |
-| GET | `/api/bang-cong/cong-nhan/{worker_id}/{ngay}` | Một ngày của một công nhân: trạng thái, phiên, phép, nhật ký | Có |
-| GET | `/api/bang-cong/{attendance_id}/nhat-ky` | Nhật ký thao tác tay của một ngày công | Có |
-| POST | `/api/cham-cong-thu-cong` | Thêm hoặc sửa giờ vào, ra của ngày (giữ cho giao diện cũ) | Có |
-| POST | `/api/phien` | Thêm một phiên | Có |
-| PATCH | `/api/phien/{segment_id}` | Sửa giờ, hoặc đóng phiên thiếu giờ ra | Có |
-| POST | `/api/phien/{segment_id}/huy` | Huỷ phiên | Có |
-| GET | `/api/phep` | Liệt kê phép. Tham số: `worker_id`, `ngay`, `tu`, `den`, `ca_huy` | Có |
-| POST | `/api/phep` | Thêm phép | Có |
-| POST | `/api/phep/{phep_id}/huy` | Huỷ phép | Có |
-| GET | `/api/viec-can-xu-ly` | Ngày thiếu giờ ra; ngày đi muộn, về sớm không phép quá ngưỡng | Có |
-| POST | `/api/viec-can-xu-ly/xac-nhan-khong-phep` | Xác nhận không phép, ghi nhật ký, rời danh sách. Thân: `{attendance_id, ly_do?}` cho ngày đi muộn / về sớm, `{worker_id, ngay, ly_do?}` cho ngày vắng (ngày vẫn tính vắng). Lỗi 400 bằng câu tiếng Việt | Có |
+| GET | `/api/bang-cong` | Bảng công ngày. Tham số: `ngay`, `to_doi` | `cham_cong.xem` |
+| GET | `/api/bang-cong/thang` | Bảng công tháng. Tham số: `thang`, `to_doi` | `cham_cong.xem` |
+| GET | `/api/bang-cong/thang/excel` | Xuất tệp `.xlsx` | `bao_cao.xem` |
+| GET | `/api/bang-cong/cong-nhan/{worker_id}/{ngay}` | Một ngày của một công nhân: trạng thái, phiên, phép, nhật ký | `cham_cong.xem` |
+| GET | `/api/bang-cong/{attendance_id}/nhat-ky` | Nhật ký thao tác tay của một ngày công | `cham_cong.xem` |
+| POST | `/api/cham-cong-thu-cong` | Thêm hoặc sửa giờ vào, ra của ngày (giữ cho giao diện cũ) | `cham_cong.sua` |
+| POST | `/api/phien` | Thêm một phiên | `cham_cong.sua` |
+| PATCH | `/api/phien/{segment_id}` | Sửa giờ, hoặc đóng phiên thiếu giờ ra | `cham_cong.sua` |
+| POST | `/api/phien/{segment_id}/huy` | Huỷ phiên | `cham_cong.sua` |
+| GET | `/api/phep` | Liệt kê phép. Tham số: `worker_id`, `ngay`, `tu`, `den`, `ca_huy`, `trang_thai` (`cho_duyet`, `da_duyet`, `tu_choi`, `huy`). Không gửi `trang_thai`: mọi trạng thái trừ đã huỷ | `cham_cong.xem` hoặc `phep.duyet` |
+| POST | `/api/phep` | Thêm phép. Người có `phep.duyet` tạo: đã duyệt ngay. Tổ trưởng tạo: chờ duyệt, chưa tính vào công | `phep.de_nghi` |
+| POST | `/api/phep/{phep_id}/huy` | Huỷ phép. Không có `phep.duyet`: chỉ huỷ được phép đang chờ duyệt (403 với phép đã duyệt) | `phep.de_nghi` hoặc `phep.duyet` |
+| POST | `/api/phep/{phep_id}/duyet` | Duyệt phép đang chờ duyệt; ngày công tính lại. Lưu người duyệt, thời điểm duyệt, ghi nhật ký ngày công | `phep.duyet` |
+| POST | `/api/phep/{phep_id}/tu-choi` | Từ chối phép đang chờ duyệt. Thân `{ly_do}` bắt buộc (thiếu: 400). Ngày công không đổi | `phep.duyet` |
+| GET | `/api/viec-can-xu-ly` | Ngày thiếu giờ ra; ngày đi muộn, về sớm không phép quá ngưỡng; ngày vắng chưa có phép; phép chờ duyệt. Mỗi người chỉ nhận loại việc mình xử lý được, tổ trưởng chỉ tổ mình | `cham_cong.sua` hoặc `phep.de_nghi` hoặc `phep.duyet` |
+| POST | `/api/viec-can-xu-ly/xac-nhan-khong-phep` | Xác nhận không phép, ghi nhật ký, rời danh sách. Thân: `{attendance_id, ly_do?}` cho ngày đi muộn / về sớm, `{worker_id, ngay, ly_do?}` cho ngày vắng (ngày vẫn tính vắng). Lỗi 400 bằng câu tiếng Việt | `cham_cong.sua` |
 
 ### Ca làm, cổng
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/api/ca-lam` | Đọc ca | Có |
-| PATCH | `/api/ca-lam` | Sửa ca. Bảng công hôm nay được tính lại, ngày trước giữ nguyên | Có |
-| GET | `/api/cong` | Cấu hình cổng | Có |
-| PATCH | `/api/cong` | Sửa nguồn camera, góc xoay, vùng, rồi khởi động lại cổng. URL có mật khẩu bị từ chối | Có |
-| GET | `/api/cong/anh-hien-tai` | Khung hình hiện tại, không vẽ gì, để vẽ vùng | Có |
-| GET | `/api/cong/trang-thai` | Trạng thái cổng | Có |
-| POST | `/api/cong/khoi-dong-lai` | Mở lại camera và vòng lặp cổng | Có |
+| GET | `/api/ca-lam` | Đọc ca | `cham_cong.xem` hoặc `cau_hinh.sua` |
+| PATCH | `/api/ca-lam` | Sửa ca. Bảng công hôm nay được tính lại, ngày trước giữ nguyên. Ghi nhật ký hệ thống (giá trị cũ, mới) | `cau_hinh.sua` |
+| GET | `/api/cong` | Cấu hình cổng | `cau_hinh.sua` |
+| PATCH | `/api/cong` | Sửa nguồn camera, góc xoay, vùng, rồi khởi động lại cổng. URL có mật khẩu bị từ chối. Ghi nhật ký hệ thống | `cau_hinh.sua` |
+| GET | `/api/cong/anh-hien-tai` | Khung hình hiện tại, không vẽ gì, để vẽ vùng | `cau_hinh.sua` |
+| GET | `/api/cong/trang-thai` | Trạng thái cổng | `man_hinh_cong.xem` |
+| POST | `/api/cong/khoi-dong-lai` | Mở lại camera và vòng lặp cổng | `cau_hinh.sua` |
+
+### Tài khoản, nhật ký hệ thống
+
+| Phương thức | Đường dẫn | Chức năng | Quyền |
+|---|---|---|---|
+| GET | `/api/tai-khoan` | Danh sách tài khoản: tên đăng nhập, họ tên, vai trò, tổ, Telegram, hoạt động, phải đổi mật khẩu. Không trả mật khẩu hay mã băm | `tai_khoan.quan_ly` |
+| POST | `/api/tai-khoan` | Tạo tài khoản: `{username, full_name, vai_tro, team_id?, telegram_chat_id?}`; tổ trưởng bắt buộc có tổ. Trả `201 {tai_khoan, mat_khau_tam}`: mật khẩu tạm ngẫu nhiên, chỉ trả một lần, người dùng phải đổi khi đăng nhập | `tai_khoan.quan_ly` |
+| PATCH | `/api/tai-khoan/{user_id}` | Sửa họ tên, vai trò, tổ, Telegram | `tai_khoan.quan_ly` |
+| POST | `/api/tai-khoan/{user_id}/khoa` | Khoá. Không tự khoá chính mình, không khoá quản trị cuối cùng còn hoạt động | `tai_khoan.quan_ly` |
+| POST | `/api/tai-khoan/{user_id}/mo-khoa` | Mở khoá | `tai_khoan.quan_ly` |
+| POST | `/api/tai-khoan/{user_id}/dat-lai-mat-khau` | Sinh mật khẩu tạm mới, trả một lần; người dùng phải đổi trước khi dùng tiếp | `tai_khoan.quan_ly` |
+| GET | `/api/nhat-ky-he-thong` | Nhật ký thao tác hệ thống (tài khoản, cấu hình cổng, ca làm), mới nhất trước. Tham số: `tu`, `den`, `user_id`, `hanh_dong`, `doi_tuong`, `trang`, `so_dong` | `nhat_ky_he_thong.xem` |
 
 ### Luồng thời gian thực
 
-| Phương thức | Đường dẫn | Chức năng | Đăng nhập |
+| Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/stream/gate` | Luồng hình MJPEG. Tham số: `so_khung` (0 = phát mãi) | Có |
-| WS | `/ws/events` | Sự kiện lượt và trạng thái cổng | Có, kiểm tra trong hàm |
+| GET | `/stream/gate` | Luồng hình MJPEG. Tham số: `so_khung` (0 = phát mãi) | `man_hinh_cong.xem` |
+| WS | `/ws/events` | Sự kiện lượt và trạng thái cổng | `man_hinh_cong.xem`, kiểm tra trong hàm (thiếu: đóng 1008) |
 
 ### Giao diện cũ và tệp tĩnh
 
-| Đường dẫn | Chức năng | Đăng nhập |
+| Đường dẫn | Chức năng | Quyền |
 |---|---|---|
 | `/cu`, `/cu/login` (GET, POST), `/cu/logout` | Đăng nhập, đăng xuất của giao diện cũ | Không |
-| `/cu/`, `/cu/cong`, `/cu/cong-nhan`, `/cu/cong-nhan/{worker_id}`, `/cu/to-doi`, `/cu/lich-su`, `/cu/bang-cong`, `/cu/bang-cong/thang`, `/cu/ca-lam`, `/cu/cau-hinh-cong` | Trang Jinja2, giữ làm dự phòng | Có (trang) |
-| `/docs`, `/openapi.json` | Tài liệu API | Có (trang) |
+| `/cu/`, `/cu/cong`, `/cu/cong-nhan`, `/cu/cong-nhan/{worker_id}`, `/cu/to-doi`, `/cu/lich-su`, `/cu/bang-cong`, `/cu/bang-cong/thang`, `/cu/ca-lam`, `/cu/cau-hinh-cong` | Trang Jinja2, giữ làm dự phòng | Chỉ Quản trị; vai trò khác: 403 "Bạn không có quyền dùng giao diện cũ (chỉ quản trị)" |
+| `/docs`, `/openapi.json` | Tài liệu API | `cau_hinh.sua` (chỉ Quản trị) |
 | `/static/...` | Bootstrap, CSS, JavaScript của giao diện cũ | Không |
 | Đường dẫn còn lại | `frontend_router`: tệp trong `frontend/dist`, hoặc `index.html` để React tự định tuyến. Chưa build thì chuyển sang `/cu/` | Không |
 
@@ -175,36 +193,98 @@ Không trang nào mở thẳng URL camera, vì DroidCam chỉ cho một kết n�
 
 ## 5. Các trang giao diện
 
-Tất cả trang cùng gọi: `/api/toi` khi mở ứng dụng, `/api/cau-hinh-web`, và `/ws/events`. Các trang trong khung quản lý còn gọi `/api/viec-can-xu-ly` để hiện số trên menu. Ảnh chụp: thư mục `anh/`.
+Tất cả trang cùng gọi: `/api/toi` khi mở ứng dụng, `/api/cau-hinh-web`, và `/ws/events`. Các trang trong khung quản lý còn gọi `/api/viec-can-xu-ly` để hiện số trên menu (chỉ khi có quyền mở Việc cần xử lý). Ảnh chụp: thư mục `anh/`.
+
+Từ DA2, menu, nút và tab chỉ hiện khi tài khoản có quyền (danh sách mã `quyen` của `/api/toi`, `frontend/src/lib/quyen.js`); quyền mở từng trang: mục 6.2. Giao diện ẩn cho gọn, backend vẫn kiểm tra. Thanh trên cùng hiện họ tên, vai trò và tổ (tổ trưởng); menu người dùng có Đổi mật khẩu, Đăng xuất.
 
 | Đường dẫn | Thành phần | Chức năng | Thành phần chính trên trang | API |
 |---|---|---|---|---|
 | `/login` | `LoginPage` | Đăng nhập | Ảnh công trường, ô Tên đăng nhập, Mật khẩu | `POST /api/dang-nhap` |
-| `/` | `DashboardPage` | Tổng quan hôm nay | Thẻ số: Công nhân đang làm, Đã vào hôm nay, Đang có mặt, Lượt không đạt hôm nay, Việc cần xử lý. Biểu đồ Lượt kiểm tra theo giờ hôm nay. Trạng thái cổng, Lượt gần nhất, Lượt kiểm tra mới nhất, Đang có mặt | `GET /api/tong-quan` |
-| `/man-hinh-cong` | `GateScreen` | Đặt ở cổng: nền tối, không có menu | Trái: hình trực tiếp khung dọc. Phải: đồng hồ, ô kết quả đổi màu, 3 bước hướng dẫn (Đội mũ bảo hộ, Mặc áo phản quang, Đứng yên 2 giây), thẻ Hoạt động cổng gần nhất. Giọng đọc `vi-VN`, tiếng bíp nếu không có giọng | `/stream/gate`, `/ws/events` |
+| `/` | `DashboardPage` | Tổng quan hôm nay (tổ trưởng: tổ mình) | Thẻ số: Công nhân đang làm, Đã vào hôm nay, Đang có mặt, Lượt không đạt hôm nay, Việc cần xử lý. Biểu đồ Lượt kiểm tra theo giờ hôm nay. Trạng thái cổng, Lượt gần nhất, Lượt kiểm tra mới nhất, Đang có mặt | `GET /api/tong-quan` |
+| `/man-hinh-cong` | `GateScreen` | Đặt ở cổng: nền tối, không có menu. Trang mở đầu tiên của bảo vệ; nút quay lại dẫn tới trang quản lý đầu tiên có quyền | Trái: hình trực tiếp khung dọc. Phải: đồng hồ, ô kết quả đổi màu, 3 bước hướng dẫn (Đội mũ bảo hộ, Mặc áo phản quang, Đứng yên 2 giây), thẻ Hoạt động cổng gần nhất. Giọng đọc `vi-VN`, tiếng bíp nếu không có giọng | `/stream/gate`, `/ws/events` |
 | `/cong-nhan` | `WorkerListPage` | Danh sách công nhân | Tìm kiếm, lọc tổ, lọc trạng thái, cột Khuôn mặt (Sẵn sàng, Chưa đồng ý, Thiếu mẫu), hộp Thêm công nhân | `GET`, `POST /api/cong-nhan`; `GET /api/to-doi` |
-| `/cong-nhan/:id` | `WorkerDetailPage` | Chi tiết công nhân | Hồ sơ, Sửa thông tin, Cho nghỉ việc. Tab Khuôn mặt: khối đồng ý, khung xem trước, Chụp mẫu, Tải ảnh lên, lưới mẫu. Tab Lịch sử kiểm tra, Bảng công, Phép | `/api/cong-nhan/{id}` và các API con, `/api/dong-y/noi-dung`, `/api/mau-mat/*`, `/api/luot`, `/api/phep`, `/api/ca-lam`, `/stream/gate` |
+| `/cong-nhan/:id` | `WorkerDetailPage` | Chi tiết công nhân | Hồ sơ, Sửa thông tin, Cho nghỉ việc. Tab Khuôn mặt: khối đồng ý, khung xem trước, Chụp mẫu, Tải ảnh lên, lưới mẫu. Tab Lịch sử kiểm tra, Bảng công, Phép (trạng thái Chờ duyệt, Đã duyệt, Từ chối, Đã huỷ; nút Duyệt, Từ chối, Huỷ theo quyền). Tab và nút hiện theo quyền: tab Khuôn mặt chỉ với `mau_mat.quan_ly`; vai trò khác thấy ảnh đại diện chữ cái thay ảnh mặt | `/api/cong-nhan/{id}` và các API con, `/api/dong-y/noi-dung`, `/api/mau-mat/*`, `/api/luot`, `/api/phep`, `/api/ca-lam`, `/stream/gate` |
 | `/to-doi` | `TeamPage` | Tổ đội | Thẻ từng tổ, hộp thêm và sửa | `/api/to-doi` |
-| `/lich-su` | `HistoryPage` | Lịch sử kiểm tra | Lọc ngày, công nhân, kết quả, kiểu chấm công; bảng lượt (`CheckTable`); hộp chi tiết (`CheckDetailModal`): ảnh, số liệu, nút Đúng, Báo nhầm, Chấm thủ công | `GET /api/luot`, `/api/luot/{id}`, `PATCH /api/luot/{id}/danh-gia`, `GET /api/cong-nhan` |
+| `/lich-su` | `HistoryPage` | Lịch sử kiểm tra. Bảo vệ: chỉ hôm nay, không có ô chọn ngày và công nhân | Lọc ngày, công nhân, kết quả, kiểu chấm công; bảng lượt (`CheckTable`); hộp chi tiết (`CheckDetailModal`): ảnh, số liệu, nút Đúng, Báo nhầm, Chấm thủ công | `GET /api/luot`, `/api/luot/{id}`, `PATCH /api/luot/{id}/danh-gia`, `GET /api/cong-nhan` |
 | `/bang-cong` | `AttendancePage` | Bảng công ngày | Chọn ngày, lọc tổ, thẻ tóm tắt bấm để lọc, bảng có dòng mở rộng xem phiên (`SessionList`), menu "⋯": Chấm công thủ công, Thêm phép, Nhật ký sửa, Xem lịch sử kiểm tra | `GET /api/bang-cong`, `/api/to-doi` + API của hộp Ngày công |
 | `/bang-cong-thang` | `MonthlyAttendancePage` | Bảng công tháng | Đổi tháng, lọc tổ, chú giải màu, ô từng ngày có chữ khi rê chuột, chấm đen ở góc = có can thiệp thủ công, các cột tổng, Xuất Excel | `GET /api/bang-cong/thang`, `/excel`, `/api/to-doi` |
-| `/viec-can-xu-ly` | `TodoPage` | Việc cần xử lý | Lọc theo loại (Thiếu giờ ra, Đi muộn, Về sớm, Vắng chưa có phép), bảng việc, nút Nhập giờ ra, Thêm phép, Xác nhận không phép, Mở ngày công | `GET /api/viec-can-xu-ly`, `POST .../xac-nhan-khong-phep` |
+| `/viec-can-xu-ly` | `TodoPage` | Việc cần xử lý | Lọc theo loại (Thiếu giờ ra, Đi muộn, Về sớm, Vắng chưa có phép, Phép chờ duyệt; chỉ các loại người xem xử lý được), bảng việc, nút Nhập giờ ra, Thêm phép, Xác nhận không phép, Mở ngày công, Duyệt, Từ chối | `GET /api/viec-can-xu-ly`, `POST .../xac-nhan-khong-phep`, `POST /api/phep/{id}/duyet`, `/tu-choi` |
 | `/cau-hinh-ca` | `ShiftConfigPage` | Ca làm | Thanh minh hoạ ca, giờ ca, nghỉ, ân hạn, cho vào sớm, chống quét trùng, ngày nghỉ hằng tuần | `GET`, `PATCH /api/ca-lam` |
+| `/tai-khoan` | `AccountsPage` | Tài khoản (chỉ quản trị) | Bảng Người dùng, Vai trò, Tổ, Trạng thái, Đổi mật khẩu lần cuối; nút Thêm tài khoản; menu từng dòng: Sửa thông tin, Đặt lại mật khẩu, Khoá tài khoản hoặc Mở khoá. Hộp Mật khẩu tạm hiện mật khẩu một lần, nút Sao chép | `/api/tai-khoan/*`, `GET /api/to-doi` |
+| `/nhat-ky` | `SystemLogPage` | Nhật ký hệ thống (chỉ quản trị) | Lọc Từ ngày, Đến ngày, Người làm, Loại thao tác; bảng Thời điểm, Người làm, Thao tác, Đối tượng, Trước, Sau; phân trang | `GET /api/nhat-ky-he-thong`, `GET /api/tai-khoan` |
 | `/cau-hinh-cong` | `GateConfigPage` | Cấu hình cổng | Tên cổng, nguồn camera, xoay hình, đồ bảo hộ bắt buộc, xem trước, vẽ vùng kiểm tra trên ảnh | `GET`, `PATCH /api/cong`, `/api/cong/trang-thai`, `/api/cong/anh-hien-tai`, `/api/cong/khoi-dong-lai`, `/stream/gate` |
 
 Hộp dùng chung:
 
 | Thành phần | Mở từ | API |
 |---|---|---|
-| `ManualAttendanceModal` (hộp "Ngày công": tab Phiên làm việc, Phép, Nhật ký sửa) | Bảng công ngày, Việc cần xử lý, tab Bảng công của công nhân, chi tiết lượt | `GET /api/bang-cong/cong-nhan/{id}/{ngay}`, `POST /api/phien`, `PATCH /api/phien/{id}`, `POST /api/phien/{id}/huy`, `POST /api/phep/{id}/huy` |
-| `LeaveModal` (Thêm phép) | Bảng công ngày, Việc cần xử lý, tab Phép | `POST /api/phep` |
+| `ManualAttendanceModal` (hộp "Ngày công": tab Phiên làm việc, Phép, Nhật ký sửa) | Bảng công ngày, Việc cần xử lý, tab Bảng công của công nhân, chi tiết lượt | `GET /api/bang-cong/cong-nhan/{id}/{ngay}`, `POST /api/phien`, `PATCH /api/phien/{id}`, `POST /api/phien/{id}/huy`, `POST /api/phep/{id}/huy`, `/duyet`, `/tu-choi`. Không có `cham_cong.sua`: chỉ xem. Tab Phép hiện cả phép chờ duyệt |
+| `LeaveModal` (Thêm phép) | Bảng công ngày, Việc cần xử lý, tab Phép. Người không có `phep.duyet` (tổ trưởng) thấy ghi chú "Phép sẽ chờ ban chỉ huy hoặc nhân sự duyệt" | `POST /api/phep` |
+| `DoiMatKhauModal` (Đổi mật khẩu) | Menu người dùng; tự mở và không đóng được khi tài khoản phải đổi mật khẩu | `POST /api/toi/doi-mat-khau` |
 
-## 6. Phân quyền hiện tại
+## 6. Phân quyền (DA2)
 
 | Nội dung | Thực tế |
 |---|---|
-| Vai trò | Chỉ có một vai trò `admin`. Cột `users.role` có lưu nhưng code **không** dùng để phân quyền: chỉ trả về ở `/api/toi`. |
-| Số tài khoản | CSDL thật có 1 tài khoản, tạo bằng `scripts/seed_demo.py` từ `.env`. Không có trang quản lý tài khoản, không có chức năng đổi mật khẩu trên web. |
-| Kiểm soát | Chỉ phân biệt đã đăng nhập hay chưa. Ai đăng nhập đều làm được mọi thao tác. |
+| Vai trò | 6 vai trò, mỗi tài khoản một vai trò (`users.role`): Quản trị `quan_tri`, Ban chỉ huy `ban_chi_huy`, Giám sát an toàn `giam_sat_an_toan`, Tổ trưởng `to_truong`, Nhân sự `nhan_su`, Bảo vệ `bao_ve`. Giá trị cũ `admin` được migration `0003_phan_quyen` đổi thành `quan_tri`; code vẫn coi `admin` là quản trị. |
+| Nơi định nghĩa | Ma trận viết trong code (`app/quyen.py`, `MA_TRAN`), không có bảng vai trò trong CSDL. Mỗi đường dẫn khai báo mã quyền bằng `yeu_cau(...)` (cột "Quyền" ở mục 2). Giao diện đọc danh sách mã từ `/api/toi` để ẩn menu, nút; backend vẫn kiểm tra. |
+| Tổ trưởng | Gắn với một tổ (`users.team_id`, bắt buộc khi tạo). Công nhân, bảng công, lượt, phép, việc cần xử lý, tổng quan: chỉ tổ mình. Gọi tới công nhân tổ khác: 403. |
+| Bảo vệ | Xem lượt kiểm tra hôm nay (`luot.xem_hom_nay`), đánh giá lượt, màn hình cổng. Sau đăng nhập mở thẳng Màn hình cổng. |
+| Tài khoản | Quản trị tạo, sửa, khoá, mở khoá, đặt lại mật khẩu ở trang Tài khoản. Mật khẩu tạm sinh ngẫu nhiên, hiện một lần; người dùng phải đổi trước khi dùng tiếp (`users.phai_doi_mat_khau`). Không khoá được chính mình hay quản trị cuối cùng còn hoạt động. Khoá tài khoản: phiên đang mở bị từ chối ở yêu cầu kế tiếp. |
+| Nhật ký hệ thống | Bảng `nhat_ky_he_thong`: tạo, sửa, khoá, mở khoá tài khoản, đặt lại và đổi mật khẩu, sửa ca, sửa cấu hình cổng; lưu người làm, thời điểm, giá trị cũ và mới. Không lưu mật khẩu. Xem ở trang Nhật ký hệ thống. |
+| Giao diện cũ, tài liệu API | `/cu/...` và `/docs`, `/openapi.json`: chỉ quản trị. |
 | Công nhân | Không có tài khoản, chỉ đứng trước camera. |
-| Phân quyền nhiều vai trò | CHƯA CÓ, thuộc phạm vi đồ án (`DE_TAI.md` mục 9.2). |
+| Tài khoản demo | `scripts/seed_demo.py --tai-khoan-demo`: 6 tài khoản, mỗi vai trò một, chỉ chạy với CSDL có chữ `test` hoặc `demo` trong tên. Mật khẩu chung lấy từ biến `DEMO_PASSWORD`, không có thì sinh ngẫu nhiên và in một lần; không ghi vào tài liệu. |
+
+### 6.1. Ma trận quyền
+
+Bảng sinh từ `app/quyen.py` bằng `python scripts/ma_tran_quyen.py --ghi`, không sửa tay. "Có": mọi tổ; "Tổ mình": chỉ tổ của tổ trưởng; "Không": không có quyền. Cột "Dòng mục 5": dòng tương ứng của bảng quyền trong `DE_TAI_DO_AN.md` mục 5; dòng nào ở mục 5 có hai mức (xem / sửa) được tách thành hai mã. `luot.xem_hom_nay` chỉ dành cho bảo vệ, vai trò có `cham_cong.xem` đã xem được mọi ngày. Mã của phần chưa làm (chứng chỉ, sức khoẻ, giám sát, vi phạm, tăng ca, phân ca) khai báo sẵn, chưa có đường dẫn dùng. Test Q2 so bảng này với một bản chép độc lập của mục 5.
+
+<!-- MA_TRAN_QUYEN: bat dau -->
+| Mã quyền | Quyền | Dòng mục 5 | Quản trị `quan_tri` | Ban chỉ huy `ban_chi_huy` | Giám sát an toàn `giam_sat_an_toan` | Tổ trưởng `to_truong` | Nhân sự `nhan_su` | Bảo vệ `bao_ve` |
+|---|---|---|---|---|---|---|---|---|
+| `cong_nhan.xem` | Xem công nhân, tổ đội | Xem công nhân, tổ đội | Có | Có | Có | Tổ mình | Có | Không |
+| `cong_nhan.sua` | Thêm, sửa công nhân, nhà thầu, tổ đội, hợp đồng | Thêm, sửa công nhân, nhà thầu, tổ đội, hợp đồng | Có | Không | Không | Không | Có | Không |
+| `mau_mat.quan_ly` | Xem, ghi nhận đồng ý và quản lý mẫu khuôn mặt (dữ liệu sinh trắc) | Đồng ý và mẫu khuôn mặt (dữ liệu sinh trắc) | Có | Không | Không | Không | Có | Không |
+| `chung_chi.xem` | Xem chứng chỉ, huấn luyện an toàn | Chứng chỉ, huấn luyện an toàn | Có | Có | Có | Tổ mình | Có | Không |
+| `chung_chi.sua` | Thêm, sửa chứng chỉ, huấn luyện an toàn | Chứng chỉ, huấn luyện an toàn | Có | Không | Có | Không | Có | Không |
+| `suc_khoe.chi_tiet` | Xem, sửa chi tiết khám sức khoẻ (dữ liệu sức khoẻ) | Khám sức khoẻ: chi tiết (dữ liệu sức khoẻ) | Có | Không | Không | Không | Có | Không |
+| `dieu_kien.xem` | Xem điều kiện vào làm | Điều kiện vào làm (chỉ màu và lý do chung) | Có | Có | Có | Tổ mình | Có | Có |
+| `cham_cong.xem` | Xem bảng công, lịch sử lượt cổng | Xem bảng công, lịch sử lượt cổng | Có | Có | Không | Tổ mình | Có | Không |
+| `luot.xem_hom_nay` | Xem lượt cổng hôm nay | Xem bảng công, lịch sử lượt cổng | Không | Không | Không | Không | Không | Có |
+| `cham_cong.sua` | Chấm công tay (thêm, sửa, huỷ phiên), xác nhận không phép | Chấm công tay (thêm, sửa, huỷ phiên), xác nhận không phép | Có | Không | Không | Không | Có | Không |
+| `phep.de_nghi` | Đề nghị phép | Đề nghị phép, đề nghị tăng ca | Có | Không | Không | Tổ mình | Có | Không |
+| `tang_ca.de_nghi` | Đề nghị tăng ca | Đề nghị phép, đề nghị tăng ca | Có | Không | Không | Tổ mình | Có | Không |
+| `phep.duyet` | Duyệt phép | Duyệt phép | Có | Có | Không | Không | Có | Không |
+| `tang_ca.duyet` | Duyệt tăng ca | Duyệt tăng ca | Có | Có | Không | Không | Không | Không |
+| `phan_ca.sua` | Phân ca | Phân ca | Có | Không | Không | Tổ mình | Có | Không |
+| `cau_hinh.sua` | Sửa cấu hình ca, ngày lễ, cổng, camera giám sát | Cấu hình ca, ngày lễ, cổng, camera giám sát, tài khoản | Có | Không | Không | Không | Không | Không |
+| `tai_khoan.quan_ly` | Quản lý tài khoản | Cấu hình ca, ngày lễ, cổng, camera giám sát, tài khoản | Có | Không | Không | Không | Không | Không |
+| `nhat_ky_he_thong.xem` | Xem nhật ký hệ thống | Cấu hình ca, ngày lễ, cổng, camera giám sát, tài khoản | Có | Không | Không | Không | Không | Không |
+| `man_hinh_cong.xem` | Xem màn hình cổng | Màn hình cổng | Có | Có | Có | Có | Có | Có |
+| `giam_sat.xem` | Xem giám sát trực tiếp | Xem giám sát trực tiếp | Có | Có | Có | Không | Không | Không |
+| `vi_pham.xem` | Xem sự kiện vi phạm | Xem sự kiện vi phạm | Có | Có | Có | Tổ mình | Không | Không |
+| `vi_pham.xac_minh` | Xác minh vi phạm, lập biên bản | Xác minh vi phạm, lập biên bản | Có | Không | Có | Không | Không | Không |
+| `luot.danh_gia` | Đánh giá lượt cổng đúng / báo nhầm | Đánh giá lượt cổng đúng / báo nhầm | Có | Không | Không | Không | Có | Có |
+| `bao_cao.xem` | Xem báo cáo chấm công, xuất Excel | Báo cáo, xuất Excel | Có | Có | Không | Tổ mình | Có | Không |
+| `bao_cao.an_toan` | Xem báo cáo an toàn, xuất Excel | Báo cáo, xuất Excel | Có | Có | Có | Tổ mình | Có | Không |
+<!-- MA_TRAN_QUYEN: ket thuc -->
+
+### 6.2. Trang giao diện theo quyền
+
+Trích `QUYEN_TRANG` trong `frontend/src/lib/quyen.js`: có một trong các mã thì trang hiện trên menu và mở được. Mở thẳng địa chỉ trang không có quyền: trang báo "Bạn không có quyền xem trang này". API trả 403: thông báo nổi với câu của backend.
+
+| Trang | Đường dẫn | Quyền để mở | Vai trò mở được |
+|---|---|---|---|
+| Tổng quan | `/` | `cham_cong.xem` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự |
+| Công nhân | `/cong-nhan` | `cong_nhan.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng, Nhân sự |
+| Tổ đội | `/to-doi` | `cong_nhan.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng, Nhân sự |
+| Lịch sử kiểm tra | `/lich-su` | `cham_cong.xem` hoặc `luot.xem_hom_nay` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự, Bảo vệ |
+| Bảng công ngày | `/bang-cong` | `cham_cong.xem` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự |
+| Bảng công tháng | `/bang-cong-thang` | `cham_cong.xem` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự |
+| Việc cần xử lý | `/viec-can-xu-ly` | `cham_cong.sua` hoặc `phep.de_nghi` hoặc `phep.duyet` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự |
+| Ca làm | `/cau-hinh-ca` | `cau_hinh.sua` | Quản trị |
+| Cấu hình cổng | `/cau-hinh-cong` | `cau_hinh.sua` | Quản trị |
+| Tài khoản | `/tai-khoan` | `tai_khoan.quan_ly` | Quản trị |
+| Nhật ký hệ thống | `/nhat-ky` | `nhat_ky_he_thong.xem` | Quản trị |
+| Màn hình cổng | `/man-hinh-cong` | `man_hinh_cong.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng, Nhân sự, Bảo vệ |

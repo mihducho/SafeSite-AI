@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
-import { CircleAlert, ClipboardList, DoorClosed, FileClock, Pencil, Plus, Timer, Trash2, X } from 'lucide-react'
-import { huyPhep, huyPhien, layDanhSachCongNhan, layNgayCong, suaPhien, themPhien } from '../../api/endpoints.js'
+import { Check, CircleAlert, ClipboardList, DoorClosed, FileClock, Pencil, Plus, Timer, Trash2, X } from 'lucide-react'
+import {
+  duyetPhep, huyPhep, huyPhien, layDanhSachCongNhan, layNgayCong, suaPhien, themPhien, tuChoiPhep,
+} from '../../api/endpoints.js'
 import { useLamMoiCong } from '../../hooks/useLamMoiCong.js'
 import { gio, gioPhutChu, hhmm, ngay as ngayVN, soVN, thuNgay } from '../../lib/format.js'
-import { NHAT_KY, SUA_TAY_TIP, trangThaiNgay } from '../../lib/labels.js'
+import { NHAT_KY, SUA_TAY_TIP, TRANG_THAI_PHEP, trangThaiNgay } from '../../lib/labels.js'
 import { toast } from '../../lib/toast.js'
+import { Q, useQuyen } from '../../lib/quyen.js'
 import { LeaveForm } from './LeaveModal.jsx'
 import SessionList from './SessionList.jsx'
 import { EmptyState, Pill, Skeleton, Tabs, TimeInput } from './ui.jsx'
@@ -44,6 +47,10 @@ const boGiay00 = (s) => s?.replace(/\b(\d{2}:\d{2}):00\b/g, '$1')
 export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa = '', note, tab: tab0 = 'phien',
   focusSegmentId, onClose }) {
   const lamMoi = useLamMoiCong()
+  const co = useQuyen()
+  const suaCong = co(Q.CHAM_CONG_SUA)      // thêm / sửa / huỷ phiên (không có: chỉ xem)
+  const deNghi = co(Q.PHEP_DE_NGHI)        // thêm phép (tổ trưởng: chờ duyệt), huỷ phép chờ duyệt
+  const duyetQ = co(Q.PHEP_DUYET)          // duyệt / từ chối, huỷ phép đã duyệt
   const [workerId, setWorkerId] = useState(worker?.id ?? '')
   const [tab, setTab] = useState(tab0)
   const [mode, setMode] = useState(null)      // { type: them | sua | dong | huy, seg }
@@ -52,7 +59,7 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
   const [lyDo, setLyDo] = useState('')
   const [error, setError] = useState('')
   const [addLeave, setAddLeave] = useState(false)
-  const [cancelLeave, setCancelLeave] = useState(null)   // phép đang huỷ
+  const [cancelLeave, setCancelLeave] = useState(null)   // { id, kind: 'huy' | 'tu_choi', lyDo }: phép đang huỷ / từ chối
   const prefilled = useRef(false)
 
   const { data: workers } = useQuery({
@@ -111,9 +118,15 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
     onError: (err) => setError(err.message),
   })
   const huyP = useMutation({
-    mutationFn: ({ id, lyDoHuy }) => huyPhep(id, lyDoHuy),
+    mutationFn: ({ id, kind, lyDoHuy }) => (kind === 'tu_choi' ? tuChoiPhep(id, lyDoHuy) : huyPhep(id, lyDoHuy)),
     meta: { silent: true },
-    onSuccess: () => { setCancelLeave(null); done('Đã huỷ phép') },
+    onSuccess: (_, { kind }) => { setCancelLeave(null); done(kind === 'tu_choi' ? 'Đã từ chối phép' : 'Đã huỷ phép') },
+    onError: (err) => setError(err.message),
+  })
+  const duyetP = useMutation({
+    mutationFn: (id) => duyetPhep(id),
+    meta: { silent: true },
+    onSuccess: () => done('Đã duyệt phép'),
     onError: (err) => setError(err.message),
   })
 
@@ -143,6 +156,9 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
 
   const [stText, stTone] = r ? trangThaiNgay(r) : ['', 'neutral']
   const phepHieuLuc = r?.phep ?? []
+  const phepCho = r?.phep_cho_duyet ?? []   // chưa có tác dụng tới ngày công
+  const dsPhep = [...phepCho, ...phepHieuLuc]
+  const duocHuy = (p) => (p.trang_thai === 'cho_duyet' ? deNghi || duyetQ : duyetQ)
 
   return (
     <Modal show onHide={onClose} centered size="lg" backdrop="static" className="day-modal">
@@ -181,7 +197,7 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
           <div className="day-modal__tabs">
             <Tabs active={tab} onChange={(k) => { setTab(k); setError('') }} tabs={[
               { key: 'phien', label: 'Phiên làm việc', icon: Timer, count: conHieuLuc.length },
-              { key: 'phep', label: 'Phép', icon: ClipboardList, count: phepHieuLuc.length },
+              { key: 'phep', label: 'Phép', icon: ClipboardList, count: dsPhep.length },
               { key: 'nhat_ky', label: 'Nhật ký sửa', icon: FileClock, count: r?.nhat_ky?.length },
             ]} />
           </div>
@@ -190,7 +206,7 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
         {!workerId ? null : isLoading || !r ? <Skeleton height={120} style={{ marginTop: 12 }} />
           : tab === 'phien' ? (
             <div className="mt-3">
-              <SessionList phien={phien} actions={(p) => p.trang_thai === 'huy' ? null : (
+              <SessionList phien={phien} actions={(p) => p.trang_thai === 'huy' || !suaCong ? null : (
                 <>
                   {(p.trang_thai === 'mo' || p.trang_thai === 'thieu_gio_ra') && (
                     <Button size="sm" variant={p.trang_thai === 'thieu_gio_ra' ? 'primary' : 'secondary'} onClick={() => open('dong', p)}>
@@ -201,7 +217,7 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
                   <Button size="sm" variant="secondary" className="btn-icon" title="Huỷ phiên" aria-label="Huỷ phiên" onClick={() => open('huy', p)}><Trash2 size={15} /></Button>
                 </>
               )} />
-              {!mode && (
+              {!mode && suaCong && (
                 <Button variant="secondary" size="sm" className="mt-3" onClick={() => open('them', null)}><Plus size={16} />Thêm phiên</Button>
               )}
               {mode && (
@@ -242,38 +258,53 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
             </div>
           ) : tab === 'phep' ? (
             <div className="mt-3">
-              {!phepHieuLuc.length && !addLeave && <div className="small muted">Ngày này chưa có phép.</div>}
-              {phepHieuLuc.length > 0 && (
+              {!dsPhep.length && !addLeave && <div className="small muted">Ngày này chưa có phép.</div>}
+              {dsPhep.length > 0 && (
                 <ul className="leave-list">
-                  {phepHieuLuc.map((p) => (
-                    <li key={p.id}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 600 }}>{p.mo_ta}</div>
-                        <div className="small muted">{p.ly_do}</div>
-                      </div>
-                      {cancelLeave?.id === p.id ? (
-                        <Form className="d-flex gap-2 align-items-start" onSubmit={(e) => {
-                          e.preventDefault()
-                          if (!cancelLeave.lyDo?.trim()) { setError('Bắt buộc ghi lý do huỷ phép.'); return }
-                          huyP.mutate({ id: p.id, lyDoHuy: cancelLeave.lyDo })
-                        }}>
-                          <Form.Control size="sm" placeholder="Lý do huỷ" value={cancelLeave.lyDo ?? ''} autoFocus
-                            onChange={(e) => setCancelLeave({ ...cancelLeave, lyDo: e.target.value })} />
-                          <Button size="sm" type="submit" variant="danger" disabled={huyP.isPending}>Huỷ phép</Button>
-                          <Button size="sm" variant="secondary" className="btn-icon" aria-label="Thôi" onClick={() => setCancelLeave(null)}><X size={15} /></Button>
-                        </Form>
-                      ) : (
-                        <Button size="sm" variant="secondary" onClick={() => { setCancelLeave({ id: p.id }); setError('') }}><Trash2 size={15} />Huỷ</Button>
-                      )}
-                    </li>
-                  ))}
+                  {dsPhep.map((p) => {
+                    const [stP, toneP] = TRANG_THAI_PHEP[p.trang_thai] ?? [p.ten_trang_thai, 'neutral']
+                    const tuChoi = cancelLeave?.kind === 'tu_choi'
+                    return (
+                      <li key={p.id}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600 }}>{p.mo_ta} <Pill tone={toneP} className="ms-1">{stP}</Pill></div>
+                          <div className="small muted">{p.ly_do}</div>
+                          {p.trang_thai === 'cho_duyet' && p.ten_nguoi_tao && <div className="small muted">Người đề nghị: {p.ten_nguoi_tao}. Chưa duyệt nên chưa tính vào ngày công.</div>}
+                        </div>
+                        {cancelLeave?.id === p.id ? (
+                          <Form className="d-flex gap-2 align-items-start" onSubmit={(e) => {
+                            e.preventDefault()
+                            if (!cancelLeave.lyDo?.trim()) { setError(tuChoi ? 'Bắt buộc ghi lý do khi từ chối phép.' : 'Bắt buộc ghi lý do huỷ phép.'); return }
+                            huyP.mutate({ id: p.id, kind: cancelLeave.kind, lyDoHuy: cancelLeave.lyDo })
+                          }}>
+                            <Form.Control size="sm" placeholder={tuChoi ? 'Lý do từ chối' : 'Lý do huỷ'} value={cancelLeave.lyDo ?? ''} autoFocus
+                              onChange={(e) => setCancelLeave({ ...cancelLeave, lyDo: e.target.value })} />
+                            <Button size="sm" type="submit" variant="danger" disabled={huyP.isPending}>{tuChoi ? 'Từ chối' : 'Huỷ phép'}</Button>
+                            <Button size="sm" variant="secondary" className="btn-icon" aria-label="Thôi" onClick={() => setCancelLeave(null)}><X size={15} /></Button>
+                          </Form>
+                        ) : (
+                          <div className="d-flex gap-2 flex-wrap justify-content-end">
+                            {p.trang_thai === 'cho_duyet' && duyetQ && (
+                              <>
+                                <Button size="sm" disabled={duyetP.isPending} onClick={() => { setError(''); duyetP.mutate(p.id) }}><Check size={15} />Duyệt</Button>
+                                <Button size="sm" variant="secondary" onClick={() => { setCancelLeave({ id: p.id, kind: 'tu_choi' }); setError('') }}><X size={15} />Từ chối</Button>
+                              </>
+                            )}
+                            {duocHuy(p) && (
+                              <Button size="sm" variant="secondary" onClick={() => { setCancelLeave({ id: p.id, kind: 'huy' }); setError('') }}><Trash2 size={15} />Huỷ</Button>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
               {error && tab === 'phep' && <div className="note bad mt-3"><CircleAlert size={18} />{error}</div>}
               {addLeave
                 ? <div className="action-panel mt-3"><LeaveForm worker={{ id: Number(workerId), ma, ten }} defaults={{ ngay }} lockDate
                     onDone={() => setAddLeave(false)} onCancel={() => setAddLeave(false)} /></div>
-                : <Button variant="secondary" size="sm" className="mt-3" onClick={() => setAddLeave(true)}><Plus size={16} />Thêm phép</Button>}
+                : deNghi && <Button variant="secondary" size="sm" className="mt-3" onClick={() => setAddLeave(true)}><Plus size={16} />Thêm phép</Button>}
             </div>
           ) : (
             <div className="mt-3">

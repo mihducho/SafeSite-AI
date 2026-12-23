@@ -76,7 +76,7 @@ class MigrationMixin:
         db = self.db_moi()
         nang_cap(db, "head")
         self.assertEqual(phien_ban_hien_tai(db.engine), head())
-        self.assertEqual(len(MONG_DOI), 11)
+        self.assertEqual(len(MONG_DOI), 12)  # 11 bang moc goc + nhat_ky_he_thong (DA2, 0003_phan_quyen)
         self.assertEqual(bang_ung_dung(db.engine), set(MONG_DOI))
         self.assertEqual(cot_cho_phep_null(db.engine), MONG_DOI)  # ten cot + cot nao cho phep NULL
         kiem_tra_phien_ban(db)  # khong bao loi

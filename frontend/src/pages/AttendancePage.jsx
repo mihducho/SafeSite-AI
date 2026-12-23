@@ -16,6 +16,7 @@ import { Card, EmptyRow, PageHead, Person, Pill, RowMenu, SkeletonRows } from '.
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents } from '../lib/events.js'
 import { doiNgay, gioPhutChu, soVN, thuNgay } from '../lib/format.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 
 // Thẻ tóm tắt: bấm vào thì lọc bảng. Mọi điều kiện dựa trên số liệu / trạng thái BACKEND trả về.
 const SUMMARY = [
@@ -46,6 +47,7 @@ export default function AttendancePage() {
   const cfg = useWebConfig()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const co = useQuyen()
   const [params, setParams] = useSearchParams()
   const [dayModal, setDayModal] = useState(null)   // { row, tab }
   const [leave, setLeave] = useState(null)
@@ -146,8 +148,8 @@ export default function AttendancePage() {
                         <td><DayStatus r={r} /></td>
                         <td className="shrink">
                           <RowMenu items={[
-                            { label: 'Chấm công thủ công', icon: PencilLine, onClick: () => setDayModal({ row: r, tab: 'phien' }) },
-                            { label: 'Thêm phép', icon: ClipboardList, onClick: () => setLeave(r) },
+                            co(Q.CHAM_CONG_SUA) && { label: 'Chấm công thủ công', icon: PencilLine, onClick: () => setDayModal({ row: r, tab: 'phien' }) },
+                            co(Q.PHEP_DE_NGHI) && { label: 'Thêm phép', icon: ClipboardList, onClick: () => setLeave(r) },
                             { label: 'Nhật ký sửa', icon: FileClock, onClick: () => setDayModal({ row: r, tab: 'nhat_ky' }) },
                             { label: 'Xem lịch sử kiểm tra', icon: History, onClick: () => navigate(`/lich-su?ngay=${r.ngay}&cong_nhan_id=${r.worker_id}`) },
                           ]} />
@@ -159,14 +161,18 @@ export default function AttendancePage() {
                           <td colSpan={cols - 1}>
                             <div className="expand-body">
                               <SessionList phien={r.phien} onOpenCheck={setCheckId} />
-                              {(r.phep?.length ?? 0) > 0 && (
+                              {((r.phep?.length ?? 0) > 0 || (r.phep_cho_duyet?.length ?? 0) > 0) && (
                                 <div className="d-flex gap-2 flex-wrap align-items-center mt-2">
                                   <span className="small muted">Phép:</span>
-                                  {r.phep.map((p) => <Pill key={p.id} tone="info" className="no-dot">{p.mo_ta}</Pill>)}
+                                  {(r.phep ?? []).map((p) => <Pill key={p.id} tone="info" className="no-dot">{p.mo_ta}</Pill>)}
+                                  {(r.phep_cho_duyet ?? []).map((p) => (
+                                    <Pill key={p.id} tone="warn" className="no-dot" title="Chưa duyệt nên chưa tính vào ngày công">{p.mo_ta} (chờ duyệt)</Pill>
+                                  ))}
                                 </div>
                               )}
                               <div className="d-flex gap-2 mt-2">
-                                <Button size="sm" variant="secondary" onClick={() => setDayModal({ row: r, tab: 'phien' })}><PencilLine size={15} />Chấm công thủ công</Button>
+                                {co(Q.CHAM_CONG_SUA) && <Button size="sm" variant="secondary" onClick={() => setDayModal({ row: r, tab: 'phien' })}><PencilLine size={15} />Chấm công thủ công</Button>}
+                                {!co(Q.CHAM_CONG_SUA) && co(Q.PHEP_DE_NGHI) && <Button size="sm" variant="secondary" onClick={() => setDayModal({ row: r, tab: 'phep' })}><ClipboardList size={15} />Phép của ngày</Button>}
                                 {r.attendance_id && <Button size="sm" variant="text" onClick={() => setDayModal({ row: r, tab: 'nhat_ky' })}><FileClock size={15} />Nhật ký sửa</Button>}
                               </div>
                             </div>

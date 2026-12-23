@@ -4,17 +4,20 @@ import { useDispatch, useSelector } from 'react-redux'
 import { useQuery } from '@tanstack/react-query'
 import { Dropdown } from 'react-bootstrap'
 import {
-  CalendarDays, CalendarRange, ChevronDown, Clock, Code2, History, LayoutDashboard, LifeBuoy, ListTodo, LogOut,
-  MonitorPlay, PanelLeftClose, PanelLeftOpen, Settings2, Users, UsersRound,
+  CalendarDays, CalendarRange, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo,
+  LogOut, MonitorPlay, PanelLeftClose, PanelLeftOpen, ScrollText, Settings2, UserCog, Users, UsersRound,
 } from 'lucide-react'
 import { selectUser, clearUser } from '../../store/authSlice.js'
 import { dangXuat, layViecCanXuLy } from '../../api/endpoints.js'
+import { Q, QUYEN_TRANG, coQuyen } from '../../lib/quyen.js'
+import DoiMatKhauModal from '../common/DoiMatKhauModal.jsx'
 import { useWebConfig } from '../../hooks/useWebConfig.js'
 import { useGateStatus, useWsState } from '../../lib/events.js'
 import { dongHo } from '../../lib/format.js'
 import { trangThaiCong } from '../../lib/labels.js'
 import { Logo, LogoMark } from '../common/Logo.jsx'
 
+// Mỗi mục chỉ hiện khi tài khoản có quyền của trang (lib/quyen.js QUYEN_TRANG); nhóm không còn mục nào thì ẩn.
 const NAV = [
   { group: 'Chính', items: [
     { to: '/', icon: LayoutDashboard, label: 'Tổng quan', end: true },
@@ -33,8 +36,16 @@ const NAV = [
   ] },
   { group: 'Hệ thống', items: [
     { to: '/cau-hinh-cong', icon: Settings2, label: 'Cấu hình cổng' },
+    { to: '/tai-khoan', icon: UserCog, label: 'Tài khoản' },
+    { to: '/nhat-ky', icon: ScrollText, label: 'Nhật ký hệ thống' },
   ] },
 ]
+
+/** Menu theo quyền của tài khoản */
+function navCua(user) {
+  return NAV.map(({ group, items }) => ({ group, items: items.filter((it) => coQuyen(user, ...QUYEN_TRANG[it.to])) }))
+    .filter(({ items }) => items.length > 0)
+}
 
 /** Tên trang + đường dẫn nhỏ cho thanh trên, theo địa chỉ đang mở */
 function pageTitle(path) {
@@ -71,7 +82,10 @@ const UserToggle = forwardRef(function UserToggle({ onClick, user }, ref) {
       <span className="avatar" style={{ width: 26, height: 26, fontSize: 11.5 }}>
         {name.charAt(0).toUpperCase()}
       </span>
-      <span className="d-none d-lg-inline">{name}</span>
+      <span className="d-none d-lg-inline-flex user-btn__text">
+        <span>{name}</span>
+        <span className="user-btn__role">{[user?.ten_vai_tro, user?.to?.ten].filter(Boolean).join(' · ')}</span>
+      </span>
       <ChevronDown size={15} strokeWidth={1.5} className="muted" />
     </button>
   )
@@ -82,14 +96,17 @@ export default function DashboardLayout() {
     try { return localStorage.getItem('sg-sidebar') === 'thu-gon' } catch { return false }
   })
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [doiMk, setDoiMk] = useState(false)
   const user = useSelector(selectUser)
+  const nav = navCua(user)
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const location = useLocation()
   const [title, crumb] = pageTitle(location.pathname)
   // badge số việc cần xử lý trên menu (cùng khoá với trang Việc cần xử lý: xử lý xong là số tự giảm)
+  // chỉ gọi khi có quyền xem trang đó (backend lọc mục theo quyền và tổ)
   const { data: viec } = useQuery({ queryKey: ['viec-can-xu-ly'], queryFn: layViecCanXuLy, refetchInterval: 60_000,
-    meta: { silent: true } })
+    enabled: coQuyen(user, ...QUYEN_TRANG['/viec-can-xu-ly']), meta: { silent: true } })
   const badges = { viec: viec?.tong ?? 0 }
 
   useEffect(() => { setMobileOpen(false) }, [location.pathname])   // đổi trang trên màn hình hẹp -> đóng menu
@@ -117,7 +134,7 @@ export default function DashboardLayout() {
           {collapsed ? <LogoMark size={30} /> : <Logo size={30} />}
         </NavLink>
         <nav className="sidebar__nav">
-          {NAV.map(({ group, items }) => (
+          {nav.map(({ group, items }) => (
             <div key={group}>
               <div className="sidebar__group">{group}</div>
               {items.map(({ to, icon: Icon, label, end, badge }) => (
@@ -130,10 +147,13 @@ export default function DashboardLayout() {
             </div>
           ))}
         </nav>
-        <div className="sidebar__foot">
-          <a href="/cu/" title="Giao diện Jinja2 cũ, dùng khi giao diện này gặp sự cố"><LifeBuoy size={15} strokeWidth={1.5} /><span>Giao diện dự phòng</span></a>
-          <a href="/docs" target="_blank" rel="noreferrer" title="Thử API"><Code2 size={15} strokeWidth={1.5} /><span>API</span></a>
-        </div>
+        {/* giao diện cũ và trang thử API: chỉ quản trị (backend trả 403 với vai trò khác) */}
+        {user?.vai_tro === 'quan_tri' && (
+          <div className="sidebar__foot">
+            <a href="/cu/" title="Giao diện Jinja2 cũ, dùng khi giao diện này gặp sự cố"><LifeBuoy size={15} strokeWidth={1.5} /><span>Giao diện dự phòng</span></a>
+            {coQuyen(user, Q.CAU_HINH) && <a href="/docs" target="_blank" rel="noreferrer" title="Thử API"><Code2 size={15} strokeWidth={1.5} /><span>API</span></a>}
+          </div>
+        )}
       </aside>
 
       <div className="main">
@@ -153,8 +173,10 @@ export default function DashboardLayout() {
               <Dropdown.Menu>
                 <div className="px-2 py-1 mb-1" style={{ borderBottom: '1px solid var(--line)' }}>
                   <div style={{ fontWeight: 600 }}>{user?.full_name || user?.username}</div>
-                  <div className="small muted">{user?.role === 'admin' ? 'Quản trị viên' : 'Tài khoản'} · {user?.username}</div>
+                  <div className="small muted">{user?.ten_vai_tro || 'Tài khoản'} · {user?.username}</div>
+                  {user?.to && <div className="small muted">{user.to.ten}</div>}
                 </div>
+                <Dropdown.Item as="button" onClick={() => setDoiMk(true)}><KeyRound size={15} strokeWidth={1.5} />Đổi mật khẩu</Dropdown.Item>
                 <Dropdown.Item as="button" onClick={handleLogout}><LogOut size={15} strokeWidth={1.5} />Đăng xuất</Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown>
@@ -163,6 +185,7 @@ export default function DashboardLayout() {
         <main className="content">
           <Outlet />
         </main>
+        {doiMk && <DoiMatKhauModal onClose={() => setDoiMk(false)} />}
       </div>
     </div>
   )

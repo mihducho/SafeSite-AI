@@ -5,6 +5,7 @@ Tài liệu này mô tả **đúng những gì code làm** trên nhánh `main` (
 - **Cài trước một phần Q19**: chép giờ ca vào dòng công, để sửa ca không làm đổi số liệu ngày cũ (xem mục 5).
 - **Đợt 2, chưa làm**: Q17 (báo nhầm có tác dụng), Q18 (ngày lễ), phần "chỉ áp dụng từ ngày mai" của Q19, Q20 (Excel có màu, ô vắng).
 - **DA1 (23/12/2026, nhánh `do-an`)**: cổng chỉ khuôn mặt làm mặc định, chống giả mạo hai bước (đang tắt), điều kiện ghi công và câu thông báo mới ở mục 2; số đếm mới của Tổng quan ở mục 14.1.
+- **DA2 (23/12/2026, nhánh `do-an`)**: phép có duyệt (mục 12.2), Việc cần xử lý theo vai trò và tổ, loại mới "Phép chờ duyệt" (mục 14.2). Phân quyền: `docs/bao_cao/03_API_VA_GIAO_DIEN.md` mục 6.
 - Bản mô tả logic cũ (trước v2): xem lịch sử git của file này (commit `4f4697f`).
 
 Mọi ví dụ đều đã chạy thật bằng [scripts/kich_ban_cham_cong.py](../scripts/kich_ban_cham_cong.py):
@@ -391,12 +392,19 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
 - **Ràng buộc:**
   - lý do bắt buộc;
   - ngày ≤ hôm nay + `phep_toi_da_truoc_ngay` (30); không giới hạn quá khứ;
-  - ngày nằm trong khoảng làm việc;
-  - tạo ra là `da_duyet` luôn.
-- **Thêm hoặc huỷ phép:** một dòng nhật ký (`them_phep` / `huy_phep`) và tính lại ngày đó.
-- **API:** `POST /api/phep`, `POST /api/phep/{id}/huy`, `GET /api/phep?worker_id=&ngay=&tu=&den=`.
+  - ngày nằm trong khoảng làm việc.
+- **Trạng thái (DA2):** `cho_duyet` → `da_duyet` hoặc `tu_choi`; `cho_duyet` hoặc `da_duyet` → `huy`.
+  - Người tạo có quyền `phep.duyet` (Quản trị, Nhân sự): phép là `da_duyet` ngay, như trước DA2 (P1–P9 không đổi).
+  - Người tạo chỉ có `phep.de_nghi` (Tổ trưởng, chỉ công nhân tổ mình): phép là `cho_duyet`.
+  - Duyệt (`phep.duyet`: Quản trị, Ban chỉ huy, Nhân sự): lưu `nguoi_duyet`, `thoi_diem_duyet`; ngày công tính lại (ví dụ vắng thành nghỉ phép).
+  - Từ chối: bắt buộc lý do (`ly_do_tu_choi`); ngày công không đổi.
+  - Huỷ: người có `phep.duyet` huỷ được phép chờ duyệt và đã duyệt; tổ trưởng chỉ huỷ được phép đang chờ duyệt (403 với phép đã duyệt).
+  - Duyệt hoặc từ chối phép không ở trạng thái chờ duyệt: lỗi 400 `Phép này không ở trạng thái chờ duyệt (đang là: …)`.
+- **Chỉ `da_duyet` có tác dụng:** trạng thái ngày, số phút, công quy đổi, bảng công ngày, tháng, Excel, Việc cần xử lý chỉ đọc phép đã duyệt (`cham_cong.phep_cua_ngay`, `bao_cao._phep(trang_thai=da_duyet)`). Phép chờ duyệt chỉ để hiện: bảng công ngày và hộp Ngày công trả thêm trường `phep_cho_duyet`; ô vắng, đi muộn, về sớm có phép chờ duyệt vẫn là việc cần xử lý (mục 14.2).
+- **Nhật ký:** mỗi bước một dòng `nhat_ky_cham_cong` (`them_phep`, `duyet_phep`, `tu_choi_phep`, `huy_phep`), phép chờ duyệt ghi thêm "(chờ duyệt)"; sau đó tính lại ngày đó nếu đã có dòng công.
+- **API:** `POST /api/phep`, `POST /api/phep/{id}/huy`, `POST /api/phep/{id}/duyet`, `POST /api/phep/{id}/tu-choi` {ly_do}, `GET /api/phep?worker_id=&ngay=&tu=&den=&trang_thai=` (không gửi `trang_thai`: mọi trạng thái trừ đã huỷ).
 - **Ảnh hưởng:** mục 6, 7, 8, 10.
-- **Test:** P1–P9, `test_huy_phep_va_kiem_tra`, `test_bao_cao_thang_tach_co_phep_khong_phep`. **Ví dụ:** [KB 33], [KB 34], [KB 35].
+- **Test:** P1–P9, `test_huy_phep_va_kiem_tra`, `test_bao_cao_thang_tach_co_phep_khong_phep`; DA2: Q10–Q13 trong `tests/test_phan_quyen.py` (phép chờ duyệt không tính công, duyệt thì vắng thành nghỉ phép, từ chối bắt buộc lý do, tổ trưởng không huỷ được phép đã duyệt). **Ví dụ:** [KB 33], [KB 34], [KB 35].
 
 ### 12.3. Xác nhận không phép
 `POST /api/viec-can-xu-ly/xac-nhan-khong-phep` có hai cách gọi, lý do đều không bắt buộc.
@@ -468,14 +476,25 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   3. chưa có dòng nhật ký `xac_nhan_vang` (mục 12.3).
 
   Công nhân chưa đăng ký khuôn mặt vẫn xét bình thường. Công nhân xét: đang làm, cộng người nghỉ việc từ đầu cửa sổ trở đi.
+- `phep_cho_duyet` (DA2): mỗi phép đang chờ duyệt một mục, mô tả `<mô tả phép>. Lý do: <lý do>`, kèm `phep_id`, `nguoi_de_nghi`. Giao diện có nút Duyệt, Từ chối.
+- **Phép chờ duyệt chưa có tác dụng:** ngày vắng, đi muộn, về sớm có phép chờ duyệt **vẫn** là mục cần xử lý, mô tả thêm " (có phép đang chờ duyệt)". Duyệt phép thì mục biến mất (ngày thành nghỉ phép hoặc có phép); từ chối thì mục còn nguyên, bỏ phần ghi thêm.
+- **Theo vai trò (DA2):** mỗi người chỉ nhận loại việc mình xử lý được; tổ trưởng chỉ công nhân tổ mình.
+
+  | Loại | Quyền để thấy | Vai trò |
+  |---|---|---|
+  | `thieu_gio_ra` | `cham_cong.sua` | Quản trị, Nhân sự |
+  | `di_muon_khong_phep`, `ve_som_khong_phep`, `vang_khong_phep` | `cham_cong.sua` hoặc `phep.de_nghi` | Quản trị, Nhân sự, Tổ trưởng (để đề nghị phép) |
+  | `phep_cho_duyet` | `phep.duyet` | Quản trị, Ban chỉ huy, Nhân sự |
+
+  Không có quyền nào ở trên (Giám sát an toàn, Bảo vệ): API trả 403, menu không có trang Việc cần xử lý. Gọi hàm không truyền người xem (`nguoi_xem=None`): mọi mục, mọi tổ, như trước DA2.
 - **Cách xử lý ngày vắng:**
-  - thêm phép nghỉ cả ngày: ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**;
+  - thêm phép nghỉ cả ngày (đã duyệt): ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**. Tổ trưởng thêm phép thì phép chờ duyệt, mục còn đến khi được duyệt;
   - xác nhận không phép (mục 12.3);
   - mở ngày công và thêm phiên: ngày có phiên nên rời danh sách.
-- **Hiệu năng:** API này được gọi ở mọi trang (số trên menu), nên phiên, phép, nhật ký xác nhận của cả cửa sổ được đọc bằng các truy vấn gộp; mỗi công nhân × mỗi ngày chỉ còn tính trong bộ nhớ. Số truy vấn không tăng theo số công nhân và số ngày (V12). `selectinload` của SQLAlchemy gộp 500 khoá một lần, nên trên 500 dòng công mỗi 500 dòng thêm một truy vấn nạp phiên. Thời gian đo: `docs/bao_cao/05_KIEM_THU.md` mục 6.
+- **Hiệu năng:** API này được gọi ở mọi trang (số trên menu), nên phiên, phép, nhật ký xác nhận của cả cửa sổ được đọc bằng các truy vấn gộp; mỗi công nhân × mỗi ngày chỉ còn tính trong bộ nhớ. Số truy vấn không tăng theo số công nhân và số ngày (V12). DA2 thêm một truy vấn phép chờ duyệt; để giữ giới hạn của V12, hai truy vấn ngày công (thiếu giờ ra; đi muộn, về sớm) gộp làm một. `selectinload` của SQLAlchemy gộp 500 khoá một lần, nên trên 500 dòng công mỗi 500 dòng thêm một truy vấn nạp phiên. Thời gian đo: `docs/bao_cao/05_KIEM_THU.md` mục 6.
 - Báo nhầm (Q17) chưa có.
 
-Test: V1–V5, V8–V10, V12. **Ví dụ:** [KB 36].
+Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`). **Ví dụ:** [KB 36].
 
 ### 14.3. Bảng công ngày / tháng / Excel
 

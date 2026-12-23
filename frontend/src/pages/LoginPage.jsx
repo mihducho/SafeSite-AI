@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { selectIsAuthenticated, setUser } from '../store/authSlice.js'
+import { selectIsAuthenticated, selectUser, setUser } from '../store/authSlice.js'
 import { dangNhap } from '../api/endpoints.js'
+import { trangDauTien } from '../lib/quyen.js'
 import { Check, CircleAlert, HardHat, LoaderCircle, LockKeyhole, LogIn, UserRound } from 'lucide-react'
 
 // Trang do backend phục vụ (không thuộc giao diện React): sau khi đăng nhập phải tải lại cả trang
@@ -17,10 +18,13 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const isAuthenticated = useSelector(selectIsAuthenticated)
+  const user = useSelector(selectUser)
 
-  // Sau login -> trang đang xem trước đó (?next=...), chỉ nhận đường dẫn trong ứng dụng; mặc định về /
-  const nextParam = params.get('next') || '/'
-  const from = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/'
+  // Sau login -> trang đang xem trước đó (?next=...), chỉ nhận đường dẫn trong ứng dụng; mặc định trang đầu tiên
+  // có quyền (bảo vệ -> Màn hình cổng)
+  const macDinh = trangDauTien(user)
+  const nextParam = params.get('next') || macDinh
+  const from = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : macDinh
   const goNext = () => {
     if (TRANG_BACKEND.some((p) => from === p || from.startsWith(`${p}/`) || from.startsWith(`${p}?`))) {
       window.location.assign(from)

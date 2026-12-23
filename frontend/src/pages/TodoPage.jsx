@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'react-bootstrap'
-import { useNavigate } from 'react-router-dom'
-import { CalendarSearch, CircleCheckBig, ClipboardList, DoorClosed, ShieldX } from 'lucide-react'
-import { layViecCanXuLy, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, ShieldX, X } from 'lucide-react'
+import { duyetPhep, layViecCanXuLy, tuChoiPhep, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
 import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
 import ReasonModal from '../components/common/ReasonModal.jsx'
@@ -14,8 +14,16 @@ import { useGateEvents } from '../lib/events.js'
 import { ngay, thuNgay } from '../lib/format.js'
 import { VIEC } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 
-const LOC = ['thieu_gio_ra', 'di_muon_khong_phep', 've_som_khong_phep', 'vang_khong_phep']
+/** Bộ lọc theo loại, mỗi loại hiện khi tài khoản xử lý được loại đó (backend cũng chỉ trả các loại này) */
+const LOC = [
+  ['thieu_gio_ra', [Q.CHAM_CONG_SUA]],
+  ['di_muon_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
+  ['ve_som_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
+  ['vang_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
+  ['phep_cho_duyet', [Q.PHEP_DUYET]],
+]
 
 /** Giá trị điền sẵn của hộp Thêm phép theo loại việc. */
 const phepMacDinh = (x) => {
@@ -25,15 +33,18 @@ const phepMacDinh = (x) => {
 }
 
 /**
- * Việc cần xử lý (Q9, Q14, Q21): ngày thiếu giờ ra; ngày đi muộn / về sớm chưa có phép quá ngưỡng; ngày vắng chưa có phép
- * (do backend xét, giao diện không tự tính). Mỗi mục có nút xử lý nhanh; xử lý xong (nhập giờ ra, thêm phép, xác nhận không
- * phép, thêm phiên) thì backend không còn trả mục đó -> tự biến mất.
+ * Việc cần xử lý (Q9, Q14, Q21): ngày thiếu giờ ra; ngày đi muộn / về sớm chưa có phép quá ngưỡng; ngày vắng chưa có phép;
+ * phép chờ duyệt (DA2) (do backend xét theo quyền và tổ của người xem, giao diện không tự tính). Mỗi mục có nút xử lý nhanh
+ * theo quyền; xử lý xong (nhập giờ ra, thêm phép, xác nhận không phép, duyệt / từ chối phép) thì mục tự biến mất.
  */
 export default function TodoPage() {
   const navigate = useNavigate()
+  const co = useQuyen()
+  const [params] = useSearchParams()
   const cfg = useWebConfig()
   const lamMoi = useLamMoiCong()
-  const [loc, setLoc] = useState('')
+  const [loc, setLoc] = useState(() => params.get('loai') ?? '')
+  const [tuChoi, setTuChoi] = useState(null)
   const [dayModal, setDayModal] = useState(null)   // { item }
   const [leave, setLeave] = useState(null)
   const [confirm, setConfirm] = useState(null)
@@ -45,6 +56,16 @@ export default function TodoPage() {
   const dem = (k) => ds.filter((x) => x.loai === k).length
   const worker = (x) => ({ id: x.worker_id, ma: x.ma, ten: x.ho_ten })
   const moNgay = (x) => navigate(`/bang-cong?ngay=${x.ngay}&cn=${x.worker_id}`)
+  const locDuoc = LOC.filter(([, ma]) => co(...ma))
+  const duyet = async (x) => {
+    try {
+      const p = await duyetPhep(x.phep_id)
+      toast.success(`Đã duyệt phép của ${x.ho_ten}: ${p.mo_ta}`)
+      lamMoi()
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
 
   return (
     <div className="page">
@@ -52,7 +73,7 @@ export default function TodoPage() {
       <div className="d-flex align-items-center gap-2 flex-wrap mb-3">
         <Segmented ariaLabel="Lọc theo loại" value={loc} onChange={setLoc} options={[
           { value: '', label: `Tất cả (${ds.length})` },
-          ...LOC.map((k) => ({ value: k, label: `${VIEC[k][0]} (${dem(k)})` })),
+          ...locDuoc.map(([k]) => ({ value: k, label: `${VIEC[k][0]} (${dem(k)})` })),
         ]} />
       </div>
       <Card flush>
@@ -63,27 +84,37 @@ export default function TodoPage() {
               {isLoading ? <SkeletonRows cols={5} rows={4} />
                 : !rows.length ? (
                   <EmptyRow colSpan={5} icon={CircleCheckBig} title="Không có việc nào cần xử lý"
-                    text="Ngày thiếu giờ ra, ngày đi muộn / về sớm và ngày vắng chưa có phép sẽ hiện ở đây." />
+                    text="Ngày thiếu giờ ra, ngày đi muộn / về sớm, ngày vắng chưa có phép và phép chờ duyệt sẽ hiện ở đây." />
                 ) : rows.map((x) => {
                   const [ten, tone] = VIEC[x.loai] ?? [x.ten_loai, 'neutral']
                   return (
-                    <tr key={`${x.loai}-${x.worker_id}-${x.ngay}`}>
+                    <tr key={`${x.loai}-${x.worker_id}-${x.ngay}-${x.phep_id ?? ''}`}>
                       <td className="nowrap"><Pill tone={tone}>{ten}</Pill></td>
                       <td><Person name={x.ho_ten} code={x.ma} workerId={x.worker_id} to={`/cong-nhan/${x.worker_id}`} /></td>
                       <td className="nowrap num">{thuNgay(x.ngay)}</td>
-                      <td>{x.mo_ta}</td>
+                      <td>
+                        {x.mo_ta}
+                        {x.nguoi_de_nghi && <div className="small muted">Người đề nghị: {x.nguoi_de_nghi}</div>}
+                      </td>
                       <td className="right shrink">
                         <div className="d-inline-flex gap-2 align-items-center justify-content-end">
-                          {x.loai === 'thieu_gio_ra' ? (
-                            <Button size="sm" onClick={() => setDayModal(x)}><DoorClosed size={15} />Nhập giờ ra</Button>
+                          {x.loai === 'phep_cho_duyet' ? (
+                            <>
+                              <Button size="sm" onClick={() => duyet(x)}><Check size={15} />Duyệt</Button>
+                              <Button size="sm" variant="secondary" onClick={() => setTuChoi(x)}><X size={15} />Từ chối</Button>
+                            </>
+                          ) : x.loai === 'thieu_gio_ra' ? (
+                            co(Q.CHAM_CONG_SUA) && <Button size="sm" onClick={() => setDayModal(x)}><DoorClosed size={15} />Nhập giờ ra</Button>
                           ) : (
                             <>
-                              <Button size="sm" onClick={() => setLeave(x)}><ClipboardList size={15} />Thêm phép</Button>
-                              <Button size="sm" variant="secondary" onClick={() => setConfirm(x)}><ShieldX size={15} />Xác nhận không phép</Button>
+                              {co(Q.PHEP_DE_NGHI) && <Button size="sm" onClick={() => setLeave(x)}><ClipboardList size={15} />Thêm phép</Button>}
+                              {co(Q.CHAM_CONG_SUA) && <Button size="sm" variant="secondary" onClick={() => setConfirm(x)}><ShieldX size={15} />Xác nhận không phép</Button>}
                             </>
                           )}
-                          <Button size="sm" variant="secondary" className="btn-icon" title="Mở ngày công" aria-label="Mở ngày công"
-                            onClick={() => moNgay(x)}><CalendarSearch size={15} /></Button>
+                          {co(Q.CHAM_CONG_XEM) && (
+                            <Button size="sm" variant="secondary" className="btn-icon" title="Mở ngày công" aria-label="Mở ngày công"
+                              onClick={() => moNgay(x)}><CalendarSearch size={15} /></Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -101,6 +132,13 @@ export default function TodoPage() {
       )}
       {leave && (
         <LeaveModal worker={worker(leave)} onClose={() => setLeave(null)} defaults={phepMacDinh(leave)} />
+      )}
+      {tuChoi && (
+        <ReasonModal title={`Từ chối phép của ${tuChoi.ho_ten} ngày ${ngay(tuChoi.ngay)}?`} confirmLabel="Từ chối phép" variant="danger"
+          message={<>{tuChoi.mo_ta}. Phép bị từ chối không có tác dụng, ngày công giữ nguyên; người đề nghị xem được lý do.</>}
+          placeholder="vd Đang cao điểm đổ bê tông, đề nghị đổi sang ngày khác"
+          onConfirm={async (lyDo) => { const p = await tuChoiPhep(tuChoi.phep_id, lyDo); toast.success(`Đã từ chối phép: ${p.mo_ta}`); lamMoi() }}
+          onClose={() => setTuChoi(null)} />
       )}
       {confirm?.loai === 'vang_khong_phep' ? (
         <ReasonModal title={`Xác nhận ${confirm.ho_ten} vắng không phép ngày ${ngay(confirm.ngay)}?`} required={false} confirmLabel="Xác nhận không phép"

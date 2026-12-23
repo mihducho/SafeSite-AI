@@ -9,6 +9,7 @@ import { useWebConfig } from '../hooks/useWebConfig.js'
 import { gioPhutChu, laChuNhat, phut, soVN, thuNgan, thuNgay } from '../lib/format.js'
 import { TRANG_THAI_NGAY } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 
 // Màu ô ngày theo TRẠNG THÁI BACKEND (chú thích ngay trên bảng). Giao diện không tự tính "Vắng".
 const LEGEND = [
@@ -51,6 +52,7 @@ function DayCell({ code, c, iso, daXacNhanVang }) {
 export default function MonthlyAttendancePage() {
   const cfg = useWebConfig()
   const navigate = useNavigate()
+  const co = useQuyen()
   const [thang, setThang] = useState(cfg.today.slice(0, 7))
   const [toDoi, setToDoi] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -88,9 +90,11 @@ export default function MonthlyAttendancePage() {
   return (
     <div className="page">
       <PageHead title="Bảng công tháng" sub={data ? `${workers.length} công nhân${isFetching ? ' · đang cập nhật…' : ''}` : ' '}>
-        <Button onClick={handleExport} disabled={exporting || !data}>
-          {exporting ? <Spinner size="sm" /> : <FileSpreadsheet size={18} />}Xuất Excel
-        </Button>
+        {co(Q.BAO_CAO) && (
+          <Button onClick={handleExport} disabled={exporting || !data}>
+            {exporting ? <Spinner size="sm" /> : <FileSpreadsheet size={18} />}Xuất Excel
+          </Button>
+        )}
       </PageHead>
 
       <div className="d-flex align-items-center gap-2 flex-wrap mb-3">

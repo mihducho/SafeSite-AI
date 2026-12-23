@@ -4,6 +4,7 @@ import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CircleAlert, CircleCheck, Eye, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import { layDanhSachCongNhan, layDanhSachToDoi, taoMoiCongNhan } from '../api/endpoints.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 import {
   Card, EmptyRow, Meter, PageHead, Pager, Person, Pill, RowMenu, SkeletonRows, StatusBadge,
 } from '../components/common/ui.jsx'
@@ -113,6 +114,7 @@ export default function WorkerListPage() {
   const statusFilter = params.get('trang_thai') ?? 'dang_lam'
   const [page, setPage] = useState(1)
   const [showAdd, setShowAdd] = useState(false)
+  const co = useQuyen()
 
   const setParam = (k, v) => {
     const p = new URLSearchParams(params)
@@ -138,7 +140,7 @@ export default function WorkerListPage() {
   return (
     <div className="page">
       <PageHead title="Công nhân" sub={data ? `${data.tong} người${statusFilter === 'dang_lam' ? ' đang làm' : ''}` : ' '}>
-        <Button onClick={() => setShowAdd(true)}><UserPlus size={18} />Thêm công nhân</Button>
+        {co(Q.CONG_NHAN_SUA) && <Button onClick={() => setShowAdd(true)}><UserPlus size={18} />Thêm công nhân</Button>}
       </PageHead>
 
       <Card flush>
@@ -169,7 +171,7 @@ export default function WorkerListPage() {
                   filtered
                     ? <EmptyRow colSpan={7} icon={Search} title="Không tìm thấy công nhân nào" text="Thử đổi từ khoá hoặc bộ lọc." />
                     : <EmptyRow colSpan={7} icon={Users} title="Chưa có công nhân nào"
-                        action={<Button onClick={() => setShowAdd(true)}><UserPlus size={18} />Thêm công nhân đầu tiên</Button>} />
+                        action={co(Q.CONG_NHAN_SUA) && <Button onClick={() => setShowAdd(true)}><UserPlus size={18} />Thêm công nhân đầu tiên</Button>} />
                 ) : items.map((w) => (
                   <tr key={w.id} className="clickable" onClick={() => navigate(`/cong-nhan/${w.id}`)}>
                     <td><Person name={w.full_name} code={w.code} workerId={w.id} /></td>

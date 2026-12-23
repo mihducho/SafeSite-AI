@@ -115,6 +115,8 @@ export const NHAT_KY = {
   dong_khi_nghi_viec: 'Đóng phiên khi nghỉ việc',
   them_phep: 'Thêm phép',
   huy_phep: 'Huỷ phép',
+  duyet_phep: 'Duyệt phép',
+  tu_choi_phep: 'Từ chối phép',
   xac_nhan_khong_phep: 'Xác nhận không phép',
   xac_nhan_vang: 'Xác nhận vắng không phép',
   bao_nham: 'Báo nhầm',
@@ -126,6 +128,25 @@ export const VIEC = {
   di_muon_khong_phep: ['Đi muộn chưa có phép', 'warn'],
   ve_som_khong_phep: ['Về sớm chưa có phép', 'warn'],
   vang_khong_phep: ['Vắng chưa có phép', 'bad'],
+  phep_cho_duyet: ['Phép chờ duyệt', 'info'],
+}
+
+/** Trạng thái phép (DA2: phép do tổ trưởng đề nghị chờ ban chỉ huy / nhân sự duyệt; chỉ phép đã duyệt có tác dụng) */
+export const TRANG_THAI_PHEP = {
+  cho_duyet: ['Chờ duyệt', 'warn'],
+  da_duyet: ['Đã duyệt', 'ok'],
+  tu_choi: ['Từ chối', 'bad'],
+  huy: ['Đã huỷ', 'neutral'],
+}
+
+/** Vai trò tài khoản (app/quyen.py VAI_TRO), theo thứ tự hiện trong danh sách chọn */
+export const VAI_TRO = {
+  quan_tri: 'Quản trị',
+  ban_chi_huy: 'Ban chỉ huy',
+  giam_sat_an_toan: 'Giám sát an toàn',
+  to_truong: 'Tổ trưởng',
+  nhan_su: 'Nhân sự',
+  bao_ve: 'Bảo vệ',
 }
 
 /** Ngày nghỉ hằng tuần (Cấu hình ca): [mã, chữ ngắn, chữ đủ] */

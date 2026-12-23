@@ -29,7 +29,7 @@ from sqlalchemy import func, select, text  # noqa: E402
 
 from app.db import Database, utcnow  # noqa: E402
 from app.models import BANG_VECTOR, FaceSample, Worker  # noqa: E402
-from app.phien_ban_csdl import ha_cap, head, nang_cap  # noqa: E402
+from app.phien_ban_csdl import ha_cap, head, nang_cap, phien_ban_hien_tai  # noqa: E402
 from app.services import cong_nhan, kho_vector  # noqa: E402
 from app.services.dang_ky_mat import CAMERA, DangKyMat, DangKyMatError  # noqa: E402
 from app.services.nhan_dien import NhanDien, vector_to_embedding  # noqa: E402
@@ -341,8 +341,8 @@ class K19MigrationMixin:
                            "'2026-12-23 00:00:00')"))
             c.execute(text("INSERT INTO face_samples (id, worker_id, embedding, quality, thumb_path, source, created_at) "
                            "VALUES (7, 1, :e, 0.9, '1/a.jpg', 'upload', '2026-12-23 00:00:00')"), {"e": vector_to_embedding(v)})
-        nang_cap(db, "head")
-        self.assertEqual(head(), "0002_mau_mat_v2")
+        nang_cap(db, "0002_mau_mat_v2")  # DA2: head la 0003_phan_quyen; test nay kiem rieng buoc 0001 -> 0002
+        self.assertEqual(phien_ban_hien_tai(db.engine), "0002_mau_mat_v2")
         with db.engine.connect() as c:
             r = c.execute(text("SELECT model_version, dim, spoof_score, do_net, embedding FROM face_samples")).one()
             self.assertEqual(tuple(r[:4]), ("sface_2021dec", 128, None, None))

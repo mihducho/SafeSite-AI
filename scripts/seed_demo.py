@@ -5,6 +5,10 @@
   3. Ca mac dinh (attendance.default_shift trong settings.yaml): 07:00-17:00, nghi trua 11:30 (60 phut), an han 5,
      vao som 60 phut, chong quet trung 10 phut. --ca 08:00-16:00: doi gio bat dau/ket thuc ca (vd cho hop gio thi).
   4. 2 to doi mau (chi tao khi chua co to doi nao).
+  --tai-khoan-demo (DA2): 6 tai khoan demo, moi vai tro 1 (to truong gan to doi mau dau tien), KHONG bat doi mat khau.
+     CHI CSDL co chu "test" hoac "demo" trong ten (giong --reset). Mat khau: DEMO_PASSWORD trong .env; bo trong thi
+     sinh ngau nhien va in ra man hinh MOT lan (khong ghi vao tep nao). Chay lai: tai khoan da co giu nguyen mat khau,
+     tru khi DEMO_PASSWORD dat (cap nhat theo .env).
   5. (tuy chon) --faces <thu_muc>: nhap mau khuon mat tu <thu_muc>/<ma_cong_nhan>/*.jpg cho cong nhan DA CO trong CSDL
      (dung lai src/face/enroll.py). Cong nhan chua ghi nhan dong y thi bo qua, tru khi them --dong-y (xac nhan da co
      giay dong y cua cac cong nhan do; ghi consent_at, consent_by = admin).
@@ -22,9 +26,11 @@ Chay:
   .venv\\Scripts\\python.exe scripts\\seed_demo.py --source http://192.168.1.10:4747/video --zone cong_dt
   .venv\\Scripts\\python.exe scripts\\seed_demo.py --source data\\raw\\cong_gia_v1\\du_do_01.mp4 --zone cong_gia_v1
   .venv\\Scripts\\python.exe scripts\\seed_demo.py --faces data\\anh_dang_ky --dong-y
+  .venv\\Scripts\\python.exe scripts\\seed_demo.py --tai-khoan-demo         (DATABASE_URL tro toi CSDL demo / test)
 URL camera co mat khau: KHONG luu vao CSDL, dat GATE_SOURCE trong .env.
 """
 import argparse
+import secrets
 import shutil
 import sys
 from datetime import time
@@ -37,9 +43,10 @@ from sqlalchemy.engine import make_url
 
 from app.auth import hash_password, verify_password
 from app.config import load_app_config, mask_source
-from app.db import Base, Database
+from app.db import Base, Database, utcnow
 from app.main import enroll_models
 from app.models import Gate, Shift, Team, User, Worker
+from app.quyen import BAN_CHI_HUY, BAO_VE, GIAM_SAT_AN_TOAN, NHAN_SU, QUAN_TRI, TO_TRUONG
 from app.phien_ban_csdl import PhienBanCsdlError, head, kiem_tra_phien_ban, nang_cap, xoa_bang_phien_ban
 from app.services.dang_ky_mat import UPLOAD, DangKyMat, DangKyMatError
 from app.services.nhan_dien import NhanDien
@@ -139,11 +146,11 @@ def seed_admin(db, cfg) -> User:
     user = db.scalar(select(User).where(User.username == cfg.admin_username))
     if user is None:
         user = User(username=cfg.admin_username, password_hash=hash_password(cfg.admin_password),
-                    full_name="Quản trị viên", role="admin", is_active=True)
+                    full_name="Quản trị viên", role=QUAN_TRI, is_active=True, doi_mat_khau_luc=utcnow())
         db.add(user)
         print(f"Tao tai khoan quan tri: {cfg.admin_username}")
     elif not verify_password(cfg.admin_password, user.password_hash):
-        user.password_hash = hash_password(cfg.admin_password)
+        user.password_hash, user.doi_mat_khau_luc, user.phai_doi_mat_khau = hash_password(cfg.admin_password), utcnow(), False
         print(f"Cap nhat mat khau tai khoan {cfg.admin_username} theo .env")
     else:
         print(f"Tai khoan quan tri {cfg.admin_username}: da co")
@@ -217,6 +224,46 @@ def seed_teams(db) -> None:
     print(f"Tao {len(DEMO_TEAMS)} to doi mau: {', '.join(t['name'] for t in DEMO_TEAMS)}")
 
 
+DEMO_ACCOUNTS = [  # (ten dang nhap, ho ten, vai tro)
+    ("quantri", "Quản trị demo", QUAN_TRI),
+    ("chihuy", "Chỉ huy demo", BAN_CHI_HUY),
+    ("giamsat", "Giám sát demo", GIAM_SAT_AN_TOAN),
+    ("totruong", "Tổ trưởng cốp pha", TO_TRUONG),
+    ("nhansu", "Nhân sự demo", NHAN_SU),
+    ("baove", "Bảo vệ demo", BAO_VE),
+]
+
+
+def seed_tai_khoan_demo(db, cfg) -> list[str]:
+    """6 tai khoan demo (DA2). Chi CSDL demo / test (ResetBiChanError). Tra ve ten cac tai khoan vua tao."""
+    kiem_tra_cho_phep_reset(db.get_bind().url)
+    team = db.scalar(select(Team).where(Team.name == DEMO_TEAMS[0]["name"])) or db.scalar(select(Team).order_by(Team.id))
+    if team is None:
+        sys.exit("Loi: chua co to doi nao de gan cho tai khoan to truong demo")
+    mk, ngau_nhien = cfg.demo_password, cfg.demo_password is None
+    if ngau_nhien:
+        mk = secrets.token_urlsafe(9)
+    tao = []
+    for username, ho_ten, vt in DEMO_ACCOUNTS:
+        u = db.scalar(select(User).where(User.username == username))
+        if u is None:
+            db.add(User(username=username, password_hash=hash_password(mk), full_name=ho_ten, role=vt, is_active=True,
+                        team_id=team.id if vt == TO_TRUONG else None, doi_mat_khau_luc=utcnow()))
+            tao.append(username)
+        elif not ngau_nhien and not verify_password(mk, u.password_hash):
+            u.password_hash, u.phai_doi_mat_khau = hash_password(mk), False
+            print(f"Cap nhat mat khau tai khoan demo {username} theo DEMO_PASSWORD")
+    db.commit()
+    print(f"Tai khoan demo ({', '.join(u for u, _, _ in DEMO_ACCOUNTS)}); to truong gan to: {team.name}")
+    if tao:
+        print(f"Tao moi: {', '.join(tao)}")
+        if ngau_nhien:  # chi in ra man hinh, 1 lan, khong ghi tep / log
+            print(f"Mat khau chung (sinh ngau nhien, CHI hien lan nay, ghi lai ngay): {mk}")
+        else:
+            print("Mat khau: DEMO_PASSWORD trong .env")
+    return tao
+
+
 def import_faces(db, settings, admin: User, folder: Path, consent: bool) -> None:
     if not folder.is_dir():
         sys.exit(f"Loi: khong thay thu muc anh {folder}")
@@ -262,6 +309,8 @@ def main():
     parser.add_argument("--reset", action="store_true",
                         help="XOA SACH CSDL, anh luot, anh mau mat roi tao lai du lieu ban dau.")
     parser.add_argument("--yes", action="store_true", help="Khong hoi xac nhan khi --reset.")
+    parser.add_argument("--tai-khoan-demo", action="store_true",
+                        help="Tao 6 tai khoan demo (moi vai tro 1); chi CSDL co chu test / demo trong ten.")
     args = parser.parse_args()
     if args.zone == "ca_khung":
         args.zone = ""
@@ -273,12 +322,20 @@ def main():
             reset_all(db, settings, ask=not args.yes)
         except ResetBiChanError as e:
             sys.exit(f"Loi: {e}")
+    if args.tai_khoan_demo:  # kiem tra TRUOC khi ghi gi vao CSDL
+        try:
+            kiem_tra_cho_phep_reset(db.engine.url)
+        except ResetBiChanError:
+            sys.exit("Loi: --tai-khoan-demo chi chay voi CSDL co chu 'test' hoac 'demo' trong ten (tai khoan demo dung "
+                     "mat khau chung, khong dua vao CSDL that). Khong tao gi.")
     chuan_bi_csdl(db)
     with db.session() as s:
         admin = seed_admin(s, cfg)
         seed_gate(s, settings, args)
         seed_shift(s, settings, args.ca)
         seed_teams(s)
+        if args.tai_khoan_demo:
+            seed_tai_khoan_demo(s, cfg)
         if args.faces is not None:
             print(f"Nhap mau khuon mat tu {args.faces}:")
             import_faces(s, settings, admin, args.faces, args.dong_y)

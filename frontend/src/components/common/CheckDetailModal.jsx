@@ -8,11 +8,13 @@ import { DO_BAO_HO, KET_QUA, LY_DO_GHI, MAT, thieuText } from '../../lib/labels.
 import { toast } from '../../lib/toast.js'
 import { ChamCongCell } from './CheckTable.jsx'
 import ManualAttendanceModal from './ManualAttendanceModal.jsx'
+import { Q, useQuyen } from '../../lib/quyen.js'
 import { Skeleton, StatusBadge } from './ui.jsx'
 
 /** Cửa sổ chi tiết một lượt kiểm tra: ảnh lượt lớn (khung dọc) + số liệu + Đúng / Báo nhầm + Chấm thủ công. */
 export default function CheckDetailModal({ id, onHide }) {
   const qc = useQueryClient()
+  const co = useQuyen()
   const [manual, setManual] = useState(false)
   const { data: c, isLoading } = useQuery({ queryKey: ['luot', id], queryFn: () => layChiTietLuot(id), enabled: !!id })
   const review = useMutation({
@@ -87,13 +89,19 @@ export default function CheckDetailModal({ id, onHide }) {
                   <div className="muted num mono-meta">{[c.cong_nhan?.ma, thuNgay(c.thoi_diem)].filter(Boolean).join(' · ')}</div>
                 </div>
                 <table className="kv mb-4"><tbody>{rows.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
-                <div className="small muted mb-2">Kết quả này đúng không?</div>
+                {co(Q.LUOT_DANH_GIA) && <div className="small muted mb-2">Kết quả này đúng không?</div>}
                 <div className="d-flex gap-2 flex-wrap">
-                  <Button variant={c.danh_gia === 'dung' ? 'success' : 'secondary'} disabled={review.isPending}
-                    onClick={() => review.mutate(c.danh_gia === 'dung' ? null : 'dung')}><ThumbsUp size={17} />Đúng</Button>
-                  <Button variant={c.danh_gia === 'bao_nham' ? 'danger' : 'secondary'} disabled={review.isPending}
-                    onClick={() => review.mutate(c.danh_gia === 'bao_nham' ? null : 'bao_nham')}><ThumbsDown size={17} />Báo nhầm</Button>
-                  <Button variant="secondary" className="ms-auto" onClick={() => setManual(true)}><PencilLine size={17} />Chấm thủ công</Button>
+                  {co(Q.LUOT_DANH_GIA) && (
+                    <>
+                      <Button variant={c.danh_gia === 'dung' ? 'success' : 'secondary'} disabled={review.isPending}
+                        onClick={() => review.mutate(c.danh_gia === 'dung' ? null : 'dung')}><ThumbsUp size={17} />Đúng</Button>
+                      <Button variant={c.danh_gia === 'bao_nham' ? 'danger' : 'secondary'} disabled={review.isPending}
+                        onClick={() => review.mutate(c.danh_gia === 'bao_nham' ? null : 'bao_nham')}><ThumbsDown size={17} />Báo nhầm</Button>
+                    </>
+                  )}
+                  {co(Q.CHAM_CONG_SUA) && (
+                    <Button variant="secondary" className="ms-auto" onClick={() => setManual(true)}><PencilLine size={17} />Chấm thủ công</Button>
+                  )}
                 </div>
               </div>
             </div>

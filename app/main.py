@@ -36,6 +36,7 @@ from app.routers import api, frontend, pages, stream, ws
 from app.services.cham_cong import ChamCongError, danh_dau_thieu_gio_ra
 from app.services.cong_nhan import CongNhanError
 from app.services.dang_ky_mat import DangKyMat, DangKyMatError
+from app.services.tai_khoan import TaiKhoanError
 from app.services.nhan_dien import NhanDien
 
 log = logging.getLogger("uvicorn.error")  # in cung cho voi thong bao cua uvicorn
@@ -168,7 +169,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _bad_request(request: Request, exc: Exception):
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
-    for exc_type in (DangKyMatError, ChamCongError, CongNhanError):
+    for exc_type in (DangKyMatError, ChamCongError, CongNhanError, TaiKhoanError):
         app.add_exception_handler(exc_type, _bad_request)
 
     @app.exception_handler(IntegrityError)

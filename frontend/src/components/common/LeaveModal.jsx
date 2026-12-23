@@ -7,6 +7,7 @@ import { useLamMoiCong } from '../../hooks/useLamMoiCong.js'
 import { hhmm, thuNgay } from '../../lib/format.js'
 import { LOAI_PHEP } from '../../lib/labels.js'
 import { toast } from '../../lib/toast.js'
+import { Q, useQuyen } from '../../lib/quyen.js'
 import { TimeInput } from './ui.jsx'
 
 const LOAI = Object.entries(LOAI_PHEP)
@@ -29,6 +30,8 @@ const TINH_CONG = {
  */
 export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onCancel, submitLabel = 'Thêm phép' }) {
   const lamMoi = useLamMoiCong()
+  const co = useQuyen()
+  const choDuyet = !co(Q.PHEP_DUYET)   // tổ trưởng: phép tạo ra ở trạng thái chờ duyệt
   const [loai, setLoai] = useState(defaults.loai ?? 've_som')
   const [ngay, setNgay] = useState(defaults.ngay ?? '')
   const [tu, setTu] = useState(defaults.tu_gio ?? '')
@@ -40,7 +43,7 @@ export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onC
     mutationFn: themPhep,
     meta: { silent: true },
     onSuccess: (p) => {
-      toast.success(`Đã thêm phép: ${p.mo_ta}`)
+      toast.success(p.trang_thai === 'cho_duyet' ? `Đã gửi đề nghị phép, chờ duyệt: ${p.mo_ta}` : `Đã thêm phép: ${p.mo_ta}`)
       lamMoi()
       onDone?.(p)
     },
@@ -106,6 +109,9 @@ export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onC
         <Form.Control id="p-ly-do" as="textarea" rows={2} maxLength={500} value={lyDo} onChange={(e) => setLyDo(e.target.value)}
           placeholder="vd Đi khám bệnh, tổ trưởng đã đồng ý" />
       </Form.Group>
+      {choDuyet && (
+        <div className="note info mt-3"><CircleAlert size={18} />Phép sẽ chờ ban chỉ huy hoặc nhân sự duyệt. Chưa duyệt thì ngày công chưa thay đổi.</div>
+      )}
       {error && <div className="note bad mt-3"><CircleAlert size={18} />{error}</div>}
       <div className="d-flex justify-content-end gap-2 mt-3">
         {onCancel && <Button variant="secondary" onClick={onCancel} disabled={save.isPending}>Huỷ</Button>}

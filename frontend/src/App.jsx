@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { useDispatch } from 'react-redux'
-import { setUser, clearUser } from './store/authSlice.js'
+import { useDispatch, useSelector } from 'react-redux'
+import { setUser, clearUser, selectUser } from './store/authSlice.js'
 import { layThongTinToi } from './api/endpoints.js'
+import { QUYEN_TRANG, coQuyen, trangDauTien } from './lib/quyen.js'
 
 import DashboardLayout from './components/layout/DashboardLayout.jsx'
-import ProtectedRoute from './components/layout/ProtectedRoute.jsx'
+import ProtectedRoute, { RequireQuyen } from './components/layout/ProtectedRoute.jsx'
 import ToastHost from './components/common/Toast.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
@@ -19,6 +20,17 @@ import MonthlyAttendancePage from './pages/MonthlyAttendancePage.jsx'
 import ShiftConfigPage from './pages/ShiftConfigPage.jsx'
 import GateConfigPage from './pages/GateConfigPage.jsx'
 import TodoPage from './pages/TodoPage.jsx'
+import AccountsPage from './pages/AccountsPage.jsx'
+import SystemLogPage from './pages/SystemLogPage.jsx'
+
+/** Trang cần quyền theo lib/quyen.js (QUYEN_TRANG) */
+const can = (path, el) => <RequireQuyen ma={QUYEN_TRANG[path]}>{el}</RequireQuyen>
+
+/** "/": Tổng quan nếu được xem bảng công, không thì trang đầu tiên có quyền (vd bảo vệ -> màn hình cổng) */
+function TrangChu() {
+  const user = useSelector(selectUser)
+  return coQuyen(user, ...QUYEN_TRANG['/']) ? <DashboardPage /> : <Navigate to={trangDauTien(user)} replace />
+}
 
 export default function App() {
   const dispatch = useDispatch()
@@ -38,20 +50,22 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
 
         {/* Màn hình cổng: toàn màn hình, không có thanh menu (mở trên màn hình đặt ở cổng) */}
-        <Route path="/man-hinh-cong" element={<ProtectedRoute><GateScreen /></ProtectedRoute>} />
+        <Route path="/man-hinh-cong" element={<ProtectedRoute>{can('/man-hinh-cong', <GateScreen />)}</ProtectedRoute>} />
 
         {/* Cần đăng nhập, nằm trong DashboardLayout */}
         <Route path="/" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
-          <Route index element={<DashboardPage />} />
-          <Route path="cong-nhan" element={<WorkerListPage />} />
-          <Route path="cong-nhan/:id" element={<WorkerDetailPage />} />
-          <Route path="to-doi" element={<TeamPage />} />
-          <Route path="lich-su" element={<HistoryPage />} />
-          <Route path="bang-cong" element={<AttendancePage />} />
-          <Route path="bang-cong-thang" element={<MonthlyAttendancePage />} />
-          <Route path="viec-can-xu-ly" element={<TodoPage />} />
-          <Route path="cau-hinh-ca" element={<ShiftConfigPage />} />
-          <Route path="cau-hinh-cong" element={<GateConfigPage />} />
+          <Route index element={<TrangChu />} />
+          <Route path="cong-nhan" element={can('/cong-nhan', <WorkerListPage />)} />
+          <Route path="cong-nhan/:id" element={can('/cong-nhan', <WorkerDetailPage />)} />
+          <Route path="to-doi" element={can('/to-doi', <TeamPage />)} />
+          <Route path="lich-su" element={can('/lich-su', <HistoryPage />)} />
+          <Route path="bang-cong" element={can('/bang-cong', <AttendancePage />)} />
+          <Route path="bang-cong-thang" element={can('/bang-cong-thang', <MonthlyAttendancePage />)} />
+          <Route path="viec-can-xu-ly" element={can('/viec-can-xu-ly', <TodoPage />)} />
+          <Route path="cau-hinh-ca" element={can('/cau-hinh-ca', <ShiftConfigPage />)} />
+          <Route path="cau-hinh-cong" element={can('/cau-hinh-cong', <GateConfigPage />)} />
+          <Route path="tai-khoan" element={can('/tai-khoan', <AccountsPage />)} />
+          <Route path="nhat-ky" element={can('/nhat-ky', <SystemLogPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
 

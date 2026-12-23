@@ -1,15 +1,15 @@
 """Luong hinh truc tiep /stream/gate (DE_TAI.md muc 8): MJPEG (multipart/x-mixed-replace) - trinh duyet hien bang
 the <img src="/stream/gate">. Khoang gate.stream_fps khung/giay; ve vung kiem tra, dang kiem tra thi ve them khung
-nguoi va khung mat. Camera chua chay -> anh bao trang thai. Can dang nhap."""
+nguoi va khung mat. Camera chua chay -> anh bao trang thai. Can dang nhap va quyen man_hinh_cong.xem (DA2)."""
 import asyncio
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.auth import current_user
+from app.quyen import MAN_HINH_CONG, yeu_cau
 
-router = APIRouter(dependencies=[Depends(current_user)], tags=["cong"])
+router = APIRouter(dependencies=[Depends(yeu_cau(MAN_HINH_CONG))], tags=["cong"])
 BOUNDARY = "frame"
 
 

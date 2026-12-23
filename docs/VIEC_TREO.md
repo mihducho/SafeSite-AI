@@ -83,9 +83,14 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
 - **Đã làm:** sao lưu CSDL thật (`backups/safegate_20261223_175446.sql`), tạo 24 mẫu w600k_r50 từ ảnh mẫu đã lưu
   (giữ 24 mẫu SFace), ngưỡng tạm (việc 4). Còn đo cả lượt bằng camera (việc 3).
 
-### 6. Ẩn điểm "thật" và độ nét của mẫu với người không có quyền dữ liệu khuôn mặt (làm ở DA2)
+### 6. Ẩn điểm "thật" và độ nét của mẫu với người không có quyền dữ liệu khuôn mặt: **xong 23/12/2026 (DA2)**
 
 - **Vì sao treo:** phân quyền 6 vai trò làm ở DA2 (`DE_TAI_DO_AN.md` mục 5). Hiện mọi tài khoản đăng nhập đều thấy điểm
   "thật" và độ nét của từng mẫu ở tab Khuôn mặt.
 - **Làm ở DA2:** API danh sách mẫu (`GET /api/cong-nhan/{id}/mau-mat`) chỉ trả `diem_that`, `do_net` cho vai trò có
   quyền dữ liệu khuôn mặt; giao diện ẩn dòng này khi không có. Thêm test cho cả hai phía.
+- **Kết quả DA2:** cả nhóm API mẫu mặt (`/api/cong-nhan/{id}/mau-mat*`, `/api/mau-mat/*`, `/api/dong-y/noi-dung`) cần
+  quyền `mau_mat.quan_ly` (Quản trị, Nhân sự); vai trò khác nhận 403, không có `diem_that`, `do_net` trong câu trả lời.
+  Chi tiết công nhân (`GET /api/cong-nhan/{id}`) không chứa hai trường này. Giao diện: tab Khuôn mặt chỉ hiện khi có
+  quyền; vai trò khác thấy ảnh đại diện chữ cái thay ảnh mặt. Test: `test_q6_chi_tiet_mau_mat_nhan_su_duoc_ban_chi_huy_khong`
+  (`tests/test_phan_quyen.py`): Nhân sự thấy hai trường, Ban chỉ huy nhận 403.

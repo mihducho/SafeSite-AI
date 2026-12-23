@@ -12,10 +12,13 @@ import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents } from '../lib/events.js'
 import { doiNgay, gio, thuNgay } from '../lib/format.js'
 import { HANH_DONG, KET_QUA } from '../lib/labels.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 
 export default function HistoryPage() {
   const cfg = useWebConfig()
   const qc = useQueryClient()
+  const co = useQuyen()
+  const chiHomNay = !co(Q.CHAM_CONG_XEM)   // bảo vệ: chỉ lượt hôm nay (backend chặn ngày khác)
   const [params, setParams] = useSearchParams()
   const [checkId, setCheckId] = useState(null)
   const [manual, setManual] = useState(null)
@@ -24,7 +27,7 @@ export default function HistoryPage() {
   // Bộ lọc nằm trên địa chỉ trang (?ngay=...&cong_nhan_id=...) để tải lại / gửi link vẫn giữ.
   // Mở từ trang công nhân (?cong_nhan_id=) -> mặc định mọi ngày; còn lại mặc định hôm nay. "ngay=" (rỗng) = mọi ngày.
   const filter = {
-    ngay: params.has('ngay') ? params.get('ngay') : (params.has('cong_nhan_id') ? '' : cfg.today),
+    ngay: chiHomNay ? cfg.today : params.has('ngay') ? params.get('ngay') : (params.has('cong_nhan_id') ? '' : cfg.today),
     cong_nhan_id: params.get('cong_nhan_id') ?? '',
     ket_qua: params.get('ket_qua') ?? '',
     hanh_dong: params.get('hanh_dong') ?? '',
@@ -46,7 +49,8 @@ export default function HistoryPage() {
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['lich-su-luot', query], queryFn: () => layLichSuLuot(query), placeholderData: keepPreviousData,
   })
-  const { data: workers } = useQuery({ queryKey: ['cong-nhan', {}], queryFn: () => layDanhSachCongNhan() })
+  const { data: workers } = useQuery({ queryKey: ['cong-nhan', {}], queryFn: () => layDanhSachCongNhan(),
+    enabled: co(Q.CONG_NHAN_XEM) })
 
   // Lượt mới khi đang xem trang 1 -> tải lại
   useGateEvents((ev) => {
@@ -67,13 +71,19 @@ export default function HistoryPage() {
 
       <Card flush>
         <div className="filters">
-          <Segmented ariaLabel="Chọn nhanh ngày" value={quick} onChange={(v) => setFilter({ ngay: v === 'hom_nay' ? cfg.today : v === 'hom_qua' ? yesterday : '' })}
-            options={[{ value: 'hom_nay', label: 'Hôm nay' }, { value: 'hom_qua', label: 'Hôm qua' }, { value: 'tat_ca', label: 'Mọi ngày' }]} />
-          <Form.Control type="date" value={filter.ngay} onChange={(e) => setFilter({ ngay: e.target.value })} aria-label="Ngày" style={{ width: 150 }} />
-          <Form.Select value={filter.cong_nhan_id} onChange={(e) => setFilter({ cong_nhan_id: e.target.value })} aria-label="Công nhân" style={{ width: 180 }}>
-            <option value="">Tất cả công nhân</option>
-            {(workers?.ds ?? []).map((w) => <option key={w.id} value={w.id}>{w.full_name} ({w.code})</option>)}
-          </Form.Select>
+          {chiHomNay ? <span className="pill neutral no-dot">Hôm nay · {thuNgay(cfg.today)}</span> : (
+            <>
+              <Segmented ariaLabel="Chọn nhanh ngày" value={quick} onChange={(v) => setFilter({ ngay: v === 'hom_nay' ? cfg.today : v === 'hom_qua' ? yesterday : '' })}
+                options={[{ value: 'hom_nay', label: 'Hôm nay' }, { value: 'hom_qua', label: 'Hôm qua' }, { value: 'tat_ca', label: 'Mọi ngày' }]} />
+              <Form.Control type="date" value={filter.ngay} onChange={(e) => setFilter({ ngay: e.target.value })} aria-label="Ngày" style={{ width: 150 }} />
+            </>
+          )}
+          {co(Q.CONG_NHAN_XEM) && (
+            <Form.Select value={filter.cong_nhan_id} onChange={(e) => setFilter({ cong_nhan_id: e.target.value })} aria-label="Công nhân" style={{ width: 180 }}>
+              <option value="">Tất cả công nhân</option>
+              {(workers?.ds ?? []).map((w) => <option key={w.id} value={w.id}>{w.full_name} ({w.code})</option>)}
+            </Form.Select>
+          )}
           <Form.Select value={filter.ket_qua} onChange={(e) => setFilter({ ket_qua: e.target.value })} aria-label="Kết quả" style={{ width: 145 }}>
             <option value="">Mọi kết quả</option>
             {Object.entries(KET_QUA).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
@@ -89,7 +99,7 @@ export default function HistoryPage() {
           )}
         </div>
         <div className="table-wrap">
-          <CheckTable ds={data?.ds} loading={isLoading} onOpen={setCheckId} onManual={setManual}
+          <CheckTable ds={data?.ds} loading={isLoading} onOpen={setCheckId} onManual={co(Q.CHAM_CONG_SUA) ? setManual : undefined}
             dayTotals={filter.ngay && data ? { [filter.ngay]: data.tong } : undefined}
             emptyTitle={filtered ? 'Không có lượt nào khớp bộ lọc' : 'Hôm nay chưa có lượt kiểm tra nào'}
             emptyText={filtered ? 'Thử chọn ngày khác hoặc bỏ lọc.' : 'Lượt kiểm tra ở cổng sẽ hiện ở đây ngay khi có người đứng vào.'} />

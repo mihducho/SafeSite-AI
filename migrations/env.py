@@ -40,8 +40,14 @@ def url_csdl() -> str:
 
 
 def _chay(connection) -> None:
+    sqlite = connection.dialect.name == "sqlite"
+    if sqlite:
+        # batch_alter_table chep bang (CREATE moi, chep du lieu, DROP cu, doi ten): bang dang duoc bang khac tro toi (vd
+        # users) se khong DROP duoc khi SQLite kiem tra khoa ngoai. Tat trong luc chay migration (lenh PRAGMA nay chi co
+        # tac dung ngoai giao dich: chay truoc khi migration ghi gi); app/phien_ban_csdl.py bat lai sau khi xong.
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
     context.configure(connection=connection, target_metadata=target_metadata,
-                      render_as_batch=connection.dialect.name == "sqlite")  # SQLite: sua bang bang batch_alter_table
+                      render_as_batch=sqlite)  # SQLite: sua bang bang batch_alter_table
     with context.begin_transaction():
         context.run_migrations()
 

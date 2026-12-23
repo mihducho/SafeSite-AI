@@ -1,10 +1,12 @@
 """WebSocket /ws/events (DE_TAI.md muc 8): moi luot kiem tra xong -> 1 su kien {"loai": "luot", ...};
-trang thai cong doi (khoi dong, loi, CHO/KIEM_TRA) -> {"loai": "trang_thai", ...}. Can dang nhap (cookie phien)."""
+trang thai cong doi (khoi dong, loi, CHO/KIEM_TRA) -> {"loai": "trang_thai", ...}. Can dang nhap (cookie phien) va
+quyen man_hinh_cong.xem (DA2: kiem tra trong ham vi WebSocket khong dung dependency HTTP; khong du -> dong 1008)."""
 import asyncio
 
 from fastapi import APIRouter, WebSocket
 
 from app.auth import session_user
+from app.quyen import MAN_HINH_CONG, duoc_dung
 
 router = APIRouter()
 
@@ -18,8 +20,8 @@ async def events_ws(websocket: WebSocket):
     state = websocket.app.state
     with state.db.session() as db:
         user = session_user(websocket.session, db)
-    if user is None:
-        await websocket.close(code=1008, reason="Chua dang nhap")  # 1008: vi pham chinh sach
+    if user is None or not duoc_dung(user, MAN_HINH_CONG):
+        await websocket.close(code=1008, reason="Chua dang nhap hoac khong co quyen")  # 1008: vi pham chinh sach
         return
     await websocket.accept()
     q = state.events.subscribe()

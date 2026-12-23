@@ -5,6 +5,11 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
 
 - Mốc gốc `0001_moc_goc`: 11 bảng đang có (`app/models.py`), giống hệt `SHOW CREATE TABLE` của CSDL thật ngày 22/12/2026.
 - CSDL thật `safegate` có dữ liệu từ trước nên đã được **đánh dấu** (`alembic stamp 0001_moc_goc`), không chạy `upgrade`.
+- Các bản sau mốc gốc:
+  - `0002_mau_mat_v2` (DA1): 4 cột mới của `face_samples`, bảng `mau_mat_vector` (chỉ MariaDB).
+  - `0003_phan_quyen` (DA2): cột mới của `users` (tổ, Telegram, thời điểm đổi mật khẩu, phải đổi mật khẩu), đổi
+    `admin` thành `quan_tri`; cột duyệt của `phep`; bảng `nhat_ky_he_thong`. `downgrade` từ chối khi còn tài khoản
+    đang hoạt động với vai trò khác Quản trị (mã nguồn cũ không phân quyền, các tài khoản đó sẽ có toàn quyền).
 - Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".

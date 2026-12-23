@@ -1,6 +1,10 @@
-"""API JSON /api/... (DE_TAI.md muc 12, F2). Moi API tru /api/dang-nhap deu can dang nhap (cookie phien).
+"""API JSON /api/... (DE_TAI.md muc 12, F2). Moi API tru /api/dang-nhap, /api/dang-xuat deu can dang nhap (cookie phien).
 Thu bang trang /docs (dang nhap o /login truoc). Gio tra ve theo gio Viet Nam (ISO 8601, +07:00).
 Loi nghiep vu (chua dong y, thieu ly do, anh khong dat...) -> 400 {"detail": "cau tieng Viet"} (xem main.py).
+
+Phan quyen (DA2, app/quyen.py; DE_TAI_DO_AN.md muc 5): MOI duong dan co yeu_cau(<ma quyen>) (test Q1 kiem tra);
+khong co quyen -> 403 {"detail": "Bạn không có quyền ..."}. To truong: danh sach chi gom cong nhan to minh, mo cong nhan
+/ ngay cong / luot / phep cua to khac -> 403 "Công nhân này không thuộc tổ của bạn". Bao ve: chi luot hom nay.
 """
 import re
 from datetime import date, datetime, time
@@ -17,9 +21,13 @@ from sqlalchemy.orm import Session
 from app.auth import authenticate, current_user, login_session
 from app.db import get_db, utcnow
 from app.config import mask_source
-from app.models import DANG_LAM, Attendance, AttendanceSegment, FaceSample, Gate, NhatKyChamCong, Phep, PpeCheck, Shift, \
-    Team, User, Worker
-from app.services import bao_cao, cham_cong, cong_nhan, phep
+from app.models import DANG_LAM, Attendance, AttendanceSegment, FaceSample, Gate, NhatKyChamCong, NhatKyHeThong, Phep, \
+    PpeCheck, Shift, Team, User, Worker
+from app.quyen import (BAO_CAO, CAU_HINH, CHAM_CONG_SUA, CHAM_CONG_XEM, CONG_NHAN_SUA, CONG_NHAN_XEM, DANG_NHAP,
+                       LUOT_DANH_GIA, LUOT_HOM_NAY, MAN_HINH_CONG, MAU_MAT, NHAT_KY_HE_THONG, PHEP_DE_NGHI, PHEP_DUYET,
+                       TAI_KHOAN, VAI_TRO, co_quyen, kiem_tra_cong_nhan, pham_vi_to, quyen_cua, ten_vai_tro,
+                       to_duoc_xem, vai_tro, yeu_cau)
+from app.services import bao_cao, cham_cong, cong_nhan, phep, tai_khoan
 from app.services.tinh_cong import LOAI_PHEP, THU
 from app.services.dang_ky_mat import CAMERA, NOI_DUNG_DONG_Y, UPLOAD, DangKyMatError
 from src.zone.zone import zone_to_pixels
@@ -29,6 +37,9 @@ router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 
 KET_QUA = Literal["DAT", "KHONG_DAT", "KHONG_XAC_DINH", "NHIEU_NGUOI", "KHONG_CO_NGUOI", "KHONG_KIEM_TRA"]
 HANH_DONG = Literal["ghi_vao", "ghi_ra", "khong_ghi", "bo_qua_trung"]
+VAI_TRO_IN = Literal[tuple(VAI_TRO)]
+CHI_HOM_NAY = "Bạn chỉ được xem lượt kiểm tra hôm nay"
+LUOT_KHONG_THUOC_TO = "Lượt kiểm tra này không thuộc tổ của bạn"
 
 
 # ---------- tien ich ----------
@@ -49,6 +60,26 @@ def _get(db: Session, model, obj_id: int, name: str):
     if obj is None:
         raise HTTPException(404, f"Không có {name} id={obj_id}")
     return obj
+
+
+def _worker(db: Session, worker_id: int, user: User) -> Worker:
+    """Cong nhan theo id; to truong mo cong nhan to khac -> 403."""
+    w = _get(db, Worker, worker_id, "công nhân")
+    kiem_tra_cong_nhan(user, w)
+    return w
+
+
+def _hom_nay(request: Request) -> date:
+    return cham_cong.ngay_cong(utcnow(), _tz(request))
+
+
+def toi_json(u: User) -> dict:
+    """Nguoi dang dang nhap (/api/toi, /api/dang-nhap): vai tro, ten vai tro, danh sach ma quyen, to (to truong)."""
+    vt = vai_tro(u)
+    return {"id": u.id, "username": u.username, "full_name": u.full_name, "role": u.role, "vai_tro": vt,
+            "ten_vai_tro": ten_vai_tro(vt), "quyen": sorted(quyen_cua(u)),
+            "to": {"id": u.team.id, "ten": u.team.name} if u.team is not None and pham_vi_to(u) is not None else None,
+            "phai_doi_mat_khau": bool(u.phai_doi_mat_khau)}
 
 
 def worker_json(w: Worker, tz, so_mau: int | None = None) -> dict:
@@ -125,7 +156,7 @@ def api_login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     if user is None:
         raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
     login_session(request, user)
-    return {"id": user.id, "username": user.username, "full_name": user.full_name}
+    return toi_json(user)
 
 
 @public.post("/dang-xuat")
@@ -135,11 +166,24 @@ def api_logout(request: Request):
 
 
 @router.get("/toi", tags=["dang nhap"])
-def me(user: User = Depends(current_user)):
-    return {"id": user.id, "username": user.username, "full_name": user.full_name, "role": user.role}
+def me(user: User = Depends(DANG_NHAP)):
+    """Người đang đăng nhập: vai trò, danh sách mã quyền, tổ (tổ trưởng), có phải đổi mật khẩu không."""
+    return toi_json(user)
 
 
-@router.get("/cau-hinh-web", tags=["dang nhap"])
+class DoiMatKhauIn(BaseModel):
+    mat_khau_cu: str = Field(max_length=200)
+    mat_khau_moi: str = Field(max_length=200, description="Tối thiểu 8 ký tự, khác mật khẩu cũ")
+
+
+@router.post("/toi/doi-mat-khau", tags=["dang nhap"])
+def change_my_password(body: DoiMatKhauIn, db: Session = Depends(get_db), user: User = Depends(DANG_NHAP)):
+    """Tự đổi mật khẩu (bắt buộc sau khi quản trị tạo tài khoản hoặc đặt lại mật khẩu)."""
+    tai_khoan.doi_mat_khau(db, user, body.mat_khau_cu, body.mat_khau_moi)
+    return toi_json(user)
+
+
+@router.get("/cau-hinh-web", tags=["dang nhap"], dependencies=[Depends(DANG_NHAP)])
 def web_config(request: Request):
     """Tham số cho giao diện web (React) lấy từ settings.yaml (giao diện Jinja2 cũ nhận qua template), và ngày hôm nay
     theo giờ Việt Nam (không phụ thuộc giờ máy của trình duyệt)."""
@@ -183,7 +227,8 @@ class ConsentIn(BaseModel):
 @router.get("/cong-nhan", tags=["cong nhan"])
 def list_workers(request: Request, q: str | None = Query(None, description="Tìm theo mã, họ tên, số điện thoại"),
                  to_doi: int | None = None, trang_thai: Literal["dang_lam", "nghi_viec"] | None = None,
-                 db: Session = Depends(get_db)):
+                 db: Session = Depends(get_db), user: User = Depends(yeu_cau(CONG_NHAN_XEM))):
+    to_doi = to_duoc_xem(user, to_doi)
     counts = (select(FaceSample.worker_id, func.count(FaceSample.id).label("n"))
               .where(FaceSample.model_version == _phien_ban(request)).group_by(FaceSample.worker_id).subquery())
     stmt = select(Worker, func.coalesce(counts.c.n, 0)).outerjoin(counts, counts.c.worker_id == Worker.id)
@@ -199,7 +244,7 @@ def list_workers(request: Request, q: str | None = Query(None, description="Tìm
     return {"tong": len(rows), "ds": [worker_json(w, tz, n) for w, n in rows]}
 
 
-@router.post("/cong-nhan", status_code=201, tags=["cong nhan"])
+@router.post("/cong-nhan", status_code=201, tags=["cong nhan"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
 def create_worker(body: WorkerIn, request: Request, db: Session = Depends(get_db)):
     data = body.model_dump()
     data["ngay_vao_lam"] = data["ngay_vao_lam"] or cham_cong.ngay_cong(utcnow(), _tz(request))
@@ -208,19 +253,21 @@ def create_worker(body: WorkerIn, request: Request, db: Session = Depends(get_db
 
 
 @router.get("/cong-nhan/{worker_id}", tags=["cong nhan"])
-def get_worker(worker_id: int, request: Request, db: Session = Depends(get_db)):
-    w = _get(db, Worker, worker_id, "công nhân")
+def get_worker(worker_id: int, request: Request, db: Session = Depends(get_db),
+               user: User = Depends(yeu_cau(CONG_NHAN_XEM))):
+    w = _worker(db, worker_id, user)
     return worker_json(w, _tz(request), _sample_count(db, w.id, _phien_ban(request)))
 
 
-@router.patch("/cong-nhan/{worker_id}", tags=["cong nhan"])
+@router.patch("/cong-nhan/{worker_id}", tags=["cong nhan"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
 def update_worker(worker_id: int, body: WorkerPatch, request: Request, db: Session = Depends(get_db)):
     w = cong_nhan.sua_cong_nhan(db, _get(db, Worker, worker_id, "công nhân"), body.model_dump(exclude_unset=True))
     return worker_json(w, _tz(request), _sample_count(db, w.id, _phien_ban(request)))
 
 
 @router.post("/cong-nhan/{worker_id}/nghi-viec", tags=["cong nhan"])
-def worker_quit(worker_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def worker_quit(worker_id: int, request: Request, db: Session = Depends(get_db),
+                user: User = Depends(yeu_cau(CONG_NHAN_SUA))):
     """Cho nghỉ việc: lưu ngày nghỉ việc, đóng phiên đang mở (nếu có) tại lúc này, không còn được nhận diện,
     XOÁ toàn bộ mẫu khuôn mặt (vector + ảnh)."""
     w = _get(db, Worker, worker_id, "công nhân")
@@ -228,7 +275,7 @@ def worker_quit(worker_id: int, request: Request, db: Session = Depends(get_db),
     return {"cong_nhan": worker_json(w, _tz(request), 0), "so_mau_da_xoa": n}
 
 
-@router.post("/cong-nhan/{worker_id}/di-lam-lai", tags=["cong nhan"])
+@router.post("/cong-nhan/{worker_id}/di-lam-lai", tags=["cong nhan"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
 def worker_rejoin(worker_id: int, request: Request, db: Session = Depends(get_db)):
     """Nhận lại công nhân đã nghỉ: phải ghi nhận đồng ý và đăng ký khuôn mặt lại."""
     w = cong_nhan.di_lam_lai(db, _get(db, Worker, worker_id, "công nhân"), _state(request).dang_ky)
@@ -237,20 +284,20 @@ def worker_rejoin(worker_id: int, request: Request, db: Session = Depends(get_db
 
 @router.get("/cong-nhan/{worker_id}/bang-cong", tags=["cong nhan"])
 def worker_recent_attendance(worker_id: int, request: Request, so_ngay: int = Query(14, ge=1, le=366),
-                             db: Session = Depends(get_db)):
+                             db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
     """Bảng công các ngày gần đây của 1 công nhân (mới nhất trước)."""
-    w = _get(db, Worker, worker_id, "công nhân")
+    w = _worker(db, worker_id, user)
     return {"ds": bao_cao.bang_cong_gan_day(db, w, _state(request).settings["attendance"], utcnow(), so_ngay)}
 
 
-@router.get("/dong-y/noi-dung", tags=["mau mat"])
+@router.get("/dong-y/noi-dung", tags=["mau mat"], dependencies=[Depends(yeu_cau(MAU_MAT))])
 def consent_text():
     return {"noi_dung": NOI_DUNG_DONG_Y}
 
 
 @router.post("/cong-nhan/{worker_id}/dong-y", tags=["mau mat"])
 def record_consent(worker_id: int, body: ConsentIn, request: Request, db: Session = Depends(get_db),
-                   user: User = Depends(current_user)):
+                   user: User = Depends(yeu_cau(MAU_MAT))):
     """Ghi nhận đồng ý đăng ký khuôn mặt (lưu thời điểm và người thực hiện). Bắt buộc trước khi thêm mẫu."""
     if not body.dong_y:
         raise HTTPException(400, "Phải tích ô đồng ý mới ghi nhận được")
@@ -272,18 +319,22 @@ class TeamPatch(BaseModel):
 
 
 @router.get("/to-doi", tags=["to doi"])
-def list_teams(db: Session = Depends(get_db)):
+def list_teams(db: Session = Depends(get_db), user: User = Depends(yeu_cau(CONG_NHAN_XEM))):
+    """Tổ trưởng: chỉ tổ của mình."""
     counts = dict(db.execute(select(Worker.team_id, func.count(Worker.id)).where(Worker.status == DANG_LAM)
                              .group_by(Worker.team_id)).all())
-    return {"ds": [team_json(t, counts.get(t.id, 0)) for t in db.scalars(select(Team).order_by(Team.name))]}
+    q, to = select(Team).order_by(Team.name), pham_vi_to(user)
+    if to is not None:
+        q = q.where(Team.id == to)
+    return {"ds": [team_json(t, counts.get(t.id, 0)) for t in db.scalars(q)]}
 
 
-@router.post("/to-doi", status_code=201, tags=["to doi"])
+@router.post("/to-doi", status_code=201, tags=["to doi"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
 def create_team(body: TeamIn, db: Session = Depends(get_db)):
     return team_json(cong_nhan.tao_to_doi(db, body.model_dump()), 0)
 
 
-@router.patch("/to-doi/{team_id}", tags=["to doi"])
+@router.patch("/to-doi/{team_id}", tags=["to doi"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
 def update_team(team_id: int, body: TeamPatch, db: Session = Depends(get_db)):
     return team_json(cong_nhan.sua_to_doi(db, _get(db, Team, team_id, "tổ đội"), body.model_dump(exclude_unset=True)))
 
@@ -304,11 +355,13 @@ def _samples_json(db: Session, w: Worker, request: Request) -> dict:
 
 
 @router.get("/cong-nhan/{worker_id}/mau-mat", tags=["mau mat"])
-def list_samples(worker_id: int, request: Request, db: Session = Depends(get_db)):
-    return _samples_json(db, _get(db, Worker, worker_id, "công nhân"), request)
+def list_samples(worker_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(MAU_MAT))):
+    """Ảnh mẫu, điểm "thật" (chống giả mạo), độ nét: dữ liệu sinh trắc, chỉ quản trị và nhân sự (DA2)."""
+    return _samples_json(db, _worker(db, worker_id, user), request)
 
 
-@router.post("/cong-nhan/{worker_id}/mau-mat/chup", status_code=201, tags=["mau mat"])
+@router.post("/cong-nhan/{worker_id}/mau-mat/chup", status_code=201, tags=["mau mat"],
+             dependencies=[Depends(yeu_cau(MAU_MAT))])
 def capture_sample(worker_id: int, request: Request, db: Session = Depends(get_db)):
     """Chụp 1 mẫu từ khung hình hiện tại của camera cổng (cần đúng 1 khuôn mặt đủ lớn, rõ)."""
     st = _state(request)
@@ -321,7 +374,7 @@ def capture_sample(worker_id: int, request: Request, db: Session = Depends(get_d
     return {"mau": sample_json(s, _tz(request)), "so_mau": _sample_count(db, w.id, _phien_ban(request))}
 
 
-@router.post("/cong-nhan/{worker_id}/mau-mat/tai-len", tags=["mau mat"])
+@router.post("/cong-nhan/{worker_id}/mau-mat/tai-len", tags=["mau mat"], dependencies=[Depends(yeu_cau(MAU_MAT))])
 def upload_samples(worker_id: int, request: Request, files: list[UploadFile] = File(..., description="Một hoặc nhiều ảnh"),
                    db: Session = Depends(get_db)):
     """Tải ảnh lên (nhiều ảnh). Mỗi ảnh cần đúng 1 khuôn mặt. Chỉ lưu vector + ảnh mặt 112×112, KHÔNG lưu ảnh gốc."""
@@ -345,7 +398,7 @@ def upload_samples(worker_id: int, request: Request, files: list[UploadFile] = F
     return {"ket_qua": results, "so_mau": _sample_count(db, w.id, _phien_ban(request))}
 
 
-@router.post("/cong-nhan/{worker_id}/mau-mat/tao-lai", tags=["mau mat"])
+@router.post("/cong-nhan/{worker_id}/mau-mat/tao-lai", tags=["mau mat"], dependencies=[Depends(yeu_cau(MAU_MAT))])
 def regenerate_samples(worker_id: int, request: Request, db: Session = Depends(get_db)):
     """Tạo mẫu cho mô hình nhận dạng đang dùng từ ảnh mặt 112×112 của các mẫu mô hình cũ (giữ mẫu cũ; chạy lại không
     tạo trùng)."""
@@ -354,7 +407,7 @@ def regenerate_samples(worker_id: int, request: Request, db: Session = Depends(g
     return {"tao": kq.tao, "da_co": kq.da_co, "loi": kq.loi, "so_mau": _sample_count(db, w.id, _phien_ban(request))}
 
 
-@router.get("/mau-mat/{sample_id}/anh", tags=["mau mat"])
+@router.get("/mau-mat/{sample_id}/anh", tags=["mau mat"], dependencies=[Depends(yeu_cau(MAU_MAT))])
 def sample_image(sample_id: int, request: Request, db: Session = Depends(get_db)):
     path = _state(request).dang_ky.thumb_file(_get(db, FaceSample, sample_id, "mẫu khuôn mặt"))
     if not path.is_file():
@@ -362,7 +415,7 @@ def sample_image(sample_id: int, request: Request, db: Session = Depends(get_db)
     return FileResponse(path, media_type="image/jpeg")
 
 
-@router.delete("/mau-mat/{sample_id}", tags=["mau mat"])
+@router.delete("/mau-mat/{sample_id}", tags=["mau mat"], dependencies=[Depends(yeu_cau(MAU_MAT))])
 def delete_sample(sample_id: int, request: Request, db: Session = Depends(get_db)):
     s = _get(db, FaceSample, sample_id, "mẫu khuôn mặt")
     worker_id = s.worker_id
@@ -370,7 +423,7 @@ def delete_sample(sample_id: int, request: Request, db: Session = Depends(get_db
     return {"ok": True, "so_mau": _sample_count(db, worker_id, _phien_ban(request))}
 
 
-@router.delete("/cong-nhan/{worker_id}/mau-mat", tags=["mau mat"])
+@router.delete("/cong-nhan/{worker_id}/mau-mat", tags=["mau mat"], dependencies=[Depends(yeu_cau(MAU_MAT))])
 def delete_all_samples(worker_id: int, request: Request, db: Session = Depends(get_db)):
     """Xoá dữ liệu khuôn mặt (toàn bộ vector + ảnh mẫu) của 1 công nhân."""
     n = _state(request).dang_ky.xoa_tat_ca(db, _get(db, Worker, worker_id, "công nhân"))
@@ -378,13 +431,36 @@ def delete_all_samples(worker_id: int, request: Request, db: Session = Depends(g
 
 
 # ---------- luot kiem tra ----------
+def _check(db: Session, check_id: int, user: User, request: Request) -> PpeCheck:
+    """Luot theo id, kiem pham vi: chi co quyen xem luot hom nay (bao ve) -> luot ngay khac 403; to truong -> luot cua
+    cong nhan to minh (luot khong nhan ra ai: 403)."""
+    c = _get(db, PpeCheck, check_id, "lượt kiểm tra")
+    if not co_quyen(user, CHAM_CONG_XEM) and cham_cong.ngay_cong(c.checked_at, _tz(request)) != _hom_nay(request):
+        raise HTTPException(403, CHI_HOM_NAY)
+    to = pham_vi_to(user)
+    if to is not None and (c.worker is None or c.worker.team_id != to):
+        raise HTTPException(403, LUOT_KHONG_THUOC_TO)
+    return c
+
+
 @router.get("/luot", tags=["luot kiem tra"])
 def list_checks(request: Request, ngay: date | None = Query(None, description="YYYY-MM-DD, giờ Việt Nam"),
                 cong_nhan_id: int | None = None, ket_qua: KET_QUA | None = None, hanh_dong: HANH_DONG | None = None,
-                trang: int = Query(1, ge=1), so_dong: int | None = Query(None, ge=1), db: Session = Depends(get_db)):
+                trang: int = Query(1, ge=1), so_dong: int | None = Query(None, ge=1), db: Session = Depends(get_db),
+                user: User = Depends(yeu_cau(CHAM_CONG_XEM, LUOT_HOM_NAY))):
+    """Bảo vệ (chỉ quyền xem lượt hôm nay): không gửi ngày = hôm nay, ngày khác -> 403. Tổ trưởng: lượt của công nhân
+    tổ mình."""
     st, tz = _state(request), _tz(request)
+    if not co_quyen(user, CHAM_CONG_XEM):
+        if ngay is None:
+            ngay = _hom_nay(request)
+        elif ngay != _hom_nay(request):
+            raise HTTPException(403, CHI_HOM_NAY)
     so_dong = min(so_dong or st.settings["web"]["page_size"], st.settings["web"]["max_page_size"])
     stmt = select(PpeCheck)
+    to = pham_vi_to(user)
+    if to is not None:
+        stmt = stmt.where(PpeCheck.worker_id.in_(select(Worker.id).where(Worker.team_id == to)))
     if ngay is not None:
         start, end = cham_cong.khoang_ngay(ngay, tz)
         stmt = stmt.where(PpeCheck.checked_at >= start, PpeCheck.checked_at < end)
@@ -402,8 +478,9 @@ def list_checks(request: Request, ngay: date | None = Query(None, description="Y
 
 
 @router.get("/luot/{check_id}", tags=["luot kiem tra"])
-def get_check(check_id: int, request: Request, db: Session = Depends(get_db)):
-    return check_json(_get(db, PpeCheck, check_id, "lượt kiểm tra"), _tz(request))
+def get_check(check_id: int, request: Request, db: Session = Depends(get_db),
+              user: User = Depends(yeu_cau(CHAM_CONG_XEM, LUOT_HOM_NAY))):
+    return check_json(_check(db, check_id, user, request), _tz(request))
 
 
 class ReviewIn(BaseModel):
@@ -411,17 +488,19 @@ class ReviewIn(BaseModel):
 
 
 @router.patch("/luot/{check_id}/danh-gia", tags=["luot kiem tra"])
-def review_check(check_id: int, body: ReviewIn, request: Request, db: Session = Depends(get_db)):
+def review_check(check_id: int, body: ReviewIn, request: Request, db: Session = Depends(get_db),
+                 user: User = Depends(yeu_cau(LUOT_DANH_GIA))):
     """Cán bộ xác nhận kết quả lượt kiểm tra đúng hay báo nhầm (số liệu để đánh giá hệ thống)."""
-    c = _get(db, PpeCheck, check_id, "lượt kiểm tra")
+    c = _check(db, check_id, user, request)
     c.review_status = body.danh_gia
     db.commit()
     return check_json(c, _tz(request))
 
 
 @router.get("/luot/{check_id}/anh", tags=["luot kiem tra"])
-def check_image(check_id: int, request: Request, db: Session = Depends(get_db)):
-    c = _get(db, PpeCheck, check_id, "lượt kiểm tra")
+def check_image(check_id: int, request: Request, db: Session = Depends(get_db),
+                user: User = Depends(yeu_cau(CHAM_CONG_XEM, LUOT_HOM_NAY))):
+    c = _check(db, check_id, user, request)
     path = _state(request).image_dir / c.image_path if c.image_path else None
     if path is None or not path.is_file():
         raise HTTPException(404, "Lượt này không có ảnh")
@@ -439,8 +518,8 @@ class ManualIn(BaseModel):
 
 @router.get("/bang-cong", tags=["cham cong"])
 def daily_sheet(request: Request, ngay: date | None = Query(None, description="YYYY-MM-DD, mặc định hôm nay"),
-                to_doi: int | None = None, db: Session = Depends(get_db)):
-    att_cfg, now = _state(request).settings["attendance"], utcnow()
+                to_doi: int | None = None, db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
+    att_cfg, now, to_doi = _state(request).settings["attendance"], utcnow(), to_duoc_xem(user, to_doi)
     ngay = ngay or cham_cong.ngay_cong(now, cham_cong.mui_gio(att_cfg))
     return {"ngay": ngay.isoformat(), "ds": bao_cao.bang_cong_ngay(db, ngay, att_cfg, now, to_doi)}
 
@@ -457,16 +536,18 @@ def _month(thang: str | None, request: Request) -> tuple[int, int]:
 
 @router.get("/bang-cong/thang", tags=["cham cong"])
 def monthly_sheet(request: Request, thang: str | None = Query(None, description="YYYY-MM, mặc định tháng này"),
-                  to_doi: int | None = None, db: Session = Depends(get_db)):
+                  to_doi: int | None = None, db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
     nam, th = _month(thang, request)
+    to_doi = to_duoc_xem(user, to_doi)
     return bao_cao.bang_cong_thang(db, nam, th, _state(request).settings["attendance"], utcnow(), to_doi)
 
 
 @router.get("/bang-cong/thang/excel", tags=["cham cong"])
 def monthly_excel(request: Request, thang: str | None = Query(None, description="YYYY-MM"), to_doi: int | None = None,
-                  db: Session = Depends(get_db)):
+                  db: Session = Depends(get_db), user: User = Depends(yeu_cau(BAO_CAO))):
     """Xuất bảng công tháng ra file Excel (.xlsx)."""
     nam, th = _month(thang, request)
+    to_doi = to_duoc_xem(user, to_doi)
     data = bao_cao.bang_cong_thang(db, nam, th, _state(request).settings["attendance"], utcnow(), to_doi)
     return Response(bao_cao.excel_bang_cong_thang(data),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -475,20 +556,22 @@ def monthly_excel(request: Request, thang: str | None = Query(None, description=
 
 @router.post("/cham-cong-thu-cong", tags=["cham cong"])
 def manual_attendance(body: ManualIn, request: Request, db: Session = Depends(get_db),
-                      user: User = Depends(current_user)):
+                      user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
     """Thêm hoặc sửa giờ vào/ra CỦA NGÀY (giữ cho giao diện cũ). Ngày chưa có phiên: thêm 1 phiên; đã có: giờ vào sửa
     phiên đầu, giờ ra sửa (hoặc đóng) phiên cuối. Bắt buộc có lý do; mỗi thay đổi 1 dòng nhật ký."""
-    w = _get(db, Worker, body.worker_id, "công nhân")
+    w = _worker(db, body.worker_id, user)
     a = cham_cong.cham_thu_cong(db, w, body.ngay, body.gio_vao, body.gio_ra, body.ly_do, user,
                                 _state(request).settings["attendance"])
     return attendance_json(a, _tz(request))
 
 
 @router.get("/bang-cong/cong-nhan/{worker_id}/{ngay}", tags=["cham cong"])
-def day_detail(worker_id: int, ngay: date, request: Request, db: Session = Depends(get_db)):
-    """Bảng công 1 ngày của 1 công nhân: trạng thái, các phiên, các phép, nhật ký sửa."""
+def day_detail(worker_id: int, ngay: date, request: Request, db: Session = Depends(get_db),
+               user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
+    """Bảng công 1 ngày của 1 công nhân: trạng thái, các phiên, các phép (đã duyệt; phép chờ duyệt ở phep_cho_duyet),
+    nhật ký sửa."""
     st, tz = _state(request), _tz(request)
-    w = _get(db, Worker, worker_id, "công nhân")
+    w = _worker(db, worker_id, user)
     row = bao_cao.chi_tiet_ngay(db, w, ngay, st.settings["attendance"], utcnow())
     logs = db.scalars(select(NhatKyChamCong).where(NhatKyChamCong.worker_id == w.id, NhatKyChamCong.ngay == ngay)
                       .order_by(NhatKyChamCong.thoi_diem, NhatKyChamCong.id)).all()
@@ -496,9 +579,11 @@ def day_detail(worker_id: int, ngay: date, request: Request, db: Session = Depen
 
 
 @router.get("/bang-cong/{attendance_id}/nhat-ky", tags=["cham cong"])
-def attendance_log(attendance_id: int, request: Request, db: Session = Depends(get_db)):
+def attendance_log(attendance_id: int, request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
     """Nhật ký mọi thao tác tay của 1 ngày công (giá trị cũ, mới, người sửa, lý do), cũ trước."""
     a = _get(db, Attendance, attendance_id, "dòng bảng công")
+    kiem_tra_cong_nhan(user, a.worker)
     logs = db.scalars(select(NhatKyChamCong).where(or_(NhatKyChamCong.attendance_id == a.id, (
         NhatKyChamCong.worker_id == a.worker_id) & (NhatKyChamCong.ngay == a.work_date)))
                       .order_by(NhatKyChamCong.thoi_diem, NhatKyChamCong.id)).all()
@@ -528,10 +613,11 @@ def _day_json(db: Session, a: Attendance, request: Request) -> dict:
 
 
 @router.post("/phien", status_code=201, tags=["cham cong"])
-def add_segment(body: SegmentIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def add_segment(body: SegmentIn, request: Request, db: Session = Depends(get_db),
+                user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
     """Chấm tay: thêm 1 phiên. Từ chối: thời điểm chưa tới, giờ ra ≤ giờ vào, chồng lấn phiên khác, ngoài thời gian
     làm việc của công nhân, đã có phiên mở mà thêm phiên mở nữa."""
-    w = _get(db, Worker, body.worker_id, "công nhân")
+    w = _worker(db, body.worker_id, user)
     s = cham_cong.them_phien(db, w, body.ngay, body.gio_vao, body.gio_ra, body.ly_do, user,
                              _state(request).settings["attendance"])
     return {"phien": bao_cao.phien_json(s, _tz(request)), "ngay": _day_json(db, s.attendance, request)}
@@ -539,7 +625,7 @@ def add_segment(body: SegmentIn, request: Request, db: Session = Depends(get_db)
 
 @router.patch("/phien/{segment_id}", tags=["cham cong"])
 def edit_segment(segment_id: int, body: SegmentPatch, request: Request, db: Session = Depends(get_db),
-                 user: User = Depends(current_user)):
+                 user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
     """Chấm tay: sửa giờ vào / giờ ra của 1 phiên (kể cả đóng phiên thiếu giờ ra). Mỗi thay đổi 1 dòng nhật ký."""
     s = cham_cong.sua_phien(db, _get(db, AttendanceSegment, segment_id, "phiên"), body.gio_vao, body.gio_ra,
                             body.ly_do, user, _state(request).settings["attendance"])
@@ -548,7 +634,7 @@ def edit_segment(segment_id: int, body: SegmentPatch, request: Request, db: Sess
 
 @router.post("/phien/{segment_id}/huy", tags=["cham cong"])
 def cancel_segment(segment_id: int, body: ReasonIn, request: Request, db: Session = Depends(get_db),
-                   user: User = Depends(current_user)):
+                   user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
     s = cham_cong.huy_phien(db, _get(db, AttendanceSegment, segment_id, "phiên"), body.ly_do, user,
                             _state(request).settings["attendance"])
     return {"phien": bao_cao.phien_json(s, _tz(request)), "ngay": _day_json(db, s.attendance, request)}
@@ -567,15 +653,23 @@ class PhepIn(BaseModel):
 
 @router.get("/phep", tags=["phep"])
 def list_leaves(request: Request, worker_id: int | None = None, ngay: date | None = None, tu: date | None = None,
-                den: date | None = None, ca_huy: bool = False, db: Session = Depends(get_db)):
-    """Liệt kê phép theo công nhân và / hoặc theo ngày (mới nhất trước)."""
+                den: date | None = None, ca_huy: bool = False,
+                trang_thai: Literal[phep.TRANG_THAI] | None = Query(None, description="cho_duyet / da_duyet / tu_choi / huy"),
+                db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM, PHEP_DUYET))):
+    """Liệt kê phép theo công nhân và / hoặc theo ngày (mới nhất trước). Không gửi trang_thai: mọi trạng thái trừ đã
+    huỷ (ca_huy=true: cả đã huỷ). Tổ trưởng: chỉ công nhân tổ mình."""
     tz = _tz(request)
-    return {"ds": [bao_cao.phep_json(p, tz) for p in phep.liet_ke(db, worker_id, ngay, tu, den, ca_huy)]}
+    if worker_id is not None:
+        _worker(db, worker_id, user)
+    ds = phep.liet_ke(db, worker_id, ngay, tu, den, ca_huy, trang_thai, team_id=pham_vi_to(user))
+    return {"ds": [bao_cao.phep_json(p, tz) for p in ds]}
 
 
 @router.post("/phep", status_code=201, tags=["phep"])
-def add_leave(body: PhepIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    w = _get(db, Worker, body.worker_id, "công nhân")
+def add_leave(body: PhepIn, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(PHEP_DE_NGHI))):
+    """Người có quyền duyệt phép (quản trị, nhân sự) tạo -> đã duyệt ngay; tổ trưởng tạo -> chờ duyệt (chỉ công nhân
+    tổ mình)."""
+    w = _worker(db, body.worker_id, user)
     p = phep.them_phep(db, w, body.ngay, body.loai, body.ly_do, user, _state(request).settings["attendance"],
                        tu_gio=body.tu_gio, den_gio=body.den_gio, tinh_cong=body.tinh_cong)
     return bao_cao.phep_json(p, _tz(request))
@@ -583,17 +677,48 @@ def add_leave(body: PhepIn, request: Request, db: Session = Depends(get_db), use
 
 @router.post("/phep/{phep_id}/huy", tags=["phep"])
 def cancel_leave(phep_id: int, body: ReasonIn, request: Request, db: Session = Depends(get_db),
-                 user: User = Depends(current_user)):
-    p = phep.huy_phep(db, _get(db, Phep, phep_id, "phép"), body.ly_do, user, _state(request).settings["attendance"])
+                 user: User = Depends(yeu_cau(PHEP_DE_NGHI, PHEP_DUYET))):
+    """Huỷ phép chờ duyệt hoặc đã duyệt. Không có quyền duyệt (tổ trưởng): chỉ huỷ được phép đang chờ duyệt của tổ mình."""
+    p = _get(db, Phep, phep_id, "phép")
+    kiem_tra_cong_nhan(user, p.worker)
+    if not co_quyen(user, PHEP_DUYET) and p.trang_thai != phep.CHO_DUYET:
+        raise HTTPException(403, "Bạn chỉ được huỷ phép đang chờ duyệt; phép đã duyệt do ban chỉ huy hoặc nhân sự huỷ")
+    p = phep.huy_phep(db, p, body.ly_do, user, _state(request).settings["attendance"])
+    return bao_cao.phep_json(p, _tz(request))
+
+
+class TuChoiIn(BaseModel):
+    ly_do: str | None = Field(None, description="Bắt buộc (thiếu -> 400)")
+
+
+@router.post("/phep/{phep_id}/duyet", tags=["phep"])
+def approve_leave(phep_id: int, request: Request, db: Session = Depends(get_db),
+                  user: User = Depends(yeu_cau(PHEP_DUYET))):
+    """Duyệt phép đang chờ duyệt: ngày công tính lại (ví dụ vắng -> nghỉ phép)."""
+    p = _get(db, Phep, phep_id, "phép")
+    kiem_tra_cong_nhan(user, p.worker)
+    p = phep.duyet_phep(db, p, user, _state(request).settings["attendance"])
+    return bao_cao.phep_json(p, _tz(request))
+
+
+@router.post("/phep/{phep_id}/tu-choi", tags=["phep"])
+def reject_leave(phep_id: int, request: Request, body: TuChoiIn | None = None, db: Session = Depends(get_db),
+                 user: User = Depends(yeu_cau(PHEP_DUYET))):
+    """Từ chối phép đang chờ duyệt (bắt buộc lý do). Ngày công không đổi."""
+    p = _get(db, Phep, phep_id, "phép")
+    kiem_tra_cong_nhan(user, p.worker)
+    p = phep.tu_choi_phep(db, p, body.ly_do if body else None, user, _state(request).settings["attendance"])
     return bao_cao.phep_json(p, _tz(request))
 
 
 # ---------- viec can xu ly ----------
 @router.get("/viec-can-xu-ly", tags=["cham cong"])
-def todo_list(request: Request, db: Session = Depends(get_db)):
+def todo_list(request: Request, db: Session = Depends(get_db),
+              user: User = Depends(yeu_cau(CHAM_CONG_SUA, PHEP_DE_NGHI, PHEP_DUYET))):
     """Ngày thiếu giờ ra; ngày đi muộn / về sớm KHÔNG phép quá ngưỡng (attendance.nguong_can_giai_trinh_phut); ngày vắng
-    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất."""
-    ds = bao_cao.viec_can_xu_ly(db, _state(request).settings["attendance"], utcnow())
+    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; phép chờ duyệt. Chỉ các mục người xem xử lý được,
+    trong tổ của họ (tổ trưởng)."""
+    ds = bao_cao.viec_can_xu_ly(db, _state(request).settings["attendance"], utcnow(), nguoi_xem=user)
     return {"tong": len(ds), "ds": ds}
 
 
@@ -606,7 +731,7 @@ class ConfirmIn(BaseModel):
 
 @router.post("/viec-can-xu-ly/xac-nhan-khong-phep", tags=["cham cong"])
 def confirm_no_leave(body: ConfirmIn, request: Request, db: Session = Depends(get_db),
-                     user: User = Depends(current_user)):
+                     user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
     """Xác nhận KHÔNG có phép: ngày đi muộn / về sớm ({attendance_id}) hoặc ngày vắng ({worker_id, ngay}). Ghi nhật ký,
     rời khỏi danh sách Việc cần xử lý; ngày vắng vẫn tính là vắng."""
     att_cfg = _state(request).settings["attendance"]
@@ -622,10 +747,11 @@ def confirm_no_leave(body: ConfirmIn, request: Request, db: Session = Depends(ge
 
 
 @router.get("/tong-quan", tags=["cham cong"])
-def overview(request: Request, db: Session = Depends(get_db)):
+def overview(request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
+    """Tổ trưởng: số liệu của tổ mình."""
     st, tz = _state(request), _tz(request)
-    data = bao_cao.tong_quan(db, st.settings["attendance"], utcnow(), che_do=st.settings["gate"].get("che_do",
-                                                                                                    "khuon_mat_bao_ho"))
+    data = bao_cao.tong_quan(db, st.settings["attendance"], utcnow(),
+                             che_do=st.settings["gate"].get("che_do", "khuon_mat_bao_ho"), nguoi_xem=user)
     data["luot_moi_nhat"] = [check_json(c, tz) for c in data["luot_moi_nhat"]]
     data["cong"] = st.gate.status()
     return data
@@ -653,18 +779,29 @@ def shift_json(s: Shift, att_cfg: dict) -> dict:
             "ngay_nghi_tuan": cham_cong.ngay_nghi_tuan(s, att_cfg)}
 
 
-@router.get("/ca-lam", tags=["ca lam"])
+@router.get("/ca-lam", tags=["ca lam"], dependencies=[Depends(yeu_cau(CHAM_CONG_XEM, CAU_HINH))])
 def get_shift(request: Request, db: Session = Depends(get_db)):
     return shift_json(cham_cong.ca_mac_dinh(db), _state(request).settings["attendance"])
 
 
+NHAN_CA = {"name": "Tên ca", "start_time": "Bắt đầu", "end_time": "Kết thúc", "break_start": "Nghỉ từ",
+           "break_minutes": "Số phút nghỉ", "grace_minutes": "Ân hạn (phút)", "early_checkin_minutes": "Cho vào sớm (phút)",
+           "phut_chong_trung": "Chống quét trùng (phút)", "ngay_nghi_tuan": "Ngày nghỉ hằng tuần"}
+
+
 @router.patch("/ca-lam", tags=["ca lam"])
-def update_shift(body: ShiftPatch, request: Request, db: Session = Depends(get_db)):
-    """Sửa ca mặc định. Bảng công HÔM NAY được tính lại theo ca mới; các ngày trước giữ nguyên."""
+def update_shift(body: ShiftPatch, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(CAU_HINH))):
+    """Sửa ca mặc định. Bảng công HÔM NAY được tính lại theo ca mới; các ngày trước giữ nguyên. Ghi nhật ký hệ thống."""
     att_cfg = _state(request).settings["attendance"]
     shift = cham_cong.ca_mac_dinh(db)
+    cu = shift_json(shift, att_cfg)
     n = cham_cong.sua_ca(db, shift, body.model_dump(exclude_unset=True), att_cfg)
-    return {**shift_json(shift, att_cfg), "so_dong_tinh_lai": n}
+    moi = shift_json(shift, att_cfg)
+    c, m = tai_khoan.mo_ta_thay_doi(cu, moi, NHAN_CA)
+    if c is not None:
+        tai_khoan.ghi_nhat_ky_he_thong(db, user, tai_khoan.SUA_CA, "shifts", shift.id, cu=c, moi=m)
+        db.commit()
+    return {**moi, "so_dong_tinh_lai": n}
 
 
 # ---------- cong ----------
@@ -694,17 +831,25 @@ def _gate_row(db: Session) -> Gate:
     return g
 
 
-@router.get("/cong", tags=["cong"])
+@router.get("/cong", tags=["cong"], dependencies=[Depends(yeu_cau(CAU_HINH))])
 def get_gate(request: Request, db: Session = Depends(get_db)):
     """Cấu hình cổng: nguồn camera, góc xoay, vùng kiểm tra."""
     return gate_json(_gate_row(db), request)
 
 
+def _gate_log(g: Gate) -> dict:
+    """Gia tri cua cong de ghi nhat ky he thong: nguon camera da an mat khau, vung chi ghi so diem."""
+    return {"name": g.name, "camera_source": mask_source(g.camera_source), "rotate": g.rotate,
+            "zone": f"{len(g.zone or [])} điểm {g.zone}"}
+
+
 @router.patch("/cong", tags=["cong"])
-def update_gate(body: GatePatch, request: Request, db: Session = Depends(get_db)):
+def update_gate(body: GatePatch, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(CAU_HINH))):
     """Sửa nguồn camera / góc xoay / vùng kiểm tra rồi khởi động lại cổng. Đổi góc xoay mà không gửi vùng mới thì vùng
-    đặt lại thành cả khung hình (vùng cũ vẽ trên hình xoay khác). URL có mật khẩu: đặt GATE_SOURCE trong .env."""
+    đặt lại thành cả khung hình (vùng cũ vẽ trên hình xoay khác). URL có mật khẩu: đặt GATE_SOURCE trong .env.
+    Ghi nhật ký hệ thống (nguồn camera đã che mật khẩu)."""
     g = _gate_row(db)
+    cu = _gate_log(g)
     note = None
     if body.camera_source is not None:
         src = body.camera_source.strip()
@@ -723,6 +868,10 @@ def update_gate(body: GatePatch, request: Request, db: Session = Depends(get_db)
             g.zone, note = FULL_FRAME, "Đã đổi góc xoay: vùng kiểm tra đặt lại thành cả khung hình, cần vẽ lại vùng"
     if body.name is not None:
         g.name = body.name.strip()
+    c, m = tai_khoan.mo_ta_thay_doi(cu, _gate_log(g), {"name": "Tên cổng", "camera_source": "Nguồn camera",
+                                                       "rotate": "Xoay (độ)", "zone": "Vùng kiểm tra"})
+    if c is not None:
+        tai_khoan.ghi_nhat_ky_he_thong(db, user, tai_khoan.SUA_CAU_HINH_CONG, "gates", g.id, cu=c, moi=m)
     db.commit()
     gate = _state(request).gate
     if body.khoi_dong_lai:
@@ -730,7 +879,7 @@ def update_gate(body: GatePatch, request: Request, db: Session = Depends(get_db)
     return {**gate_json(g, request), "ghi_chu": note, "trang_thai": gate.status()}
 
 
-@router.get("/cong/anh-hien-tai", tags=["cong"])
+@router.get("/cong/anh-hien-tai", tags=["cong"], dependencies=[Depends(yeu_cau(CAU_HINH))])
 def gate_snapshot(request: Request):
     """Khung hình hiện tại của camera cổng (đã xoay, không vẽ gì), để vẽ vùng kiểm tra. Lấy từ luồng đọc camera dùng
     chung, không mở thêm kết nối tới camera (DroidCam chỉ cho 1 kết nối)."""
@@ -741,14 +890,119 @@ def gate_snapshot(request: Request):
     return Response(buf.tobytes(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
-@router.get("/cong/trang-thai", tags=["cong"])
+@router.get("/cong/trang-thai", tags=["cong"], dependencies=[Depends(yeu_cau(MAN_HINH_CONG))])
 def gate_status(request: Request):
     return _state(request).gate.status()
 
 
-@router.post("/cong/khoi-dong-lai", tags=["cong"])
+@router.post("/cong/khoi-dong-lai", tags=["cong"], dependencies=[Depends(yeu_cau(CAU_HINH))])
 def gate_restart(request: Request):
     """Mở lại camera + vòng lặp cổng (vd sau khi cắm lại camera). Mô hình đã nạp thì không nạp lại."""
     gate = _state(request).gate
     gate.restart()
     return gate.status()
+
+
+# ---------- tai khoan (DA2, chi quan tri) ----------
+class TaiKhoanIn(BaseModel):
+    username: str = Field(min_length=3, max_length=50, examples=["totruong1"])
+    full_name: str = Field(min_length=1, max_length=100)
+    vai_tro: VAI_TRO_IN
+    team_id: int | None = Field(None, description="Bắt buộc với tổ trưởng")
+    telegram_chat_id: str | None = Field(None, max_length=50)
+
+
+class TaiKhoanPatch(BaseModel):
+    full_name: str | None = Field(None, min_length=1, max_length=100)
+    vai_tro: VAI_TRO_IN | None = None
+    team_id: int | None = None
+    telegram_chat_id: str | None = Field(None, max_length=50)
+
+
+def tai_khoan_json(u: User, tz) -> dict:
+    """KHONG tra mat khau / bam mat khau."""
+    vt = vai_tro(u)
+    return {"id": u.id, "username": u.username, "full_name": u.full_name, "vai_tro": vt, "ten_vai_tro": ten_vai_tro(vt),
+            "team_id": u.team_id, "ten_to": u.team.name if u.team else None, "telegram_chat_id": u.telegram_chat_id,
+            "hoat_dong": bool(u.is_active), "phai_doi_mat_khau": bool(u.phai_doi_mat_khau),
+            "doi_mat_khau_luc": _iso(u.doi_mat_khau_luc, tz)}
+
+
+@router.get("/tai-khoan", tags=["tai khoan"], dependencies=[Depends(yeu_cau(TAI_KHOAN))])
+def list_accounts(request: Request, db: Session = Depends(get_db)):
+    tz = _tz(request)
+    return {"ds": [tai_khoan_json(u, tz) for u in db.scalars(select(User).order_by(User.username))]}
+
+
+@router.post("/tai-khoan", status_code=201, tags=["tai khoan"])
+def create_account(body: TaiKhoanIn, request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(yeu_cau(TAI_KHOAN))):
+    """Tạo tài khoản với mật khẩu tạm ngẫu nhiên (trả về MỘT lần ở mat_khau_tam); người dùng phải đổi khi đăng nhập."""
+    u, mk = tai_khoan.tao_tai_khoan(db, user, body.username, body.full_name, body.vai_tro, body.team_id,
+                                    body.telegram_chat_id)
+    return {"tai_khoan": tai_khoan_json(u, _tz(request)), "mat_khau_tam": mk}
+
+
+@router.patch("/tai-khoan/{user_id}", tags=["tai khoan"])
+def update_account(user_id: int, body: TaiKhoanPatch, request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(yeu_cau(TAI_KHOAN))):
+    u = tai_khoan.sua_tai_khoan(db, user, _get(db, User, user_id, "tài khoản"), body.model_dump(exclude_unset=True))
+    return tai_khoan_json(u, _tz(request))
+
+
+@router.post("/tai-khoan/{user_id}/khoa", tags=["tai khoan"])
+def lock_account(user_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(TAI_KHOAN))):
+    """Khoá: phiên đăng nhập đang mở của tài khoản đó bị từ chối (401) ngay ở yêu cầu kế tiếp."""
+    u = tai_khoan.khoa_tai_khoan(db, user, _get(db, User, user_id, "tài khoản"))
+    return tai_khoan_json(u, _tz(request))
+
+
+@router.post("/tai-khoan/{user_id}/mo-khoa", tags=["tai khoan"])
+def unlock_account(user_id: int, request: Request, db: Session = Depends(get_db),
+                   user: User = Depends(yeu_cau(TAI_KHOAN))):
+    u = tai_khoan.mo_khoa_tai_khoan(db, user, _get(db, User, user_id, "tài khoản"))
+    return tai_khoan_json(u, _tz(request))
+
+
+@router.post("/tai-khoan/{user_id}/dat-lai-mat-khau", tags=["tai khoan"])
+def reset_account_password(user_id: int, request: Request, db: Session = Depends(get_db),
+                           user: User = Depends(yeu_cau(TAI_KHOAN))):
+    """Sinh mật khẩu tạm mới (trả về MỘT lần); người dùng phải đổi trước khi dùng tiếp."""
+    u = _get(db, User, user_id, "tài khoản")
+    mk = tai_khoan.dat_lai_mat_khau(db, user, u)
+    return {"tai_khoan": tai_khoan_json(u, _tz(request)), "mat_khau_tam": mk}
+
+
+# ---------- nhat ky he thong (DA2, chi quan tri) ----------
+def nhat_ky_he_thong_json(n: NhatKyHeThong, tz) -> dict:
+    return {"id": n.id, "thoi_diem": _iso(n.thoi_diem, tz), "user_id": n.user_id,
+            "nguoi_lam": (n.user.full_name or n.user.username) if n.user else None,
+            "hanh_dong": n.hanh_dong, "ten_hanh_dong": tai_khoan.TEN_HANH_DONG.get(n.hanh_dong, n.hanh_dong),
+            "doi_tuong": n.doi_tuong, "ten_doi_tuong": tai_khoan.TEN_DOI_TUONG.get(n.doi_tuong, n.doi_tuong),
+            "doi_tuong_id": n.doi_tuong_id, "gia_tri_cu": n.gia_tri_cu, "gia_tri_moi": n.gia_tri_moi}
+
+
+@router.get("/nhat-ky-he-thong", tags=["tai khoan"], dependencies=[Depends(yeu_cau(NHAT_KY_HE_THONG))])
+def system_log(request: Request, tu: date | None = Query(None, description="YYYY-MM-DD, giờ Việt Nam"),
+               den: date | None = Query(None, description="YYYY-MM-DD, giờ Việt Nam"), user_id: int | None = None,
+               hanh_dong: str | None = Query(None, max_length=40), doi_tuong: str | None = Query(None, max_length=40),
+               trang: int = Query(1, ge=1), so_dong: int | None = Query(None, ge=1), db: Session = Depends(get_db)):
+    """Nhật ký thao tác hệ thống (tài khoản, cấu hình cổng, ca làm), mới nhất trước. Không chứa mật khẩu."""
+    st, tz = _state(request), _tz(request)
+    so_dong = min(so_dong or st.settings["web"]["page_size"], st.settings["web"]["max_page_size"])
+    stmt = select(NhatKyHeThong)
+    if tu is not None:
+        stmt = stmt.where(NhatKyHeThong.thoi_diem >= cham_cong.khoang_ngay(tu, tz)[0])
+    if den is not None:
+        stmt = stmt.where(NhatKyHeThong.thoi_diem < cham_cong.khoang_ngay(den, tz)[1])
+    if user_id is not None:
+        stmt = stmt.where(NhatKyHeThong.user_id == user_id)
+    if hanh_dong:
+        stmt = stmt.where(NhatKyHeThong.hanh_dong == hanh_dong)
+    if doi_tuong:
+        stmt = stmt.where(NhatKyHeThong.doi_tuong == doi_tuong)
+    tong = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = db.scalars(stmt.order_by(NhatKyHeThong.thoi_diem.desc(), NhatKyHeThong.id.desc())
+                      .offset((trang - 1) * so_dong).limit(so_dong)).all()
+    return {"tong": tong, "trang": trang, "so_dong": so_dong, "ds": [nhat_ky_he_thong_json(n, tz) for n in rows],
+            "hanh_dong": tai_khoan.TEN_HANH_DONG, "doi_tuong": tai_khoan.TEN_DOI_TUONG}

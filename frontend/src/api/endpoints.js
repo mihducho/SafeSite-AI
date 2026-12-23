@@ -4,11 +4,17 @@ import client from './client.js'
 const data = (r) => r.data
 
 // ─── ĐĂNG NHẬP ─────────────────────────────────────────────────────────────────
-/** { username, password } -> { id, username, full_name } (đặt cookie phiên) */
+/** { username, password } -> người đăng nhập như /toi (đặt cookie phiên) */
 export const dangNhap = (credentials) => client.post('/dang-nhap', credentials).then(data)
 export const dangXuat = () => client.post('/dang-xuat').then(data)
-/** Người đang đăng nhập { id, username, full_name, role }; chưa đăng nhập -> 401 */
+/**
+ * Người đang đăng nhập { id, username, full_name, vai_tro, ten_vai_tro, quyen: [mã quyền], to: { id, ten } | null,
+ * phai_doi_mat_khau }; chưa đăng nhập -> 401
+ */
 export const layThongTinToi = () => client.get('/toi').then(data)
+/** Tự đổi mật khẩu -> người đăng nhập (phai_doi_mat_khau = false) */
+export const doiMatKhau = (matKhauCu, matKhauMoi) =>
+  client.post('/toi/doi-mat-khau', { mat_khau_cu: matKhauCu, mat_khau_moi: matKhauMoi }).then(data)
 /** Tham số giao diện từ settings.yaml: ngày hôm nay (giờ VN), số mẫu tối thiểu/tối đa, số giây hiện kết quả... */
 export const layCauHinhWeb = () => client.get('/cau-hinh-web').then(data)
 
@@ -70,11 +76,15 @@ export const themPhien = (body) => client.post('/phien', body).then(data)
 /** { gio_vao?, gio_ra?, ly_do } (giờ ra cho phiên mở / thiếu giờ ra = đóng phiên) */
 export const suaPhien = (id, body) => client.patch(`/phien/${id}`, body).then(data)
 export const huyPhien = (id, lyDo) => client.post(`/phien/${id}/huy`, { ly_do: lyDo }).then(data)
-/** params: { worker_id, ngay, tu, den, ca_huy } -> { ds } */
+/** params: { worker_id, ngay, tu, den, ca_huy, trang_thai } -> { ds } */
 export const layDanhSachPhep = (params = {}) => client.get('/phep', { params }).then(data)
 /** { worker_id, ngay, loai, tu_gio?, den_gio?, tinh_cong?, ly_do } */
 export const themPhep = (body) => client.post('/phep', body).then(data)
 export const huyPhep = (id, lyDo) => client.post(`/phep/${id}/huy`, { ly_do: lyDo }).then(data)
+/** Duyệt phép đang chờ duyệt (ngày công tính lại) */
+export const duyetPhep = (id) => client.post(`/phep/${id}/duyet`).then(data)
+/** Từ chối phép đang chờ duyệt, bắt buộc lý do */
+export const tuChoiPhep = (id, lyDo) => client.post(`/phep/${id}/tu-choi`, { ly_do: lyDo }).then(data)
 /** -> { tong, ds: [{ loai, ten_loai, attendance_id, worker_id, ma, ho_ten, ngay, mo_ta, phut, segment_id, ... }] } */
 export const layViecCanXuLy = () => client.get('/viec-can-xu-ly').then(data)
 export const xacNhanKhongPhep = (attendanceId, lyDo) =>
@@ -93,6 +103,18 @@ export const layCauHinhCong = () => client.get('/cong').then(data)
 export const capNhatCauHinhCong = (body) => client.patch('/cong', body).then(data)
 export const layTrangThaiCong = () => client.get('/cong/trang-thai').then(data)
 export const khoiDongLaiCong = () => client.post('/cong/khoi-dong-lai').then(data)
+
+// ─── TÀI KHOẢN, NHẬT KÝ HỆ THỐNG (chỉ quản trị) ───────────────────────────────
+export const layDanhSachTaiKhoan = () => client.get('/tai-khoan').then(data)
+/** { username, full_name, vai_tro, team_id?, telegram_chat_id? } -> { tai_khoan, mat_khau_tam } (mật khẩu tạm 1 lần) */
+export const taoTaiKhoan = (body) => client.post('/tai-khoan', body).then(data)
+export const suaTaiKhoan = (id, body) => client.patch(`/tai-khoan/${id}`, body).then(data)
+export const khoaTaiKhoan = (id) => client.post(`/tai-khoan/${id}/khoa`).then(data)
+export const moKhoaTaiKhoan = (id) => client.post(`/tai-khoan/${id}/mo-khoa`).then(data)
+/** -> { tai_khoan, mat_khau_tam } */
+export const datLaiMatKhau = (id) => client.post(`/tai-khoan/${id}/dat-lai-mat-khau`).then(data)
+/** params: { tu, den, user_id, hanh_dong, doi_tuong, trang, so_dong } -> { tong, ds, hanh_dong, doi_tuong } */
+export const layNhatKyHeThong = (params = {}) => client.get('/nhat-ky-he-thong', { params }).then(data)
 
 // ─── ĐƯỜNG DẪN ẢNH / LUỒNG HÌNH (dùng làm src của <img>) ───────────────────────
 export const STREAM_URL = '/stream/gate'      // luồng hình qua backend, KHÔNG mở thẳng URL DroidCam (chỉ 1 kết nối)

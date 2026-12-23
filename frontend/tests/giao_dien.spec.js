@@ -17,9 +17,11 @@ const PAGES = [
   ['/viec-can-xu-ly', 'Việc cần xử lý'],
   ['/cau-hinh-ca', 'Ca làm'],
   ['/cau-hinh-cong', 'Cấu hình cổng'],
+  ['/tai-khoan', 'Tài khoản'],
+  ['/nhat-ky', 'Nhật ký hệ thống'],
 ]
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u
-const MA_KY_THUAT = /\b(KHONG_DAT|KHONG_XAC_DINH|NHIEU_NGUOI|KHONG_CO_NGUOI|DA_NHAN_RA|KHONG_NHAN_RA|KHONG_THAY_MAT|bo_qua_trung|khong_ghi|ghi_vao|ghi_ra|dang_lam|nghi_viec|binh_thuong|ngoai_ca|cham_thu_cong|chua_vao|KIEM_TRA|CHO_ROI_DI|thieu_gio_ra|du_cong|nghi_tuan|nghi_phep|di_muon|ve_som|ra_ngoai_cong_viec|ngoai_gio_vao|thu_cong|tu_dong|KHONG_KIEM_TRA|NGHI_GIA_MAO|GIA_MAO|chua_xac_thuc|gia_mao|khong_du_dieu_kien|chi_khuon_mat|khuon_mat_bao_ho)\b/
+const MA_KY_THUAT = /\b(KHONG_DAT|KHONG_XAC_DINH|NHIEU_NGUOI|KHONG_CO_NGUOI|DA_NHAN_RA|KHONG_NHAN_RA|KHONG_THAY_MAT|bo_qua_trung|khong_ghi|ghi_vao|ghi_ra|dang_lam|nghi_viec|binh_thuong|ngoai_ca|cham_thu_cong|chua_vao|KIEM_TRA|CHO_ROI_DI|thieu_gio_ra|du_cong|nghi_tuan|nghi_phep|di_muon|ve_som|ra_ngoai_cong_viec|ngoai_gio_vao|thu_cong|tu_dong|KHONG_KIEM_TRA|NGHI_GIA_MAO|GIA_MAO|chua_xac_thuc|gia_mao|khong_du_dieu_kien|chi_khuon_mat|khuon_mat_bao_ho|cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|tao_tai_khoan|sua_tai_khoan|doi_vai_tro|khoa_tai_khoan|mo_khoa_tai_khoan|dat_lai_mat_khau|doi_mat_khau|sua_cau_hinh_cong|sua_ca|duyet_phep|tu_choi_phep)\b/
 
 async function giaoDienSach(page, path) {
   const text = await page.locator('body').innerText()

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import { selectUser } from '../store/authSlice.js'
+import { trangQuanLy } from '../lib/quyen.js'
 import {
   Activity, ArrowLeft, Camera, CameraOff, Check, CircleCheck, Expand, HardHat, History, Minimize, PersonStanding, ScanFace,
   ScanLine, ServerCrash, ShieldCheck, Shirt, TriangleAlert, Volume2, VolumeX, X,
@@ -225,6 +228,7 @@ function useClock(tz) {
 // ─── trang ─────────────────────────────────────────────────────────────────────
 export default function GateScreen() {
   const cfg = useWebConfig()
+  const veTrang = trangQuanLy(useSelector(selectUser))   // nút quay lại: trang quản lý đầu tiên có quyền
   const wsState = useWsState()
   const [status, setStatus] = useState(null)
   const [result, setResult] = useState(null)
@@ -294,7 +298,7 @@ export default function GateScreen() {
             aria-label="Toàn màn hình">
             {full ? <Minimize size={16} strokeWidth={1.5} /> : <Expand size={16} strokeWidth={1.5} />}
           </button>
-          <Link className="gs-btn icon" to="/" title="Về trang quản lý" aria-label="Về trang quản lý"><ArrowLeft size={16} strokeWidth={1.5} /></Link>
+          {veTrang && <Link className="gs-btn icon" to={veTrang} title="Về trang quản lý" aria-label="Về trang quản lý"><ArrowLeft size={16} strokeWidth={1.5} /></Link>}
         </div>
 
         {sound.state === 'bi_chan' && (

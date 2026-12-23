@@ -138,7 +138,7 @@ export default function DashboardPage() {
         )}
         <Link to="/viec-can-xu-ly" className="stat-link" aria-label="Mở danh sách Việc cần xử lý">
           <StatCard icon={ListTodo} tone={d.viec_can_xu_ly ? 'warn' : 'ok'} label="Việc cần xử lý" value={d.viec_can_xu_ly}
-            loading={isLoading} sub={data ? (d.viec_can_xu_ly ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép' : 'không có việc tồn') : ''} />
+            loading={isLoading} sub={data ? (d.viec_can_xu_ly ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, phép chờ duyệt' : 'không có việc tồn') : ''} />
         </Link>
       </div>
 
