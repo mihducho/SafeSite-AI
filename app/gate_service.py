@@ -1,7 +1,8 @@
 """Cong chay ben trong ung dung web (DE_TAI.md muc 8).
 
-- Khoi dong (start): 1 thread rieng doc cong tu bang gates, nap YOLO + YuNet + SFace (1 lan), mo CameraReader, chay
-  GateWorker (src/gate/worker.py, F1). Viec nay mat vai giay nen KHONG chan ung dung web: web len ngay, trang thai cong
+- Khoi dong (start): 1 thread rieng doc cong tu bang gates, nap mo hinh (1 lan), mo CameraReader, chay
+  GateWorker (src/gate/worker.py, F1). gate.che_do = khuon_mat_bao_ho (cu): YOLO + YuNet + SFace; chi_khuon_mat
+  (DE_TAI_DO_AN.md muc 6.1): YuNet + bo nhan dang (face.recognizer) + chong gia mao (neu bat), KHONG nap YOLO. Viec nay mat vai giay nen KHONG chan ung dung web: web len ngay, trang thai cong
   la "dang_khoi_dong". Mo hinh loi -> trang thai "loi" kem ly do, web van chay (can bo cham thu cong).
 - Moi luot xong: GateWorker goi _on_result (trong thread cua no) -> xu_ly_luot ghi CSDL bang session rieng -> phat
   su kien sang event loop (Broadcaster.publish_threadsafe) -> cac WebSocket.
@@ -29,6 +30,7 @@ from app.services.cham_cong import BO_QUA_TRUNG, GHI_RA, GHI_VAO
 from app.services.luot import LuotKiemTra, xu_ly_luot
 from app.services.nhan_dien import NhanDien
 from src.checkpoint.camera import CameraError, CameraReader
+from src.gate.round_face import CHI_KHUON_MAT
 from src.gate.worker import GateWorker
 from src.utils.visualize import YELLOW, draw_faces, draw_person, draw_zone
 from src.zone.zone import zone_to_pixels
@@ -43,10 +45,18 @@ DA_XONG = (GHI_VAO, GHI_RA, BO_QUA_TRUNG)  # nguoi da duoc ghi (hoac da ghi roi)
 
 
 def load_gate_models(settings: dict):
-    """(YOLO, YuNet, SFace). Nap YOLO TRUOC: ultralytics dat OpenCV ve 1 luong, model mat dat lai so luong sau do."""
-    from src.checkpoint.detector import get_detector
+    """Che do cu: (YOLO, YuNet, SFace). Nap YOLO TRUOC: ultralytics dat OpenCV ve 1 luong, model mat dat lai so luong
+    sau do. Che do chi_khuon_mat: (None, YuNet, SFace dung de can mat, bo nhan dang, chong gia mao hoac None); KHONG
+    nap YOLO (khoi dong nhanh hon, nhe CPU cho giam sat phong lab o DA5)."""
     from src.face.face_detector import face_detector_from_settings
     from src.face.face_embedder import face_embedder_from_settings
+    if settings["gate"].get("che_do") == CHI_KHUON_MAT:
+        from src.face.anti_spoof import anti_spoof_from_settings
+        from src.face.recognizers.factory import tao_bo_nhan_dang_cong
+        fd, emb = face_detector_from_settings(settings["face"]), face_embedder_from_settings(settings["face"])
+        # bo nhan dang o cong: lat ngang anh cua luot neu face.lat_ngang_cong (quyet dinh sau DA1 C.5)
+        return None, fd, emb, tao_bo_nhan_dang_cong(settings["face"], emb), anti_spoof_from_settings(settings)
+    from src.checkpoint.detector import get_detector
     detector = get_detector(settings)
     return detector, face_detector_from_settings(settings["face"]), face_embedder_from_settings(settings["face"])
 
@@ -104,12 +114,13 @@ class GateService:
                 required, self.source = gate.required_ppe, self.cfg.gate_source or gate.camera_source
             if self._models is None:
                 self._models = self._models_factory()
-            detector, fd, emb = self._models
+            detector, fd, emb, *rest = self._models  # che do chi_khuon_mat: them bo nhan dang, chong gia mao
+            recognizer, anti_spoof = (list(rest) + [None, None])[:2]
             reader = self._open_camera({**self.settings["camera"], "rotate": self.rotate})
             if reader is None:  # bi dung trong luc dang thu
                 return
             worker = GateWorker(reader, self.zone, self.settings, detector, fd, emb, on_result=self._on_result,
-                                required_ppe=required)
+                                required_ppe=required, recognizer=recognizer, anti_spoof=anti_spoof)
             with self._lock:
                 if self._stopping:
                     reader.stop()

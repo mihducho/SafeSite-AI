@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ClipboardX, DoorOpen, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, UserCheck, Users } from 'lucide-react'
+import {
+  ClipboardX, DoorOpen, FileWarning, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert, UserCheck, Users,
+} from 'lucide-react'
 import { layTongQuan } from '../api/endpoints.js'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
 import { Card, EmptyState, PageHead, Person, Pill, Skeleton, StatCard, StatusBadge } from '../components/common/ui.jsx'
@@ -12,11 +14,11 @@ import { HANH_DONG, KET_QUA, MAT, thieuText, trangThaiCong } from '../lib/labels
 
 // ─── biểu đồ cột: số lượt theo giờ hôm nay, tô theo MÀU MÀN HÌNH CỔNG (backend phân loại, giống "lượt không đạt") ──
 const C_DAT = '#059669'    // xanh: đã ghi công (vào / ra / bỏ qua trùng)
-const C_KHONG = '#DC2626'  // đỏ: vào thiếu bảo hộ
+const C_KHONG = '#DC2626'  // đỏ: vào thiếu bảo hộ (cổng cũ); nghi giả mạo, hồ sơ an toàn chưa đủ
 const C_VANG = '#D97706'   // vàng: chưa nhận ra, nhiều người, ngoài giờ vào ca...
 const tong = (r) => r.xanh + r.do + r.vang
 
-function HourChart({ rows, nowHour }) {
+function HourChart({ rows, nowHour, tenDo }) {
   const used = rows.filter((r) => tong(r) > 0).map((r) => r.gio)
   const from = Math.min(6, ...used)
   const to = Math.max(18, nowHour, ...used)
@@ -36,7 +38,7 @@ function HourChart({ rows, nowHour }) {
             const total = tong(r)
             return (
               <div key={r.gio} className="chart__col"
-                title={`${r.gio} giờ: ${r.xanh} đã ghi công, ${r.do} không đạt, ${r.vang} cần làm lại`}>
+                title={`${r.gio} giờ: ${r.xanh} đã ghi công, ${r.do} ${tenDo.toLowerCase()}, ${r.vang} cần làm lại`}>
                 <div className="chart__stack" style={{ height: `${(total / top) * 100}%` }}>
                   {r.vang > 0 && <span style={{ background: C_VANG, flexGrow: r.vang }} />}
                   {r.do > 0 && <span style={{ background: C_KHONG, flexGrow: r.do }} />}
@@ -82,7 +84,7 @@ function GateCard({ last }) {
 // ─── trang ─────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const qc = useQueryClient()
-  const { tz } = useWebConfig()
+  const { tz, chiKhuonMat } = useWebConfig()
   const [checkId, setCheckId] = useState(null)
   const lastTop = useRef(null)
   const [newIds, setNewIds] = useState([])
@@ -107,20 +109,33 @@ export default function DashboardPage() {
 
   const nowHour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: tz }).format(new Date()))
   const d = data ?? {}
+  // Cổng chỉ khuôn mặt (backend trả che_do): không có "không đạt bảo hộ"; nghi giả mạo và hồ sơ chưa đủ là số riêng
+  const chi = data ? d.che_do === 'chi_khuon_mat' : chiKhuonMat
+  const tenDo = chi ? 'Bị từ chối' : 'Không đạt'
 
   return (
     <div className="page">
       <PageHead title="Tổng quan hôm nay" sub={data ? thuNgay(data.ngay) : ' '} />
 
-      <div className="grid grid-5 mb-3">
+      <div className={`grid ${chi ? 'grid-6' : 'grid-5'} mb-3`}>
         <StatCard icon={Users} tone="neutral" label="Công nhân đang làm" value={d.so_cong_nhan} loading={isLoading}
           sub="trong danh sách đang làm việc" />
         <StatCard icon={LogIn} tone="ok" label="Đã vào hôm nay" value={d.da_vao} loading={isLoading}
           sub={data ? `${d.da_vao}/${d.so_cong_nhan} công nhân` : ''} />
         <StatCard icon={UserCheck} tone="primary" label="Đang có mặt" value={d.dang_co_mat} loading={isLoading}
           sub={data ? (d.da_vao ? `${d.da_vao - d.dang_co_mat} người đã ra về` : 'chưa ai vào') : ''} />
-        <StatCard icon={ClipboardX} tone="bad" label="Lượt không đạt hôm nay" value={d.luot_khong_dat} loading={isLoading}
-          sub={data ? `vào thiếu bảo hộ · trong ${d.so_luot} lượt` : ''} />
+        {chi ? (
+          <>
+            <StatCard icon={ShieldAlert} tone={d.nghi_gia_mao ? 'bad' : 'neutral'} label="Nghi giả mạo" value={d.nghi_gia_mao}
+              loading={isLoading}
+              sub={data ? `${d.chua_xac_thuc} lượt phải thử lại · trong ${d.so_luot} lượt` : ''} />
+            <StatCard icon={FileWarning} tone={d.khong_du_dieu_kien ? 'warn' : 'neutral'} label="Không đủ điều kiện"
+              value={d.khong_du_dieu_kien} loading={isLoading} sub={data ? 'hồ sơ an toàn chưa đủ, chưa ghi công' : ''} />
+          </>
+        ) : (
+          <StatCard icon={ClipboardX} tone="bad" label="Lượt không đạt hôm nay" value={d.luot_khong_dat} loading={isLoading}
+            sub={data ? `vào thiếu bảo hộ · trong ${d.so_luot} lượt` : ''} />
+        )}
         <Link to="/viec-can-xu-ly" className="stat-link" aria-label="Mở danh sách Việc cần xử lý">
           <StatCard icon={ListTodo} tone={d.viec_can_xu_ly ? 'warn' : 'ok'} label="Việc cần xử lý" value={d.viec_can_xu_ly}
             loading={isLoading} sub={data ? (d.viec_can_xu_ly ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép' : 'không có việc tồn') : ''} />
@@ -129,8 +144,8 @@ export default function DashboardPage() {
 
       <div className="grid grid-2-1 mb-3">
         <Card title="Lượt kiểm tra theo giờ hôm nay"
-          end={<div className="legend"><span><i style={{ background: C_DAT }} />Đã ghi công</span><span><i style={{ background: C_KHONG }} />Không đạt</span><span><i style={{ background: C_VANG }} />Cần làm lại</span></div>}>
-          {isLoading ? <Skeleton height={220} /> : <HourChart rows={d.luot_theo_gio ?? []} nowHour={nowHour} />}
+          end={<div className="legend"><span><i style={{ background: C_DAT }} />Đã ghi công</span><span><i style={{ background: C_KHONG }} />{tenDo}</span><span><i style={{ background: C_VANG }} />Cần làm lại</span></div>}>
+          {isLoading ? <Skeleton height={220} /> : <HourChart rows={d.luot_theo_gio ?? []} nowHour={nowHour} tenDo={tenDo} />}
         </Card>
         <GateCard last={luot[0]} />
       </div>
@@ -151,7 +166,8 @@ export default function DashboardPage() {
                         <td>
                           {c.cong_nhan
                             ? <div className="person__text"><span className="person__name">{c.cong_nhan.ten}</span><span className="person__sub num">{c.cong_nhan.ma}</span></div>
-                            : <span className="text-warn" style={{ fontWeight: 600 }}>{(MAT[c.trang_thai_mat] ?? ['Không nhận ra'])[0]}</span>}
+                            : <span className={MAT[c.trang_thai_mat]?.[1] === 'bad' ? 'text-bad' : 'text-warn'} style={{ fontWeight: 600 }}>
+                              {(MAT[c.trang_thai_mat] ?? ['Không nhận ra'])[0]}</span>}
                         </td>
                         <td>
                           <StatusBadge map={KET_QUA} value={c.ket_qua} />
@@ -167,7 +183,7 @@ export default function DashboardPage() {
         </Card>
         <Card title="Đang có mặt" sub={data ? `${d.dang_co_mat_ds.length} người` : ''} flush>
           {isLoading ? <div className="sg-card__body"><Skeleton height={40} /></div>
-            : !d.dang_co_mat_ds.length ? <EmptyState icon={DoorOpen} title="Chưa có ai đang có mặt" text="Công nhân qua cổng đủ bảo hộ sẽ được ghi giờ vào và hiện ở đây." />
+            : !d.dang_co_mat_ds.length ? <EmptyState icon={DoorOpen} title="Chưa có ai đang có mặt" text={chi ? 'Công nhân được nhận ra ở cổng sẽ được ghi giờ vào và hiện ở đây.' : 'Công nhân qua cổng đủ bảo hộ sẽ được ghi giờ vào và hiện ở đây.'} />
               : (
                 <table className="sg-table">
                   <tbody>

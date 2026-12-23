@@ -5,14 +5,18 @@ Ten bang, ten cot theo dung muc 10; them cac cot:
   gates.rotate        goc xoay hinh camera (truoc day luu cung vung trong configs/gates.yaml)
   ppe_checks.detail   so lieu de xem lai/hieu chinh nguong: ket qua bao ho goc, so khung, ti le khung nhieu mat,
                       nguoi giong nhat va diem nguoi thu hai... KHONG chua vector khuon mat.
-Vector khuon mat chi nam o face_samples.embedding (128 so float32 = 512 byte).
+Vector khuon mat: nguon chinh la face_samples.embedding (dim so float32: SFace 128 so = 512 byte, AuraFace 512 so);
+DA1 (migration 0002_mau_mat_v2): face_samples them model_version, dim, spoof_score, do_net; CHI tren MariaDB them bang
+mau_mat_vector (VECTOR(512) + VECTOR INDEX cosine) de tim mau gan nhat bang CSDL (face.match_backend: mariadb_vector).
+Bang nay KHONG khai bao bang ORM (SQLite khong co kieu VECTOR): tao / xoa cung Base.metadata qua su kien ben duoi.
 
 Cham cong v2 (docs/LOGIC_CHAM_CONG.md): attendance_segments (phien vao-ra), phep (phep / giai trinh),
 nhat_ky_cham_cong (moi thao tac tay). attendance = bang TONG HOP 1 ngay, tinh lai tu cac phien.
 """
 from datetime import date, datetime, time
 
-from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Integer, LargeBinary, String, Text, Time, UniqueConstraint
+from sqlalchemy import (JSON, Boolean, Date, Float, ForeignKey, Integer, LargeBinary, String, Text, Time, UniqueConstraint,
+                        event, inspect)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, UTCDateTime, utcnow
@@ -64,11 +68,16 @@ class FaceSample(Base):
     __tablename__ = "face_samples"
     id: Mapped[int] = mapped_column(primary_key=True)
     worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE"), index=True)
-    embedding: Mapped[bytes] = mapped_column(LargeBinary)  # 128 x float32 (little-endian) = 512 byte
+    embedding: Mapped[bytes] = mapped_column(LargeBinary)  # dim x float32 (little-endian); SFace 128 so = 512 byte
     quality: Mapped[float] = mapped_column(Float)
     thumb_path: Mapped[str] = mapped_column(String(255))  # anh mat 112x112, tinh tu paths.face_samples
     source: Mapped[str] = mapped_column(String(10))  # camera / upload
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # DA1 (0002_mau_mat_v2). Mau truoc DA1 deu la SFace: migration dien sface_2021dec / 128.
+    model_version: Mapped[str] = mapped_column(String(40), default="sface_2021dec")  # phien_ban cua bo nhan dang
+    dim: Mapped[int] = mapped_column(Integer, default=128)                           # so chieu vector
+    spoof_score: Mapped[float | None] = mapped_column(Float)  # diem "that" chong gia mao luc dang ky (NULL: mau cu)
+    do_net: Mapped[float | None] = mapped_column(Float)       # phuong sai Laplacian anh mat 112x112 xam (NULL: mau cu)
 
     worker: Mapped[Worker] = relationship(back_populates="samples")
 
@@ -90,16 +99,17 @@ class PpeCheck(Base):
     gate_id: Mapped[int | None] = mapped_column(ForeignKey("gates.id"))
     worker_id: Mapped[int | None] = mapped_column(ForeignKey("workers.id", ondelete="SET NULL"), index=True)
     checked_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
-    face_status: Mapped[str] = mapped_column(String(20))  # DA_NHAN_RA / KHONG_NHAN_RA / KHONG_THAY_MAT
+    face_status: Mapped[str] = mapped_column(String(20))  # DA_NHAN_RA / KHONG_NHAN_RA / KHONG_THAY_MAT / NGHI_GIA_MAO / GIA_MAO (DA1)
     face_score: Mapped[float | None] = mapped_column(Float)  # diem cua nguoi giong nhat (ke ca khi khong nhan ra)
-    result: Mapped[str] = mapped_column(String(20))  # DAT / KHONG_DAT / KHONG_XAC_DINH / NHIEU_NGUOI / KHONG_CO_NGUOI
+    result: Mapped[str] = mapped_column(String(20))  # DAT / KHONG_DAT / KHONG_XAC_DINH / NHIEU_NGUOI / KHONG_CO_NGUOI /
+                                                     # KHONG_KIEM_TRA (DA1: cong chi khuon mat)
     missing: Mapped[list] = mapped_column(JSON, default=list)
     presence_ratio: Mapped[dict] = mapped_column(JSON, default=dict)
     reason: Mapped[str | None] = mapped_column(String(30))
     duration_ms: Mapped[float | None] = mapped_column(Float)
     direction: Mapped[str | None] = mapped_column(String(5))  # vao / ra / None
     action: Mapped[str] = mapped_column(String(20))  # ghi_vao / ghi_ra / khong_ghi / bo_qua_trung
-    action_reason: Mapped[str | None] = mapped_column(String(30))  # vd ngoai_gio_vao_som / ngoai_gio_vao_muon
+    action_reason: Mapped[str | None] = mapped_column(String(30))  # vd ngoai_gio_vao, chua_xac_thuc, gia_mao, khong_du_dieu_kien
     image_path: Mapped[str | None] = mapped_column(String(255))  # tinh tu paths.check_images
     review_status: Mapped[str | None] = mapped_column(String(20))  # F3/F4: dung / bao_nham
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -217,3 +227,40 @@ class NhatKyChamCong(Base):
     thoi_diem: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
     user: Mapped[User | None] = relationship()
+
+
+# --- Bang chi co tren MariaDB (DA1, DE_TAI_DO_AN.md muc 7): vector mau de tim bang VECTOR INDEX ---
+# sample_id: khoa chinh + khoa ngoai toi face_samples, xoa mau (hoac xoa cong nhan -> xoa mau) thi xoa dong vector.
+# model_version: chi tim trong mau cua mo hinh dang dung. vec: SFace 128 chieu them 512 - 128 so 0 (cosine khong doi).
+# migrations/versions/0002_mau_mat_v2.py giu ban chep CO DINH cua cau lenh nay (test so SHOW CREATE TABLE hai cach tao).
+BANG_VECTOR = "mau_mat_vector"
+DIM_VECTOR = 512
+TAO_BANG_VECTOR = f"""CREATE TABLE {BANG_VECTOR} (
+  sample_id INT NOT NULL,
+  worker_id INT NOT NULL,
+  model_version VARCHAR(40) NOT NULL,
+  vec VECTOR({DIM_VECTOR}) NOT NULL,
+  PRIMARY KEY (sample_id),
+  KEY ix_{BANG_VECTOR}_worker_id (worker_id),
+  CONSTRAINT fk_{BANG_VECTOR}_sample FOREIGN KEY (sample_id) REFERENCES face_samples (id) ON DELETE CASCADE,
+  VECTOR INDEX (vec) DISTANCE=cosine
+)"""
+
+
+def la_mariadb(connection) -> bool:
+    """Ket noi toi MariaDB (PyMySQL bao dialect "mysql" ca khi noi MariaDB: xem is_mariadb)."""
+    return bool(getattr(connection.dialect, "is_mariadb", False))
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _tao_bang_vector(target, connection, **kw):
+    """create_all (test, scripts\\seed_demo.py tren CSDL trong): tao them bang vector tren MariaDB."""
+    if la_mariadb(connection) and not inspect(connection).has_table(BANG_VECTOR):
+        connection.exec_driver_sql(TAO_BANG_VECTOR)
+
+
+@event.listens_for(Base.metadata, "before_drop")
+def _xoa_bang_vector(target, connection, **kw):
+    """drop_all: xoa bang vector truoc (khoa ngoai toi face_samples)."""
+    if la_mariadb(connection):
+        connection.exec_driver_sql(f"DROP TABLE IF EXISTS {BANG_VECTOR}")

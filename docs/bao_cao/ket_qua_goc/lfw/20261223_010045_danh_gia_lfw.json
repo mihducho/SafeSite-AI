@@ -1,0 +1,85 @@
+{
+ "bat_dau": "2026-12-23 00:48:59",
+ "lenh": "python scripts/danh_gia_lfw.py --recognizer auraface --cach-can alignCrop --khong-lat --auraface-kenh bgr",
+ "may": {
+  "he_dieu_hanh": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.7",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "so_nhan_logic": 8,
+  "ram_gb": "15.73"
+ },
+ "gioi_han": null,
+ "nguon_du_lieu": "bản sao figshare mà scikit-learn dùng (ndownloader.figshare.com/files/5976018 và 5976006); trang gốc vis-www.cs.umass.edu không phân giải được tên miền ngày 22/12/2026",
+ "nguon_tai_lan_nay": {},
+ "so_cap": 6000,
+ "so_cap_cung": 3000,
+ "yunet": "D:\\02_Projects_Code\\DoAnTotNghiep\\SafeSite-AI\\weights\\face\\face_detection_yunet_2023mar.onnx",
+ "nguong_tim": 0.7,
+ "nguong_tim_lai": 0.3,
+ "tim_mat": {
+  "so_anh": 7701,
+  "mac_dinh": 7701,
+  "nguong_thap": 0,
+  "trung_binh": 0,
+  "nhieu_mat": 1389,
+  "giay": 30.7
+ },
+ "ket_qua": [
+  {
+   "ma": "auraface",
+   "mo_hinh": "AuraFace (OpenVINO, kênh BGR)",
+   "cach_can": "alignCrop",
+   "lat": false,
+   "chi_so": {
+    "chinh_xac": {
+     "tb": 0.9896666666666667,
+     "dlc": 0.004932882862316251,
+     "nguong_tb": 0.2385999999998636,
+     "theo_phan": [
+      0.9917,
+      0.9917,
+      0.99,
+      0.9817,
+      0.985,
+      0.9917,
+      0.9817,
+      0.995,
+      0.9967,
+      0.9917
+     ]
+    },
+    "chinh_xac_chi_cap_tim_duoc_mat": {
+     "tb": 0.9896666666666667,
+     "dlc": 0.004932882862316251,
+     "nguong_tb": 0.2385999999998636,
+     "theo_phan": [
+      0.9917,
+      0.9917,
+      0.99,
+      0.9817,
+      0.985,
+      0.9917,
+      0.9817,
+      0.995,
+      0.9967,
+      0.9917
+     ],
+     "so_cap": 6000
+    },
+    "auc": 0.9987091111111112,
+    "d": 4.855119705200195,
+    "tb_cung": 0.5529399514198303,
+    "tb_khac": 0.06700082123279572,
+    "tar_far_0_1": 0.968,
+    "nguong_far_0_1": 0.3043568432331085,
+    "tar_far_0": 0.867,
+    "nguong_far_0": 0.4089876115322113
+   }
+  }
+ ],
+ "lech_can": {},
+ "thoi_gian": {
+  "Tìm mặt (YuNet)": 30.7,
+  "Vector AuraFace (OpenVINO, kênh BGR) (1 cách)": 702.7
+ }
+}

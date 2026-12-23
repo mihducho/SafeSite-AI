@@ -20,5 +20,9 @@ export function useWebConfig() {
     maxUploadMb: data?.tai_len_toi_da_mb ?? 10,
     nguongGiaiTrinh: data?.nguong_giai_trinh_phut ?? 15,   // đi muộn / về sớm không phép quá số phút này -> Việc cần xử lý
     vangXetToiDa: data?.vang_xet_toi_da_ngay ?? 31,        // ngày vắng trong số ngày gần nhất này -> Việc cần xử lý
+    // Chế độ cổng (gate.che_do): khuon_mat_bao_ho (cũ: khuôn mặt + đồ bảo hộ) | chi_khuon_mat (DA1: chỉ khuôn mặt)
+    cheDoCong: data?.che_do_cong ?? 'khuon_mat_bao_ho',
+    chiKhuonMat: data?.che_do_cong === 'chi_khuon_mat',
+    mauDangKyToiThieu: data?.mau_dang_ky_toi_thieu ?? 5,   // số mẫu nên có khi đăng ký (dang_ky_mat.so_mau_toi_thieu)
   }
 }

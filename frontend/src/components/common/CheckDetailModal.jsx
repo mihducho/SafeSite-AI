@@ -4,7 +4,7 @@ import { Button, Modal, Spinner } from 'react-bootstrap'
 import { ImageOff, PencilLine, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { danhGiaLuot, layChiTietLuot } from '../../api/endpoints.js'
 import { gio, soVN, thuNgay } from '../../lib/format.js'
-import { DO_BAO_HO, KET_QUA, MAT, thieuText } from '../../lib/labels.js'
+import { DO_BAO_HO, KET_QUA, LY_DO_GHI, MAT, thieuText } from '../../lib/labels.js'
 import { toast } from '../../lib/toast.js'
 import { ChamCongCell } from './CheckTable.jsx'
 import ManualAttendanceModal from './ManualAttendanceModal.jsx'
@@ -27,6 +27,9 @@ export default function CheckDetailModal({ id, onHide }) {
   const d = c?.chi_tiet ?? {}
   const nd = d.nhan_dien ?? {}
   const ms = d.ms_tb ?? {}
+  const buoc = d.ms_buoc          // cổng chỉ khuôn mặt: thời gian từng bước (ms)
+  const cgm = d.chong_gia_mao     // { p_that_tb, so_khung, ket_luan }
+  const msText = (v) => `${soVN(v, 0)} ms`
   const ppe = Object.entries(c?.ty_le_co_mat ?? {}).map(([k, v]) => `${DO_BAO_HO[k] ?? k} ${Math.round(v * 100)}% số khung`).join(', ')
   const rows = c ? [
     ['Kết quả', <StatusBadge map={KET_QUA} value={c.ket_qua} />],
@@ -36,12 +39,30 @@ export default function CheckDetailModal({ id, onHide }) {
       {c.diem != null && <span className="ms-2 num mono-meta">điểm {soVN(c.diem)}</span>}
       {d.rong_mat_px ? <span className="muted num mono-meta"> · mặt rộng {d.rong_mat_px} px</span> : null}
     </>],
-    ['Người giống nhất', !c.cong_nhan && nd.gan_nhat_ma ? `${nd.gan_nhat_ma} (điểm ${soVN(nd.diem)})` : ''],
-    ['Chấm công', <ChamCongCell value={c.hanh_dong} />],
+    ['Người giống nhất', !c.cong_nhan && nd.gan_nhat_ma ? <>
+      {nd.gan_nhat_ma} <span className="num mono-meta">(điểm {soVN(nd.diem)})</span>
+      {nd.chi_tham_khao && <div className="small muted mt-1">Chỉ để tham khảo, không ghi công</div>}
+    </> : ''],
+    ['Chống giả mạo', cgm && cgm.ket_luan !== 'tat' && cgm.p_that_tb != null
+      ? <span className="num mono-meta">điểm thật {soVN(cgm.p_that_tb)} · {cgm.so_khung} khung</span> : ''],
+    ['Chấm công', <>
+      <ChamCongCell value={c.hanh_dong} />
+      {LY_DO_GHI[c.ly_do_ghi] && <div className="small muted mt-1">{LY_DO_GHI[c.ly_do_ghi]}</div>}
+    </>],
     ['Thấy đồ bảo hộ', ppe],
-    ['Số khung đã xét', d.so_khung != null ? `${d.so_khung} khung (hợp lệ ${d.so_khung_hop_le ?? 0}, thấy mặt ${d.so_khung_co_mat ?? 0})` : ''],
-    ['Thời gian xử lý', c.thoi_gian_ms != null
-      ? `${soVN(c.thoi_gian_ms / 1000, 1)} giây${ms.bao_ho != null ? ` (mỗi khung: bảo hộ ${Math.round(ms.bao_ho)} ms, khuôn mặt ${Math.round((ms.yunet ?? 0) + (ms.sface ?? 0))} ms)` : ''}` : ''],
+    ['Số khung đã xét', d.so_khung == null ? ''
+      : buoc ? `${d.so_khung} khung (thấy mặt ${d.so_khung_co_mat ?? 0})`
+        : `${d.so_khung} khung (hợp lệ ${d.so_khung_hop_le ?? 0}, thấy mặt ${d.so_khung_co_mat ?? 0})`],
+    ['Thời gian xử lý', c.thoi_gian_ms == null ? ''
+      : buoc ? <>
+        {soVN(c.thoi_gian_ms / 1000, 2)} giây
+        <div className="small muted num mono-meta mt-1">
+          {[['tìm mặt', buoc.tim_mat], ['chống giả mạo', buoc.chong_gia_mao], ['căn mặt', buoc.can], ['nhận dạng', buoc.nhan_dang]]
+            .filter(([, v]) => v).map(([k, v]) => `${k} ${msText(v)}`).join(' · ')}
+        </div>
+      </>
+        : `${soVN(c.thoi_gian_ms / 1000, 1)} giây${ms.bao_ho != null ? ` (mỗi khung: bảo hộ ${Math.round(ms.bao_ho)} ms, khuôn mặt ${Math.round((ms.yunet ?? 0) + (ms.sface ?? 0))} ms)` : ''}`],
+    ['Từ lúc thấy mặt', buoc && d.tu_luc_thay_mat_ms != null ? `${soVN(d.tu_luc_thay_mat_ms / 1000, 2)} giây` : ''],
   ].filter(([, v]) => v) : []
 
   return (

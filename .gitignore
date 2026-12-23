@@ -33,6 +33,8 @@ bao_cao_tai_lieu_v2.zip
 data/eval/*
 !data/eval/.gitkeep
 !data/eval/dap_an.csv
+# Bo LFW (scripts/danh_gia_lfw.py): anh khuon mat, tai ve may, khong commit
+data/lfw/
 *.pt
 *.pth
 *.onnx

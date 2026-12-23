@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Spinner } from 'react-bootstrap'
-import { Camera, CircleAlert, Eraser, HardHat, Maximize2, RotateCw, Save, Shirt, Undo2 } from 'lucide-react'
+import { Camera, CircleAlert, Eraser, HardHat, Maximize2, RotateCw, Save, ScanFace, Shirt, Undo2 } from 'lucide-react'
 import {
   capNhatCauHinhCong, getUrlAnhHienTai, khoiDongLaiCong, layCauHinhCong, layTrangThaiCong, STREAM_URL,
 } from '../api/endpoints.js'
 import { Card, LiveStream, PageHead, Pill, Segmented, Skeleton } from '../components/common/ui.jsx'
+import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useWsState } from '../lib/events.js'
 import { DO_BAO_HO_TEN, trangThaiCong } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
@@ -122,6 +123,7 @@ export default function GateConfigPage() {
   // trạng thái lấy định kỳ qua API (không phụ thuộc WebSocket); chỉ báo mất máy chủ khi WebSocket cũng mất
   const [, sentence, tone] = trangThaiCong(st ?? null, ws === 'mat' ? 'mat' : st ? 'mo' : 'dang_ket_noi')
   const ppe = gate?.required_ppe
+  const { chiKhuonMat } = useWebConfig()
 
   const statusRows = [
     ['Nguồn đang chạy', st?.nguon],
@@ -163,7 +165,18 @@ export default function GateConfigPage() {
                   <Form.Text>Điện thoại kẹp dọc mà hình nhận về nằm ngang thì chọn 90°; người bị lộn ngược thì chọn 270°. Đổi góc xoay thì
                     vùng kiểm tra đặt lại thành cả khung, cần vẽ lại.</Form.Text>
                 </Form.Group>
-                <Form.Group className="mb-4">
+                <Form.Group className="mb-3">
+                  <Form.Label as="div">Chế độ cổng</Form.Label>
+                  <div>
+                    {chiKhuonMat
+                      ? <Pill tone="info" icon={ScanFace}>Chỉ nhận khuôn mặt</Pill>
+                      : <Pill tone="neutral" icon={HardHat}>Khuôn mặt và đồ bảo hộ</Pill>}
+                  </div>
+                  <Form.Text>{chiKhuonMat
+                    ? 'Cổng chỉ nhận diện khuôn mặt để chấm công; đồ bảo hộ được kiểm tra ở khu làm việc. Đổi chế độ trong tệp cấu hình hệ thống rồi khởi động lại ứng dụng.'
+                    : 'Cổng nhận diện khuôn mặt và kiểm tra đồ bảo hộ. Đổi chế độ trong tệp cấu hình hệ thống rồi khởi động lại ứng dụng.'}</Form.Text>
+                </Form.Group>
+                {!chiKhuonMat && <Form.Group className="mb-4">
                   <Form.Label as="div">Đồ bảo hộ bắt buộc</Form.Label>
                   <div className="d-flex gap-2 flex-wrap">
                     {Array.isArray(ppe) && ppe.length
@@ -171,7 +184,8 @@ export default function GateConfigPage() {
                       : <><Pill tone="neutral" icon={HardHat}>Mũ bảo hộ</Pill><Pill tone="neutral" icon={Shirt}>Áo phản quang</Pill></>}
                   </div>
                   <Form.Text>{Array.isArray(ppe) && ppe.length ? 'Theo cấu hình riêng của cổng.' : 'Theo cấu hình chung của hệ thống.'}</Form.Text>
-                </Form.Group>
+                </Form.Group>}
+                {chiKhuonMat && <div className="mb-4" />}
                 {error && <div className="note bad mb-3"><CircleAlert size={18} />{error}</div>}
                 <div className="d-flex gap-2 flex-wrap">
                   <Button type="submit" disabled={save.isPending}>{save.isPending ? <Spinner size="sm" /> : <Save size={18} />}Lưu và khởi động lại cổng</Button>

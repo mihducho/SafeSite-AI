@@ -39,6 +39,8 @@ export const chupMauMat = (id) => client.post(`/cong-nhan/${id}/mau-mat/chup`).t
 export const taiLenMauMat = (id, formData) => client.post(`/cong-nhan/${id}/mau-mat/tai-len`, formData).then(data)
 export const xoaMauMat = (sampleId) => client.delete(`/mau-mat/${sampleId}`).then(data)
 export const xoaTatCaMauMat = (id) => client.delete(`/cong-nhan/${id}/mau-mat`).then(data)
+/** Tạo mẫu cho mô hình nhận dạng đang dùng từ ảnh mặt 112×112 của mẫu mô hình cũ -> { tao, da_co, loi, so_mau } */
+export const taoLaiMauMat = (id) => client.post(`/cong-nhan/${id}/mau-mat/tao-lai`).then(data)
 
 // ─── TỔ ĐỘI ────────────────────────────────────────────────────────────────────
 export const layDanhSachToDoi = () => client.get('/to-doi').then(data)

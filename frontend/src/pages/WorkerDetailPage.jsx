@@ -4,12 +4,12 @@ import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, CalendarDays, Camera, CircleAlert, CircleCheck, ClipboardList, FileClock, History, Images, Pencil,
-  PencilLine, Plus, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
+  PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
 } from 'lucide-react'
 import {
   capNhatCongNhan, chupMauMat, diLamLai, ghiNhanDongY, huyPhep, layBangCongCongNhan, layCaLam, layChiTietCongNhan,
-  layDanhSachMauMat, layDanhSachPhep, layDanhSachToDoi, layLichSuLuot, layNoiDungDongY, nghiViec, taiLenMauMat, xoaMauMat,
-  xoaTatCaMauMat,
+  layDanhSachMauMat, layDanhSachPhep, layDanhSachToDoi, layLichSuLuot, layNoiDungDongY, nghiViec, taiLenMauMat, taoLaiMauMat,
+  xoaMauMat, xoaTatCaMauMat,
 } from '../api/endpoints.js'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
 import CheckTable from '../components/common/CheckTable.jsx'
@@ -130,14 +130,17 @@ function FaceTab({ worker }) {
   const [captureMsg, setCaptureMsg] = useState(null)   // { ok, text }
   const [uploadMsg, setUploadMsg] = useState([])
   const [confirm, setConfirm] = useState(null)         // { kind: 'one', id } | { kind: 'all' }
+  const [regenMsg, setRegenMsg] = useState(null)       // kết quả "Tạo lại từ ảnh mẫu": { tao, da_co, loi }
 
   const { data: consentText } = useQuery({ queryKey: ['dong-y-noi-dung'], queryFn: layNoiDungDongY, staleTime: Infinity })
   const { data: mau, isLoading } = useQuery({ queryKey: ['mau-mat', worker.id], queryFn: () => layDanhSachMauMat(worker.id) })
 
   const samples = mau?.ds ?? []
-  const count = mau?.so_mau ?? 0
-  const MIN = mau?.toi_thieu ?? cfg.minSamples
+  const count = mau?.so_mau ?? 0                        // chỉ mẫu của mô hình nhận dạng đang dùng
+  const MIN = mau?.toi_thieu ?? cfg.minSamples          // ít hơn số này: cổng chưa nhận diện được
   const MAX = mau?.toi_da ?? cfg.maxSamples
+  const DK = mau?.toi_thieu_dang_ky ?? cfg.mauDangKyToiThieu   // số mẫu nên có khi đăng ký
+  const oldCount = mau?.so_mau_cu ?? 0                  // mẫu của mô hình cũ: không dùng để nhận diện
   const active = worker.status === 'dang_lam'
   const consented = !!worker.consent_at
   const canEnroll = active && consented
@@ -155,7 +158,7 @@ function FaceTab({ worker }) {
   const capture = useMutation({
     mutationFn: () => chupMauMat(worker.id),
     meta: { silent: true },                         // lỗi hiện ngay dưới khung xem trước (rõ hơn toast)
-    onSuccess: (r) => { setCaptureMsg({ ok: true, text: `Đã chụp mẫu, chất lượng ${soVN(r.mau.quality)}. Hiện có ${r.so_mau} mẫu.` }); refresh() },
+    onSuccess: (r) => { setCaptureMsg({ ok: true, text: `Đã chụp mẫu, chất lượng ${soVN(r.mau.quality)}. Hiện có ${r.so_mau} mẫu${r.so_mau < DK ? `, cần thêm ${DK - r.so_mau}` : ''}.` }); refresh() },
     onError: (err) => setCaptureMsg({ ok: false, text: err.message }),
   })
   const upload = useMutation({
@@ -176,6 +179,12 @@ function FaceTab({ worker }) {
       refresh()
     },
     onError: () => setConfirm(null),
+  })
+  const regen = useMutation({
+    mutationFn: () => taoLaiMauMat(worker.id),
+    meta: { silent: true },
+    onSuccess: (r) => { setRegenMsg(r); refresh() },
+    onError: (err) => setRegenMsg({ tao: 0, da_co: 0, loi: [err.message] }),
   })
   const onFiles = (e) => {
     const files = Array.from(e.target.files)
@@ -255,22 +264,60 @@ function FaceTab({ worker }) {
       <section>
         <div className="d-flex align-items-center gap-3 mb-2">
           <b>Ảnh mẫu</b>
-          <span className="small muted num">{count}/{MAX} mẫu, tối thiểu {MIN}</span>
+          <span className="small muted num">
+            {count < DK ? `${count}/${DK} mẫu cho mô hình đang dùng, cần thêm ${DK - count}`
+              : `${count} mẫu cho mô hình đang dùng, đã đủ ${DK} mẫu`} · tối đa {MAX}
+          </span>
           {count > 0 && (
             <Button variant="text-danger" size="sm" className="btn-text-danger ms-auto" onClick={() => setConfirm({ kind: 'all' })}>
               <Trash2 size={16} />Xoá tất cả
             </Button>
           )}
         </div>
-        <Meter value={count} max={MAX} warn={count < MIN} style={{ marginBottom: 16 }} />
+        <Meter value={Math.min(count, DK)} max={DK} warn={count < DK} style={{ marginBottom: 16 }} />
+        {count < MIN && active && consented && (
+          <div className="note warn mb-3"><CircleAlert size={18} />Cổng chưa nhận diện được công nhân này: cần ít nhất {MIN} mẫu.</div>
+        )}
+        {oldCount > 0 && (
+          <div className="note neutral mb-3 d-flex align-items-center gap-2 flex-wrap">
+            <CircleAlert size={18} />
+            <span style={{ flex: '1 1 260px' }}>
+              Có {oldCount} mẫu của mô hình nhận dạng cũ, không dùng để nhận diện. Có thể tạo lại mẫu cho mô hình đang dùng từ
+              chính các ảnh mẫu này.
+            </span>
+            {active && (
+              <Button variant="secondary" size="sm" disabled={regen.isPending} onClick={() => { setRegenMsg(null); regen.mutate() }}>
+                {regen.isPending ? <Spinner size="sm" /> : <RefreshCw size={16} />}Tạo lại từ ảnh mẫu
+              </Button>
+            )}
+          </div>
+        )}
+        {regenMsg && (
+          <div className={`note ${regenMsg.loi?.length ? 'warn' : 'ok'} mb-3`}>
+            {regenMsg.loi?.length ? <CircleAlert size={18} /> : <CircleCheck size={18} />}
+            <div>
+              Đã tạo {regenMsg.tao} mẫu mới{regenMsg.da_co ? `, ${regenMsg.da_co} mẫu đã có từ trước` : ''}.
+              {regenMsg.loi?.length > 0 && <ul className="mb-0 mt-1 ps-3">{regenMsg.loi.map((t) => <li key={t}>{t}</li>)}</ul>}
+            </div>
+          </div>
+        )}
         {isLoading ? <Skeleton width={112} height={112} />
           : samples.length ? (
             <div className="face-grid">
               {samples.map((s) => (
-                <figure key={s.id} className="face">
+                <figure key={s.id} className={`face${s.mo_hinh_cu ? ' face--old' : ''}`}
+                  title={s.mo_hinh_cu ? 'Mẫu của mô hình nhận dạng cũ, không dùng để nhận diện' : undefined}>
                   <img src={s.anh} alt={`Mẫu ${s.id}`} />
                   <button type="button" title="Xoá mẫu này" aria-label="Xoá mẫu này" onClick={() => setConfirm({ kind: 'one', id: s.id })}><X size={14} /></button>
-                  <figcaption>{s.source === 'camera' ? 'Camera' : 'Tải lên'} · {soVN(s.quality)}</figcaption>
+                  <figcaption>
+                    {s.mo_hinh_cu ? 'Mô hình cũ' : s.source === 'camera' ? 'Camera' : 'Tải lên'} · {soVN(s.quality)}
+                    {(s.diem_that != null || s.do_net != null) && (
+                      <span className="face__meta">
+                        {[s.diem_that != null && `thật ${soVN(s.diem_that)}`, s.do_net != null && `nét ${soVN(s.do_net, 0)}`]
+                          .filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </figcaption>
                 </figure>
               ))}
             </div>

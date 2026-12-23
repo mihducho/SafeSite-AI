@@ -261,13 +261,14 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5px; }
 .grid { display: grid; gap: var(--gap); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .grid-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .grid-1-2 { grid-template-columns: minmax(280px, 1fr) minmax(0, 2.2fr); }
 .stack { display: flex; flex-direction: column; gap: var(--gap); }
 .grid.start { align-items: start; }
 .nowrap { white-space: nowrap; }
-@media (max-width: 1400px) { .grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 1200px) { .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; } }
+@media (max-width: 1400px) { .grid-5, .grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .grid-4, .grid-5, .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; } }
 
 /* ─── Stat Cards (No circular colored icon backgrounds; clean 16-18px 1.5px stroke icons) ─── */
 .stat {
@@ -843,6 +844,9 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
 .face:hover button, .face button:focus-visible { opacity: 1; }
 .face button:hover { background: #DC2626; border-color: #DC2626; }
 .face figcaption { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); text-align: center; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.face__meta { display: block; font-size: 10.5px; color: var(--text-3); margin-top: 1px; }
+.face--old img { opacity: .55; filter: grayscale(1); }
+.face--old figcaption { color: var(--warn); }
 
 /* ─── Hourly Bar Chart (Dashboard) ────────────────────────────────────────── */
 .chart { display: flex; gap: 10px; height: 220px; }

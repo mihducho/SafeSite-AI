@@ -24,7 +24,9 @@ KHOA_MOI_TRONG_KHOI_CU = {"gate": ["che_do"], "camera": ["backend"],
                           "face": ["recognizer", "engine", "auraface_model", "threads", "match_backend", "top_k_mau",
                                    "nguong"]}
 # Khoa ma settings.yaml dat khac mac dinh "thieu khoa": camera.backend chot msmf sau DA0; thieu khoa van mac_dinh nhu cu
-KHAC_SETTINGS_YAML = {("camera", "backend")}
+# settings.yaml dat khac mac dinh trong code (thieu khoa thi giu hanh vi cu): camera.backend (sau DA0),
+# gate.che_do (sau DA1: settings.yaml chi_khuon_mat, thieu khoa -> khuon_mat_bao_ho)
+KHAC_SETTINGS_YAML = {("camera", "backend"), ("gate", "che_do")}
 
 
 def goc() -> dict:
@@ -41,7 +43,7 @@ def doc(data: dict) -> dict:
 class DocCauHinhMoiTest(unittest.TestCase):
     def test_doc_duoc_cau_hinh_moi_gia_tri_giu_hanh_vi_cu(self):
         s = load_settings()
-        self.assertEqual(s["gate"]["che_do"], "khuon_mat_bao_ho")
+        self.assertEqual(s["gate"]["che_do"], "chi_khuon_mat")  # 23/12/2026: mac dinh moi sau khi DA1 duoc duyet
         self.assertEqual(s["face"]["recognizer"], "sface")
         self.assertEqual(s["face"]["match_backend"], "bo_nho")
         self.assertEqual(s["camera"]["backend"], "msmf")  # chot sau DA0 (DE_TAI_DO_AN.md muc 8, 13)
@@ -51,7 +53,7 @@ class DocCauHinhMoiTest(unittest.TestCase):
         self.assertEqual(s["dieu_kien"]["che_do"], "canh_bao")
         self.assertEqual(s["face"]["nguong"]["sface"], {"match_threshold": 0.40, "match_margin": 0.05})
         self.assertIsNone(s["face"]["nguong"]["auraface"]["match_threshold"])
-        self.assertEqual(s["cong_nhanh"]["so_khung_nhan_dang"], 2)
+        self.assertEqual(s["cong_nhanh"]["so_khung_nhan_dang"], 3)  # 23/12/2026: doi theo quyet dinh sau DA1 C.5
         self.assertEqual(s["lam_dem"], {"tu": "22:00", "den": "06:00"})
         self.assertEqual(s["giam_sat"]["model"], ROOT / "weights" / "ppe_s" / "weights" / "best.pt")  # duong dan tuyet doi
         # khoa cu van y nguyen (code dang chay doc cac khoa nay)

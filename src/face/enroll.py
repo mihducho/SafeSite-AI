@@ -17,10 +17,19 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp"}
 
 @dataclass
 class Sample:
-    vector: np.ndarray      # (128,) da chuan hoa L2
+    vector: np.ndarray      # (128,) da chuan hoa L2 (SFace; dang ky voi mo hinh khac: app/services/dang_ky_mat.py doi)
     quality: float
     thumb: np.ndarray       # anh mat da can chinh 112x112
     source: str             # ten anh / "camera"
+    row: np.ndarray | None = None       # dong YuNet cua mat (15 so, toa do anh goc): do rong, chong gia mao
+    spoof_score: float | None = None    # DA1: diem "that" chong gia mao (dang ky)
+    do_net: float | None = None         # DA1: do net (do_net())
+
+
+def do_net(thumb: np.ndarray) -> float:
+    """Do net anh mat 112x112: phuong sai cua Laplacian tren anh xam (anh mo -> nho)."""
+    gray = cv2.cvtColor(thumb, cv2.COLOR_BGR2GRAY) if thumb.ndim == 3 else thumb
+    return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
 def check_enroll_face(rows, min_score: float, min_face_px: float) -> tuple[int | None, str]:
@@ -47,7 +56,7 @@ def sample_from_image(image: np.ndarray, face_detector, embedder, face_cfg: dict
     row = faces.rows[idx]
     thumb = embedder.align(image, row)
     q = face_quality(row[14], row[2], face_cfg["quality_full_width_px"])
-    return Sample(embedder.embed_aligned(thumb), q, thumb, source), ""
+    return Sample(embedder.embed_aligned(thumb), q, thumb, source, row=np.asarray(row, np.float32)), ""
 
 
 def enroll_folder(folder: str | Path, face_detector, embedder, face_cfg: dict) -> tuple[dict[str, list[Sample]], list[str]]:

@@ -1,0 +1,124 @@
+{
+ "bat_dau": "2026-12-23 13:38:21",
+ "lenh": "python scripts/do_cong_nhanh.py --chi-do-buoc --tat-ca --so-lan-do 100",
+ "may": {
+  "he_dieu_hanh": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.7",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "so_nhan_logic": 8,
+  "ram_gb": "15.73"
+ },
+ "cong_nhanh": {
+  "trigger_frames": 2,
+  "thoi_gian_toi_da_s": 0.8,
+  "so_khung_toi_da": 6,
+  "so_khung_nhan_dang": 3,
+  "dung_som": true,
+  "cooldown_seconds": 3
+ },
+ "chong_gia_mao": true,
+ "threads": 4,
+ "chong_gia_mao_mo_hinh": "V2 + V1SE",
+ "opencv_threads": 4,
+ "dung_yen": false,
+ "buoc": {
+  "nguon_anh": "ảnh mẫu đã lưu",
+  "nhan_dang": {
+   "SFace (OpenCV)": {
+    "mot_mat": {
+     "n": 100,
+     "tb": 19.5,
+     "trung_vi": 17.6,
+     "lon_nhat": 37.5,
+     "nho_nhat": 13.9
+    },
+    "lo_2_mat": {
+     "n": 100,
+     "tb": 41.4,
+     "trung_vi": 36.8,
+     "lon_nhat": 72.2,
+     "nho_nhat": 29.3
+    }
+   },
+   "SFace (OpenCV) + lật ngang": {
+    "mot_mat": {
+     "n": 100,
+     "tb": 41.0,
+     "trung_vi": 37.9,
+     "lon_nhat": 69.2,
+     "nho_nhat": 30.0
+    },
+    "lo_2_mat": {
+     "n": 100,
+     "tb": 84.7,
+     "trung_vi": 79.1,
+     "lon_nhat": 143.6,
+     "nho_nhat": 60.9
+    }
+   },
+   "AuraFace + ONNX Runtime": {
+    "mot_mat": {
+     "n": 100,
+     "tb": 138.8,
+     "trung_vi": 135.6,
+     "lon_nhat": 274.4,
+     "nho_nhat": 97.8
+    },
+    "lo_2_mat": {
+     "n": 100,
+     "tb": 265.5,
+     "trung_vi": 263.5,
+     "lon_nhat": 368.6,
+     "nho_nhat": 210.7
+    }
+   },
+   "AuraFace + OpenVINO": {
+    "mot_mat": {
+     "n": 100,
+     "tb": 99.8,
+     "trung_vi": 97.2,
+     "lon_nhat": 145.2,
+     "nho_nhat": 74.7
+    },
+    "lo_2_mat": {
+     "n": 100,
+     "tb": 193.0,
+     "trung_vi": 187.7,
+     "lon_nhat": 290.4,
+     "nho_nhat": 170.0
+    }
+   }
+  },
+  "so_lan": 100,
+  "khung": "480x854",
+  "yunet_khung_day_du": {
+   "n": 100,
+   "tb": 40.8,
+   "trung_vi": 43.7,
+   "lon_nhat": 51.2,
+   "nho_nhat": 21.4
+  },
+  "yunet_1280x720": {
+   "n": 100,
+   "tb": 83.7,
+   "trung_vi": 88.4,
+   "lon_nhat": 130.9,
+   "nho_nhat": 51.3
+  },
+  "can_1_mat": {
+   "n": 100,
+   "tb": 0.1,
+   "trung_vi": 0.1,
+   "lon_nhat": 0.1,
+   "nho_nhat": 0.1
+  },
+  "chong_gia_mao_1_mat": {
+   "n": 100,
+   "tb": 8.6,
+   "trung_vi": 5.7,
+   "lon_nhat": 81.6,
+   "nho_nhat": 4.1
+  }
+ },
+ "luot": {}
+}

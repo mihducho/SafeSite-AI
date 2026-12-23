@@ -41,11 +41,15 @@ from app.services.nhan_dien import NhanDien
 log = logging.getLogger("uvicorn.error")  # in cung cho voi thong bao cua uvicorn
 
 
-def enroll_models(face_cfg: dict):
-    """Bo YuNet + SFace rieng cho dang ky khuon mat (vong lap cong dung bo khac)."""
+def enroll_models(face_cfg: dict, settings: dict | None = None):
+    """Bo YuNet + SFace (+ chong gia mao khi chong_gia_mao.bat) rieng cho dang ky khuon mat (vong lap cong dung bo khac)."""
     from src.face.face_detector import face_detector_from_settings
     from src.face.face_embedder import face_embedder_from_settings
-    return face_detector_from_settings(face_cfg), face_embedder_from_settings(face_cfg)
+    fd, emb = face_detector_from_settings(face_cfg), face_embedder_from_settings(face_cfg)
+    if settings is None:
+        return fd, emb
+    from src.face.anti_spoof import anti_spoof_from_settings
+    return fd, emb, anti_spoof_from_settings(settings)
 
 
 def install_exit_hook(loop: asyncio.AbstractEventLoop, on_exit):
@@ -84,7 +88,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     db = Database(cfg.database_url)
     nhan_dien = NhanDien(settings["face"])
     dang_ky = DangKyMat(settings, settings["paths"]["face_samples"], nhan_dien,
-                        face_models or (lambda: enroll_models(settings["face"])))
+                        face_models or (lambda: enroll_models(settings["face"], settings)))
     events = Broadcaster()
     gate = GateService(cfg, db, nhan_dien, events, settings["paths"]["check_images"], gate_models, reader_factory)
     run_gate = cfg.gate_enabled if start_gate is None else start_gate
@@ -121,6 +125,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
         log.info("SafeGate: CSDL %s", db.kind)
         await quet_mot_lan()
         with db.session() as s:
+            nhan_dien.dung_mariadb_vector(s)  # face.match_backend = mariadb_vector ma CSDL khac MariaDB: canh bao 1 lan
             if not s.scalar(select(func.count(User.id))):
                 log.warning("Chua co tai khoan quan tri: chay  .venv\\Scripts\\python.exe scripts\\seed_demo.py")
         if not cfg.secret_from_env:

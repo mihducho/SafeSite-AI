@@ -4,6 +4,7 @@ Tài liệu này mô tả **đúng những gì code làm** trên nhánh `main` (
 - **Đã cài** (Phần A backend): Q1–Q16 và Q21 (phép / giải trình).
 - **Cài trước một phần Q19**: chép giờ ca vào dòng công, để sửa ca không làm đổi số liệu ngày cũ (xem mục 5).
 - **Đợt 2, chưa làm**: Q17 (báo nhầm có tác dụng), Q18 (ngày lễ), phần "chỉ áp dụng từ ngày mai" của Q19, Q20 (Excel có màu, ô vắng).
+- **DA1 (23/12/2026, nhánh `do-an`)**: cổng chỉ khuôn mặt làm mặc định, chống giả mạo hai bước (đang tắt), điều kiện ghi công và câu thông báo mới ở mục 2; số đếm mới của Tổng quan ở mục 14.1.
 - Bản mô tả logic cũ (trước v2): xem lịch sử git của file này (commit `4f4697f`).
 
 Mọi ví dụ đều đã chạy thật bằng [scripts/kich_ban_cham_cong.py](../scripts/kich_ban_cham_cong.py):
@@ -23,8 +24,8 @@ Mỗi quy tắc ghi theo thứ tự: **Lời** · **Điều kiện / công thứ
 - **Phiên.** Mỗi lần vào **mở một phiên**, mỗi lần ra **đóng phiên đang mở** (bảng `attendance_segments`). Vào lại không còn xoá giờ ra.
 - **Dòng công.** Dòng `attendance` (một dòng mỗi công nhân mỗi ngày) chỉ là **bảng tổng hợp**, tính lại từ các phiên mỗi khi phiên hoặc phép của ngày đó thay đổi.
 - **Hướng của lượt.** Trong ngày công của lượt mà có phiên đang mở → **RA**, không có → **VÀO**.
-- **Ghi VÀO** cần đủ: nhận ra mặt, bảo hộ `DAT`, công nhân đang làm và đã đồng ý, thời điểm trong cửa sổ `[bắt đầu − 60 phút, kết thúc]`. Ngoài cửa sổ thì không ghi.
-- **Ghi RA** cần: nhận ra mặt, kết quả khác `NHIEU_NGUOI`. Không xét bảo hộ.
+- **Ghi VÀO** cần đủ: nhận ra mặt (không nghi giả mạo), kết quả lượt `KHONG_KIEM_TRA` (cổng chỉ khuôn mặt, mặc định từ DA1) hoặc bảo hộ `DAT` (chế độ cũ), công nhân đang làm và đã đồng ý, thời điểm trong cửa sổ `[bắt đầu − 60 phút, kết thúc]`. Ngoài cửa sổ thì không ghi.
+- **Ghi RA** cần: nhận ra mặt (không nghi giả mạo), kết quả khác `NHIEU_NGUOI`. Không xét bảo hộ.
 - **Chống trùng hai chiều.** Chưa đủ 10 phút (sửa được trên trang Cấu hình ca) kể từ lần ghi công gần nhất → `bo_qua_trung`.
 - **Thiếu giờ ra được lưu.** Tác vụ nền đánh dấu phiên mở quá hạn. Ngày có phiên thiếu giờ ra **không được tính ngày công** cho tới khi cán bộ xử lý.
 - **Trạng thái ngày.** Một hàm backend duy nhất cho bảng công ngày, tháng, Excel và API. Vắng, nghỉ tuần, chưa đến, ngoài thời gian làm việc đều do backend tính.
@@ -85,7 +86,32 @@ flowchart TD
 
 ## 2. Điều kiện ghi công và màu màn hình cổng
 
-**Code:** `cham_cong_tu_dong` (thứ tự xét: NHIEU_NGUOI → chống trùng → có phiên mở thì RA → cửa sổ vào → DAT → đang làm và đã đồng ý).
+Cổng có hai chế độ (`gate.che_do`, `DE_TAI_DO_AN.md` mục 6.1):
+- **`chi_khuon_mat` (mặc định từ 23/12/2026, DA1):** không chạy YOLO, không kiểm tra bảo hộ ở cổng (bảo hộ chuyển sang
+  giám sát phòng lab). Kết quả lượt là `KHONG_KIEM_TRA`, hoặc `NHIEU_NGUOI` theo luật nhiều mặt. Có thể bật chống giả mạo
+  (`chong_gia_mao.bat`, đang **tắt**: chỉ bật khi đo ở DA1 phần E đạt, xem mục 2.3).
+- **`khuon_mat_bao_ho` (chế độ cũ):** khuôn mặt + đồ bảo hộ, giữ nguyên như trước (mục 2.2). Thiếu khoá `gate.che_do`
+  trong `settings.yaml` thì chạy chế độ này.
+
+**Code:** `xu_ly_luot` (nhận diện, chống giả mạo) → `cham_cong_tu_dong` (thứ tự xét: NHIEU_NGUOI → chống trùng → có
+phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KHONG_KIEM_TRA` → đang làm và đã đồng ý → điều kiện vào làm).
+
+### 2.1. Cổng chỉ khuôn mặt (`chi_khuon_mat`)
+
+| Nhận diện | Không có phiên mở (VÀO) | Có phiên mở (RA) |
+|---|---|---|
+| `KHONG_THAY_MAT` / `KHONG_NHAN_RA` | `khong_ghi` (vàng) | `khong_ghi` (vàng) |
+| `DA_NHAN_RA`, kết quả `NHIEU_NGUOI` | `khong_ghi`, hướng rỗng (vàng) | `khong_ghi`, hướng rỗng (vàng) |
+| `DA_NHAN_RA`, kết quả `KHONG_KIEM_TRA` | trong cửa sổ → **`ghi_vao`**; ngoài cửa sổ → `khong_ghi`, lý do `ngoai_gio_vao` (vàng) | **`ghi_ra`** |
+| `NGHI_GIA_MAO` (lần đầu nghi giả mạo) | `khong_ghi`, lý do `chua_xac_thuc` (**vàng**) | `khong_ghi`, lý do `chua_xac_thuc` (vàng) |
+| `GIA_MAO` (nghi giả mạo lần hai liền nhau) | `khong_ghi`, lý do `gia_mao` (**đỏ**), lưu ảnh | `khong_ghi`, lý do `gia_mao` (đỏ): **không ghi ra** dù có phiên mở |
+
+- **Điều kiện vào làm** (`dieu_kien`, DA3 mới cài thật; DA1 luôn xanh): đỏ và `dieu_kien.che_do = chan` → `khong_ghi`, lý
+  do `khong_du_dieu_kien` (**đỏ**); `canh_bao` (mặc định) → vẫn ghi vào.
+- Chống giả mạo chưa đủ `chong_gia_mao.so_khung_toi_thieu` khung (ví dụ mặt chỉ thấy 1–2 khung): không chắc thì không
+  ghi công. Lượt coi như `KHONG_THAY_MAT`, vàng, mời nhìn thẳng camera.
+
+### 2.2. Cổng khuôn mặt + bảo hộ (`khuon_mat_bao_ho`, chế độ cũ)
 
 | Nhận diện | Kết quả bảo hộ | Không có phiên mở (VÀO) | Có phiên mở (RA) |
 |---|---|---|---|
@@ -96,14 +122,31 @@ flowchart TD
 | `DA_NHAN_RA` | `KHONG_XAC_DINH` | `khong_ghi` (vàng "mời đứng yên"); ngoài cửa sổ → `ngoai_gio_vao` | **`ghi_ra`** |
 | `DA_NHAN_RA` | `KHONG_CO_NGUOI` | `khong_ghi` (vàng "mời đứng vào vị trí") | **`ghi_ra`** (Q4) |
 
-Mọi trường hợp đã nhận ra mặt và khác `NHIEU_NGUOI`: nếu chưa đủ `phut_chong_trung` kể từ lần ghi công gần nhất → **`bo_qua_trung`** (xanh) trước mọi xét khác.
+Ở cả hai chế độ: đã nhận ra mặt và khác `NHIEU_NGUOI`, nếu chưa đủ `phut_chong_trung` kể từ lần ghi công gần nhất →
+**`bo_qua_trung`** (xanh) trước mọi xét khác.
+
+### 2.3. Chống giả mạo hai bước (cổng chỉ khuôn mặt, khi `chong_gia_mao.bat`)
+
+- Mỗi lượt: MiniFASNet V2 (cắt 2,7) và V1SE (cắt 4,0) chấm điểm "thật" từng khung, cộng xác suất hai mô hình rồi chia 2;
+  lấy trung bình trên ít nhất `so_khung_toi_thieu` (4) khung. Trung bình < `nguong_that` → nghi giả mạo.
+- **Lần đầu** nghi giả mạo: `face_status = NGHI_GIA_MAO`, lý do `chua_xac_thuc`, **vàng**, mời nhìn thẳng camera; không
+  ghi công, chưa coi là giả mạo.
+- **Lượt nghi giả mạo ngay sau một lượt nghi giả mạo ở cùng cổng, cách không quá `thu_lai_giay` (30) giây:**
+  `face_status = GIA_MAO`, lý do `gia_mao`, **đỏ**, lưu ảnh; không ghi vào, không ghi ra. Một lượt bình thường xen giữa,
+  hoặc quá 30 giây, thì tính lại từ lần đầu.
+- Lượt nghi giả mạo không gắn công nhân (`worker_id` rỗng). Người giống nhất chỉ ghi vào chi tiết lượt để cán bộ xem,
+  kèm ghi chú "chỉ để tham khảo, không ghi công".
+- Chỉ bật mặc định khi đo ở DA1 phần E đạt: người thật bị chặn nhầm ≤ 5 % sau lần thử lại (`docs/VIEC_TREO.md`).
+
+### 2.4. Màu và câu thông báo
 
 **Hàm phân loại màu dùng chung** (`phan_loai_luot`, Q14):
+- lý do `gia_mao` hoặc `khong_du_dieu_kien` → **đỏ**; lý do `chua_xac_thuc` → **vàng**;
 - `ghi_vao`, `ghi_ra`, `bo_qua_trung` → **xanh**;
-- đã nhận ra + `KHONG_DAT` + không có lý do khác → **đỏ**;
+- đã nhận ra + `KHONG_DAT` + không có lý do khác → **đỏ** (chỉ có ở chế độ cũ);
 - còn lại → **vàng**.
 
-**Câu thông báo** (`thong_bao_cong`):
+**Câu thông báo** (`thong_bao_cong`). Ở cổng chỉ khuôn mặt không câu nào nói về mũ, áo.
 
 | Trường hợp | Câu |
 |---|---|
@@ -114,11 +157,20 @@ Mọi trường hợp đã nhận ra mặt và khác `NHIEU_NGUOI`: nếu chưa 
 | Trùng | "{tên}: đã ghi giờ vào HH:MM, không ghi lặp" hoặc "…đã ghi giờ ra HH:MM…" |
 | Trước cửa sổ vào | "Chưa đến giờ vào ca (từ 06:00)" |
 | Sau cửa sổ vào | "Đã hết giờ vào ca hôm nay" |
-| Không đạt (lượt vào) | "{tên}: thiếu mũ bảo hộ, …. Chưa ghi công" |
-| Nhiều người / không có người / không nhận ra / không xác định | như bản cũ |
+| Nghi giả mạo lần đầu (vàng) | "Chưa xác thực được khuôn mặt, mời nhìn thẳng camera" |
+| Giả mạo (đỏ) | "Không xác thực được khuôn mặt. Mời gặp cán bộ" |
+| Hồ sơ an toàn chưa đủ, chế độ chặn (đỏ) | "{tên}: hồ sơ an toàn chưa đủ, mời gặp cán bộ. Chưa ghi công" (không nêu chi tiết sức khoẻ) |
+| Không đạt bảo hộ, lượt vào (chỉ chế độ cũ) | "{tên}: thiếu mũ bảo hộ, …. Chưa ghi công" |
+| Nhiều người | "Mời từng người một" |
+| Không có người | "Mời đứng vào vị trí, nhìn vào camera" |
+| Không thấy mặt / không nhận ra | "Chưa nhận diện được, mời nhìn thẳng camera" |
+| Không xác định (chế độ cũ) | "{tên}: mời đứng yên để kiểm tra lại" |
 
-- **Test:** T6, T12, T13, T16, P1, P3, P4, `ThongBaoTest` (10 trường hợp).
-- **Ví dụ:** [KB 15–17], [KB 31], [KB 33].
+- Màn hình cổng hiện cả **dòng phụ** `thong_bao_phu`. Ảnh chụp của lượt vừa xong chỉ hiện trong ô kết quả; danh sách hoạt
+  động gần nhất không hiện ảnh; không bao giờ hiện ảnh mặt mẫu đăng ký.
+- **Test:** T6, T12, T13, T16, P1, P3, P4, `ThongBaoTest` (10 trường hợp); cổng chỉ khuôn mặt: K7–K10 và
+  `test_gia_mao_hai_buoc_*` trong `tests/test_cong_nhanh.py`.
+- **Ví dụ:** [KB 15–17], [KB 31], [KB 33] (chế độ cũ).
 
 ---
 
@@ -132,7 +184,7 @@ Mọi trường hợp đã nhận ra mặt và khác `NHIEU_NGUOI`: nếu chưa 
 ### 3.2. Ghi VÀO (Q3)
 - **Lời:** cần đủ bốn điều kiện:
   1. đã nhận ra mặt;
-  2. bảo hộ `DAT`;
+  2. kết quả lượt `KHONG_KIEM_TRA` (cổng chỉ khuôn mặt) hoặc bảo hộ `DAT` (chế độ cũ);
   3. công nhân đang làm và đã đồng ý;
   4. `bắt đầu ca − cho vào sớm ≤ t ≤ kết thúc ca` (tính cả hai biên, tới giây).
 - Ngoài cửa sổ: `khong_ghi`, `ppe_checks.action_reason = "ngoai_gio_vao"`, màn hình vàng, **không tạo dòng công**.
@@ -148,6 +200,7 @@ Mọi trường hợp đã nhận ra mặt và khác `NHIEU_NGUOI`: nếu chưa 
 ### 3.4. Ghi RA (Q4)
 - **Lời:** đóng phiên đang mở: `ra_at = t`, `nguon_ra = tu_dong`, `trang_thai = dong`.
 - **Không xét bảo hộ**: `KHONG_DAT`, `KHONG_XAC_DINH`, `KHONG_CO_NGUOI` đều ghi ra; chỉ `NHIEU_NGUOI` thì không.
+- Lượt `NGHI_GIA_MAO` / `GIA_MAO` không ghi ra (mục 2.3).
 - **Test:** T16, `test_ra_ghi_gio_ra_khong_can_bao_ho`.
 
 ### 3.5. Chống trùng hai chiều (Q5)
@@ -393,8 +446,11 @@ Test: `test_xac_nhan_khong_phep_roi_khoi_danh_sach`, V6, V7, V9, V11. **Ví dụ
 | `dang_co_mat` | công nhân có **phiên `mo`** hôm nay |
 | `so_luot` | mọi lượt hôm nay |
 | `luot_dat` | lượt `ghi_vao` hôm nay (lựa chọn C7) |
-| `luot_khong_dat` | lượt **màn hình đỏ** (`phan_loai_luot`): lượt VÀO của người đã nhận ra bị `KHONG_DAT`, trong cửa sổ vào |
-| `ty_le_dat` | `luot_dat / (luot_dat + luot_khong_dat)`, làm tròn 3 chữ số |
+| `luot_khong_dat` | chỉ ở chế độ cũ (cổng chỉ khuôn mặt: `null`): lượt **màn hình đỏ** vì thiếu bảo hộ, tức lượt VÀO của người đã nhận ra bị `KHONG_DAT`, trong cửa sổ vào. Không gộp giả mạo và không đủ điều kiện |
+| `ty_le_dat` | `luot_dat / (luot_dat + luot_khong_dat)`, làm tròn 3 chữ số; cổng chỉ khuôn mặt: `null` |
+| `nghi_gia_mao`, `chua_xac_thuc` (DA1) | số lượt `GIA_MAO` (đỏ) và số lượt nghi giả mạo lần đầu phải thử lại (vàng) |
+| `khong_du_dieu_kien` (DA1) | số lượt bị chặn vì hồ sơ an toàn chưa đủ |
+| `che_do` (DA1) | chế độ cổng, để giao diện chọn thẻ |
 | `viec_can_xu_ly` (mới) | số mục Việc cần xử lý |
 | `luot_theo_gio` | mỗi giờ: `dat` / `khong_dat` / `khac` (theo kết quả bảo hộ, như cũ) + **mới** `xanh` / `do` / `vang` (theo màu màn hình) |
 

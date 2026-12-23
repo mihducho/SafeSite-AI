@@ -1,0 +1,107 @@
+{
+ "bat_dau": "2026-12-22 22:23:04",
+ "lenh": "python scripts/do_cong_nhanh.py --tat-ca --chi-do-buoc",
+ "may": {
+  "he_dieu_hanh": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.7",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "so_nhan_logic": 8,
+  "ram_gb": "15.73"
+ },
+ "cong_nhanh": {
+  "trigger_frames": 2,
+  "thoi_gian_toi_da_s": 0.8,
+  "so_khung_toi_da": 5,
+  "so_khung_nhan_dang": 2,
+  "dung_som": true,
+  "cooldown_seconds": 3
+ },
+ "chong_gia_mao": true,
+ "threads": 4,
+ "opencv_threads": 4,
+ "dung_yen": false,
+ "buoc": {
+  "nguon_anh": "ảnh mẫu đã lưu",
+  "nhan_dang": {
+   "SFace (OpenCV)": {
+    "mot_mat": {
+     "n": 50,
+     "tb": 12.4,
+     "trung_vi": 12.4,
+     "lon_nhat": 14.7,
+     "nho_nhat": 9.7
+    },
+    "lo_2_mat": {
+     "n": 50,
+     "tb": 26.3,
+     "trung_vi": 26.5,
+     "lon_nhat": 31.2,
+     "nho_nhat": 21.5
+    }
+   },
+   "AuraFace + ONNX Runtime": {
+    "mot_mat": {
+     "n": 50,
+     "tb": 109.7,
+     "trung_vi": 112.1,
+     "lon_nhat": 138.8,
+     "nho_nhat": 84.4
+    },
+    "lo_2_mat": {
+     "n": 50,
+     "tb": 222.5,
+     "trung_vi": 223.5,
+     "lon_nhat": 245.4,
+     "nho_nhat": 185.9
+    }
+   },
+   "AuraFace + OpenVINO": {
+    "mot_mat": {
+     "n": 50,
+     "tb": 85.7,
+     "trung_vi": 80.1,
+     "lon_nhat": 137.8,
+     "nho_nhat": 72.0
+    },
+    "lo_2_mat": {
+     "n": 50,
+     "tb": 160.8,
+     "trung_vi": 157.7,
+     "lon_nhat": 208.0,
+     "nho_nhat": 143.0
+    }
+   }
+  },
+  "so_lan": 50,
+  "khung": "480x854",
+  "yunet_khung_day_du": {
+   "n": 50,
+   "tb": 19.4,
+   "trung_vi": 18.9,
+   "lon_nhat": 26.9,
+   "nho_nhat": 17.0
+  },
+  "yunet_1280x720": {
+   "n": 50,
+   "tb": 46.9,
+   "trung_vi": 45.3,
+   "lon_nhat": 70.8,
+   "nho_nhat": 41.2
+  },
+  "can_1_mat": {
+   "n": 50,
+   "tb": 0.0,
+   "trung_vi": 0.0,
+   "lon_nhat": 0.1,
+   "nho_nhat": 0.0
+  },
+  "chong_gia_mao_1_mat": {
+   "n": 50,
+   "tb": 1.9,
+   "trung_vi": 1.8,
+   "lon_nhat": 2.5,
+   "nho_nhat": 1.5
+  }
+ },
+ "luot": {}
+}

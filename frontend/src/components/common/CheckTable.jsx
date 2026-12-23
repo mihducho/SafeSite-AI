@@ -47,7 +47,8 @@ export default function CheckTable({ ds, loading, onOpen, onManual, dayTotals, e
               <span className="person__name">{c.cong_nhan.ten}</span>
               <span className="person__sub">{[c.cong_nhan.ma, nd].filter(Boolean).join(' · ')}</span>
             </div>
-          ) : <span className="text-warn" style={{ fontWeight: 600 }}>{(MAT[c.trang_thai_mat] ?? ['Không nhận ra'])[0]}</span>}
+          ) : <span className={MAT[c.trang_thai_mat]?.[1] === 'bad' ? 'text-bad' : 'text-warn'} style={{ fontWeight: 600 }}>
+            {(MAT[c.trang_thai_mat] ?? ['Không nhận ra'])[0]}</span>}
         </td>
         <td>
           <StatusBadge map={KET_QUA} value={c.ket_qua} />

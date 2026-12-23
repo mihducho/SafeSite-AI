@@ -14,7 +14,8 @@ from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, 
 from app.services import tinh_cong as tc
 from app.services.cham_cong import (GHI_VAO, XAC_NHAN_VANG, ca_mac_dinh, cua_so_vang, gio_ca_ngay, gio_phut, khoang_ngay,
                                     mui_gio, ngay_cong, phep_cua_ngay, tinh_tu_du_lieu)
-from app.services.luot import DO, VANG, XANH, phan_loai_luot
+from app.services.dieu_kien import KHONG_DU_DIEU_KIEN
+from app.services.luot import DO, LY_DO_CHUA_XAC_THUC, LY_DO_GIA_MAO, VANG, XANH, phan_loai_luot
 from app.services.phep import TEN_LOAI, mo_ta
 from src.checkpoint.evaluate import DAT, KHONG_DAT
 
@@ -312,9 +313,13 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime) -> list[dict]:
     return sorted(out, key=lambda x: (x["ngay"], x["ma"], x["loai"]), reverse=True)
 
 
-def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10) -> dict:
+def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10, che_do: str = "khuon_mat_bao_ho") -> dict:
     """So cong nhan, da vao, dang co mat (kem danh sach), luot dat / khong dat, ti le dat, so luot theo gio, Viec can
-    xu ly, luot moi nhat. Mau moi luot: phan_loai_luot (giong man hinh cong)."""
+    xu ly, luot moi nhat. Mau moi luot: phan_loai_luot (giong man hinh cong).
+    DA1 (quyet dinh 22/12/2026): luot do vi nghi gia mao (gia_mao) va vi khong du dieu kien vao lam (khong_du_dieu_kien)
+    KHONG gop vao "luot khong dat": dem rieng nghi_gia_mao, khong_du_dieu_kien (va chua_xac_thuc = luot nghi gia mao
+    dau tien, mau vang, cho thu lai). "Khong dat bao ho" (luot_khong_dat, ty_le_dat) chi tinh o che do cong cu
+    khuon_mat_bao_ho; che do chi_khuon_mat tra None."""
     tz = mui_gio(att_cfg)
     today = ngay_cong(now, tz)
     start, end = khoang_ngay(today, tz)
@@ -323,6 +328,7 @@ def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10) -> di
     present = sorted((a for a in came if any(s.trang_thai == tc.MO for s in a.segments)), key=lambda a: a.check_in)
     theo_gio = [{"gio": h, "dat": 0, "khong_dat": 0, "khac": 0, XANH: 0, DO: 0, VANG: 0} for h in range(24)]
     so_luot = luot_dat = luot_khong_dat = 0
+    dem_ly_do = {LY_DO_GIA_MAO: 0, LY_DO_CHUA_XAC_THUC: 0, KHONG_DU_DIEU_KIEN: 0}
     for t, kq, wid, action, reason in db.execute(
             select(PpeCheck.checked_at, PpeCheck.result, PpeCheck.worker_id, PpeCheck.action, PpeCheck.action_reason)
             .where(PpeCheck.checked_at >= start, PpeCheck.checked_at < end)).all():
@@ -332,7 +338,10 @@ def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10) -> di
         o[mau] += 1
         so_luot += 1
         luot_dat += action == GHI_VAO
-        luot_khong_dat += mau == DO
+        luot_khong_dat += mau == DO and reason not in dem_ly_do  # do vi thieu bao ho
+        if reason in dem_ly_do:
+            dem_ly_do[reason] += 1
+    bao_ho = che_do != "chi_khuon_mat"
     return {
         "ngay": today.isoformat(),
         "so_cong_nhan": db.scalar(select(func.count(Worker.id)).where(Worker.status == DANG_LAM)) or 0,
@@ -340,9 +349,14 @@ def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10) -> di
         "dang_co_mat": len({a.worker_id for a in present}),
         "so_luot": so_luot,
         # luot VAO da ghi gio vao / luot VAO cua nguoi da nhan ra bi KHONG_DAT (mau do tren man hinh cong)
+        "che_do": che_do,
         "luot_dat": luot_dat,
-        "luot_khong_dat": luot_khong_dat,
-        "ty_le_dat": round(luot_dat / (luot_dat + luot_khong_dat), 3) if luot_dat + luot_khong_dat else None,
+        "luot_khong_dat": luot_khong_dat if bao_ho else None,
+        "ty_le_dat": (round(luot_dat / (luot_dat + luot_khong_dat), 3) if luot_dat + luot_khong_dat else None) if bao_ho
+        else None,
+        "nghi_gia_mao": dem_ly_do[LY_DO_GIA_MAO],              # do: nghi gia mao 2 luot lien tiep
+        "chua_xac_thuc": dem_ly_do[LY_DO_CHUA_XAC_THUC],       # vang: luot nghi gia mao dau tien, cho thu lai
+        "khong_du_dieu_kien": dem_ly_do[KHONG_DU_DIEU_KIEN],   # do: ho so an toan chua du
         "viec_can_xu_ly": len(viec_can_xu_ly(db, att_cfg, now)),
         "dang_co_mat_ds": [{"worker_id": a.worker_id, "ma": a.worker.code, "ho_ten": a.worker.full_name,
                             "to_doi": a.worker.team.name if a.worker.team else None,

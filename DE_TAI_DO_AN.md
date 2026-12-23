@@ -26,7 +26,7 @@ Ba trụ cột của bản đại tu:
 ## 2. Phạm vi
 
 ### 2.1. Bắt buộc
-- Cổng chế độ **chỉ khuôn mặt** (mục 6.1), chống giả mạo bằng MiniFASNet, nhận dạng AuraFace, so khớp có ngưỡng và khoảng cách với người thứ hai, đo được thời gian từ lúc thấy mặt đến lúc có kết quả.
+- Cổng chế độ **chỉ khuôn mặt** (mục 6.1), chống giả mạo bằng MiniFASNet, nhận dạng SFace (AuraFace là bộ nhận dạng tuỳ chọn; chọn theo số đo DA1, mục 13 ngày 2026-12-23), so khớp có ngưỡng và khoảng cách với người thứ hai, đo được thời gian từ lúc thấy mặt đến lúc có kết quả.
 - Phân quyền 6 vai trò (mục 5), quản lý tài khoản, **duyệt phép**.
 - Hồ sơ an toàn: nhà thầu, chứng chỉ / huấn luyện, khám sức khoẻ, hợp đồng; **điều kiện vào làm** xanh / vàng / đỏ dùng ở cổng.
 - Nhiều ca, phân ca theo tổ và cá nhân, ca qua đêm, ngày lễ, **đăng ký và duyệt tăng ca** có kiểm tra giới hạn luật.
@@ -61,9 +61,9 @@ chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ c
 |---|---|---|---|
 | Cổng | YOLO11s + YuNet + SFace mỗi lượt 1,5 giây | `gate.che_do: chi_khuon_mat`: **không chạy YOLO ở cổng** | Chế độ cũ `khuon_mat_bao_ho` giữ nguyên để so sánh, test cũ vẫn chạy |
 | Tìm mặt | YuNet | **Giữ YuNet** | MIT, nhanh trên CPU |
-| Nhận dạng | SFace 128 chiều | **AuraFace v1** (ResNet100, 512 chiều, Apache-2.0) chạy bằng ONNX Runtime hoặc OpenVINO | Đầu vào là ảnh 112×112 đã căn bằng `alignCrop` hiện có. SFace giữ làm dự phòng và để so sánh |
+| Nhận dạng | SFace 128 chiều | **Giữ SFace 128 chiều** làm mặc định; ở cổng lật ngang ảnh của lượt (`face.lat_ngang_cong`). **AuraFace v1** (ResNet100, 512 chiều, Apache-2.0) là bộ nhận dạng tuỳ chọn (`face.recognizer: auraface`), chạy bằng **OpenVINO** nếu được chọn | Chọn theo số đo DA1 (mục 13, 2026-12-23): trên LFW và dữ liệu dự án AuraFace không hơn SFace mà tốn gấp 5–6 lần thời gian nhận dạng. Đầu vào là ảnh 112×112 đã căn bằng `alignCrop` hiện có |
 | So sánh thêm | — | InsightFace `buffalo_l` **chỉ chạy trong script thực nghiệm** | Giấy phép phi thương mại: không đưa vào ứng dụng, không đưa vào `requirements.txt` |
-| Chống giả mạo | Không có | **MiniFASNet V2** (Apache-2.0), ONNX | Bắt ảnh in, màn hình, video phát lại; mặt nạ 3D cao cấp có thể lọt (ghi là hạn chế) |
+| Chống giả mạo | Không có | **MiniFASNet V2 + V1SE** (Apache-2.0), ONNX: cộng xác suất hai mô hình rồi chia 2, như repo gốc. **Xử lý hai bước** (mục 6.1 điểm 4) | Bắt ảnh in, màn hình, video phát lại; mặt nạ 3D cao cấp có thể lọt (ghi là hạn chế). `chong_gia_mao.bat` **chỉ bật mặc định khi người thật bị chặn nhầm ≤ 5 % sau lần thử lại** (đo ở DA1 phần E) |
 | Lưu vector | `face_samples.embedding` BLOB | Giữ BLOB làm **nguồn chính**, thêm cột phiên bản mô hình; **trên MariaDB** thêm bảng `mau_mat_vector` cột `VECTOR(512)` + `VECTOR INDEX` (cosine) | Hai cách so khớp `bo_nho` / `mariadb_vector`, test chứng minh cho cùng kết quả |
 | Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s** huấn luyện lại cùng dataset; chọn YOLO26s hay YOLO11s theo số đo | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
 | Theo dõi người | Không (cổng) | **ByteTrack / BoT-SORT** của Ultralytics, chỉ theo dõi lớp người | Khác `DE_TAI.md` cũ vì phòng lab có nhiều người đi lại |
@@ -113,10 +113,11 @@ Người tạo phép có quyền duyệt thì phép được duyệt ngay (giữ
 2. **Lượt:** trong tối đa `cong_nhanh.thoi_gian_toi_da_s`, lấy tối đa `cong_nhanh.so_khung_toi_da` khung. Mỗi khung: YuNet khung đầy đủ; **mặt chính** = mặt rộng nhất có tâm trong khoảng x của vùng và rộng ≥ `face.min_face_px`; đếm mặt cho luật nhiều người (giữ `count_faces_in_zone`); điểm chất lượng; **chống giả mạo** trên mặt chính.
    Đủ `cong_nhanh.so_khung_nhan_dang` khung tốt và chống giả mạo đã kết luận → **kết thúc sớm**.
 3. **Nhận dạng** chỉ trên `so_khung_nhan_dang` khung tốt nhất (AuraFace tốn thời gian nhất).
-4. **Kết quả lượt:** `ppe_checks.result = KHONG_KIEM_TRA` (mới), hoặc `NHIEU_NGUOI` theo luật nhiều mặt. Điểm "thật" trung bình < `chong_gia_mao.nguong_that` →
-   `face_status = GIA_MAO` (mới), **không ghi công**, màn hình đỏ "Không xác thực được khuôn mặt. Mời gặp cán bộ", ảnh lưu để xem lại.
-5. **Ghi VÀO** cần: đã nhận ra; không `GIA_MAO`; `result` là `DAT` **hoặc** `KHONG_KIEM_TRA`; đang làm và đã đồng ý; trong cửa sổ vào (theo ca của ngày, mục 6.5);
-   **điều kiện vào làm** không đỏ, hoặc đỏ nhưng `dieu_kien.che_do = canh_bao` (mục 6.3). Ghi RA giữ quy tắc cũ, thêm: `GIA_MAO` không ghi ra.
+4. **Kết quả lượt:** `ppe_checks.result = KHONG_KIEM_TRA` (mới), hoặc `NHIEU_NGUOI` theo luật nhiều mặt. Chống giả mạo **hai bước** khi điểm "thật" trung bình < `chong_gia_mao.nguong_that`:
+   - **Lần đầu:** `face_status = NGHI_GIA_MAO` (mới), **không ghi công**, màn hình **vàng** "Chưa xác thực được khuôn mặt, mời nhìn thẳng camera"; chưa coi là giả mạo.
+   - **Hai lượt nghi giả mạo liên tiếp ở cùng cổng trong `chong_gia_mao.thu_lai_giay` (30 giây):** `face_status = GIA_MAO` (mới), **không ghi công**, màn hình **đỏ** "Không xác thực được khuôn mặt. Mời gặp cán bộ", ảnh lưu để xem lại. Một lượt bình thường xen giữa hoặc quá 30 giây thì tính lại từ lần đầu.
+5. **Ghi VÀO** cần: đã nhận ra; không `NGHI_GIA_MAO` / `GIA_MAO`; `result` là `DAT` **hoặc** `KHONG_KIEM_TRA`; đang làm và đã đồng ý; trong cửa sổ vào (theo ca của ngày, mục 6.5);
+   **điều kiện vào làm** không đỏ, hoặc đỏ nhưng `dieu_kien.che_do = canh_bao` (mục 6.3). Ghi RA giữ quy tắc cũ, thêm: `NGHI_GIA_MAO` / `GIA_MAO` không ghi ra.
 6. Màn hình cổng: tên, mã, giờ, câu ngắn, đọc bằng giọng `vi-VN`; **không hiện ảnh mặt mẫu đăng ký** (dữ liệu sinh trắc); ảnh chụp của lượt vừa xong được hiện trong lúc hiện kết quả. Không còn hướng dẫn đội mũ, mặc áo.
 7. **Mục tiêu:** từ lúc thấy mặt đến lúc có kết quả **khoảng 1 giây** trên laptop; đo bằng `detail.tu_luc_thay_mat_ms` như hiện nay.
 
@@ -379,3 +380,25 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 13–17. Đồng ý như đề xuất trong báo cáo DA0 (tên bảng theo mục 7; thêm `camera.backend`, mặc định MSMF; 10 lượt chỉ là mốc, đánh giá chính thức ở DA8; thứ tự cột theo CSDL thật; bộ báo cáo 02/11 để nguyên tới DA8).
 - `reportlab`: dùng bản không đòi nâng Pillow (4.5.1 theo kiểm kê DA0).
 - Mốc trước đại tu: chế độ cổng cũ, 10 lượt bằng webcam laptop, thấy mặt → kết quả trung bình 1816 ms; lúc kiểm tra dùng khoảng 5,2 nhân CPU (94% cả máy). Đây là lý do phải bỏ YOLO ở cổng để còn CPU cho giám sát.
+
+**2026-12-23 (DA1, quyết định sau báo cáo C.5; số liệu gốc ở `docs/bao_cao/ket_qua_goc/`):**
+1. **Nhận dạng: giữ SFace làm mặc định**, thay dòng "Đổi lõi: AuraFace" ngày 2026-12-22. AuraFace v1 là bộ nhận dạng tuỳ chọn (`face.recognizer: auraface`), chạy bằng **OpenVINO** nếu được chọn. Lý do (báo cáo `bao_cao_c5_da1_20261222.md`):
+   - LFW 6.000 cặp, tìm mặt YuNet và căn `alignCrop` như ở cổng, không lật: SFace 99,32 %, AuraFace 99,18 %; có lật: 99,42 % và 99,40 % (công bố 99,40 % và 99,65 %). Ở ngưỡng không nhận nhầm người lạ (TAR @ FAR 0): 97,5 % và 96,6 %. d' trên LFW: 5,53 và 5,34. Tệp: `lfw/20261223_004452_danh_gia_lfw.md`; thử kênh BGR: `lfw/20261223_010045_danh_gia_lfw.md`.
+   - Dữ liệu dự án (24 ảnh mẫu của 4 công nhân, 102 ảnh cắt từ video `cong_gia_v1`): d' SFace 5,83, AuraFace 4,05. Tệp: `kiem_tra_auraface_20261222.md`, `kiem_tra_auraface_20261223.md`.
+   - Thời gian nhận dạng 1 mặt: SFace 13,2 ms, AuraFace + OpenVINO 74,7 ms, AuraFace + ONNX Runtime 106,5 ms. Từ lúc thấy mặt tới lúc có vector (20 lượt mỗi tổ hợp): 285, 440, 466 ms; CPU khi kiểm tra 17 % và 33 % cả máy. Tệp: `do_cong_nhanh/20261222_233142_do_cong_nhanh.md`, `../do_truc_tiep/20261222_233445_do_truc_tiep.md`.
+2. **w600k_r50 (InsightFace `buffalo_l`) chỉ để đánh giá:** tải riêng tệp nhận dạng, dùng chung bộ bọc ONNX với AuraFace, không cài gói `insightface`; cấu hình ứng dụng không chọn được (giấy phép phi thương mại). LFW 99,85 % (công bố 99,83 %), d' LFW 7,76, d' dữ liệu dự án 8,28. Tệp: `lfw/20261223_133735_danh_gia_lfw.md`, `kiem_tra_auraface_20261223.md`.
+3. **Lật ngang ảnh của lượt cho SFace ở cổng: giữ** (`face.lat_ngang_cong: true`). Vector của lượt = chuẩn hoá(v(ảnh) + v(ảnh lật)); mẫu đăng ký giữ vector cũ. d' dữ liệu dự án 5,83 → 5,90; LFW 99,32 % → 99,45 %. Thời gian tăng 21,5 ms mỗi mặt (`do_cong_nhanh/20261223_134011_do_cong_nhanh.md`; lần đo khác lúc máy bận hơn: 32,3 ms), khoảng 65–97 ms mỗi lượt 3 mặt.
+4. **Số khung:** `cong_nhanh.so_khung_nhan_dang` 3, `chong_gia_mao.so_khung_toi_thieu` 4, `cong_nhanh.so_khung_toi_da` 6.
+5. **Chống giả mạo:**
+   - Ghép MiniFASNet V2 (cắt 2,7) và V1SE (cắt 4,0) như repo gốc: cộng xác suất hai mô hình rồi chia 2. Tốn thêm khoảng 3 ms mỗi khung. Nguồn, giấy phép: `weights/NGUON_MO_HINH.md`.
+   - Xử lý hai bước. Lượt đầu nghi giả mạo: màu vàng "Chưa xác thực được khuôn mặt, mời nhìn thẳng camera", không ghi công, `face_status = NGHI_GIA_MAO`, lý do `chua_xac_thuc`. Lượt nghi giả mạo ngay sau một lượt nghi giả mạo **ở cùng cổng** trong `chong_gia_mao.thu_lai_giay` (30 giây): đỏ, `GIA_MAO`, lưu ảnh, không ghi công. Thay mục 6.1 điểm 4 (một bước).
+   - Phần E đo lại: ≥ 30 lượt thật và ≥ 30 lần tấn công chia theo kiểu (ảnh điện thoại sát camera, ảnh điện thoại ở khoảng cách thường, ảnh in, video phát lại); báo chặn nhầm người thật (lần đầu và sau thử lại) và tỷ lệ lọt theo từng kiểu, theo ngưỡng. **Chỉ bật mặc định khi người thật bị chặn nhầm ≤ 5 % sau lần thử lại**; không đạt thì báo số để quyết.
+6. **Thẻ Tổng quan:** "Nghi giả mạo" và "Không đủ điều kiện" là số riêng, không gộp vào "lượt không đạt"; "Không đạt bảo hộ" chỉ tính ở chế độ cổng cũ.
+7. **Bảng `mau_mat_vector` (MariaDB):** một cột `VECTOR(512)` cho mọi mô hình; vector SFace 128 chiều thêm số 0 cho đủ 512 (cosine không đổi), cột `model_version` để chỉ so trong cùng mô hình. Mặc định `face.match_backend: bo_nho`: đo K15 (30 người × 5 mẫu) `bo_nho` khoảng 3 ms, `mariadb_vector` 38–88 ms mỗi lượt. `mariadb_vector` lấy ứng viên bằng `VECTOR INDEX` (HNSW, gần đúng) rồi tính lại điểm chính xác.
+8. Mục 4 dòng "Chống giả mạo" và mục 6.1 điểm 4 đã sửa theo điểm 5 (sau khi DA1 được duyệt).
+
+**2026-12-23 (DA1 được duyệt):**
+1. `gate.che_do: chi_khuon_mat` là mặc định trong `configs/settings.yaml`; thiếu khoá thì vẫn chạy chế độ cũ. `chong_gia_mao.bat` vẫn `false` cho tới khi phần E đạt.
+2. Ngưỡng SFace giữ 0,40 / 0,05. Đề xuất 0,43 / 0,10 / độ nét 282 (`hieu_chinh_nguong_sface_20261223.md`, 4 người, 24 mẫu) **chưa áp dụng**; hiệu chỉnh lại khi có ≥ 8–10 người đăng ký đủ 5 mẫu.
+3. w600k_r50: đo thêm trên dữ liệu dự án (bổ sung báo cáo C.5), **chưa đưa vào ứng dụng**.
+4. Việc còn treo của DA1 ghi ở `docs/VIEC_TREO.md`.

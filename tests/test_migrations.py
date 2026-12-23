@@ -27,6 +27,7 @@ from sqlalchemy import inspect, text  # noqa: E402
 
 from app.config import AppConfig  # noqa: E402
 from app.db import Base, Database  # noqa: E402
+from app.models import BANG_VECTOR  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.phien_ban_csdl import (BANG_PHIEN_BAN, PhienBanCsdlError, danh_dau, ha_cap, head,  # noqa: E402
                                 kiem_tra_phien_ban, nang_cap, phien_ban_hien_tai, tao_bang_moi, xoa_bang_phien_ban)
@@ -35,7 +36,8 @@ CAU_TU_CHOI = "cần chạy alembic upgrade head (nhớ sao lưu trước)"
 
 
 def bang_ung_dung(engine) -> set[str]:
-    return set(inspect(engine).get_table_names()) - {BANG_PHIEN_BAN}
+    # DA1: bo bang chi co tren MariaDB (mau_mat_vector, khong nam trong Base.metadata); kiem rieng o K19
+    return set(inspect(engine).get_table_names()) - {BANG_PHIEN_BAN, BANG_VECTOR}
 
 
 def cot_cho_phep_null(engine) -> dict:

@@ -1,0 +1,488 @@
+{
+ "thoi_diem": "2026-12-23T13:53:35",
+ "mo_hinh": "sface",
+ "phien_ban": "sface_2021dec",
+ "dim": 128,
+ "so_cong_nhan": 4,
+ "so_mau": 24,
+ "so_cap_cung": 63,
+ "so_cap_khac": 213,
+ "so_luot_bo_mot_mau": 24,
+ "anh_thu": null,
+ "so_luot_anh_thu_quen": 0,
+ "so_anh_nguoi_la": 0,
+ "cao_nhat_khac_nguoi": 0.39198946952819824,
+ "de_xuat_nguong": 0.43,
+ "khong_nhan_ra_tai_de_xuat": 0.0,
+ "chan_vi_khoang_cach": {
+  "0.02": 0.0,
+  "0.03": 0.0,
+  "0.04": 0.0,
+  "0.05": 0.0,
+  "0.06": 0.0,
+  "0.07": 0.0,
+  "0.08": 0.0,
+  "0.09": 0.0,
+  "0.1": 0.0
+ },
+ "de_xuat_khoang_cach": 0.1,
+ "nguong_hien_tai": [
+  0.4,
+  0.05
+ ],
+ "bang": [
+  {
+   "nguong": 0.2,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.29577464788732394,
+   "luot_co_nguoi_khac_vuot": 0.9583333333333334,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.21,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.2676056338028169,
+   "luot_co_nguoi_khac_vuot": 0.9166666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.22,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.2347417840375587,
+   "luot_co_nguoi_khac_vuot": 0.9166666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.23,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.2112676056338028,
+   "luot_co_nguoi_khac_vuot": 0.9166666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.24,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.1643192488262911,
+   "luot_co_nguoi_khac_vuot": 0.9166666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.25,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.14084507042253522,
+   "luot_co_nguoi_khac_vuot": 0.9166666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.26,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.12206572769953052,
+   "luot_co_nguoi_khac_vuot": 0.875,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.27,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.107981220657277,
+   "luot_co_nguoi_khac_vuot": 0.8333333333333334,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.28,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0892018779342723,
+   "luot_co_nguoi_khac_vuot": 0.75,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.29,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.08450704225352113,
+   "luot_co_nguoi_khac_vuot": 0.6666666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.3,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.051643192488262914,
+   "luot_co_nguoi_khac_vuot": 0.5833333333333334,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.31,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.051643192488262914,
+   "luot_co_nguoi_khac_vuot": 0.5833333333333334,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.32,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.03286384976525822,
+   "luot_co_nguoi_khac_vuot": 0.375,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.33,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.03286384976525822,
+   "luot_co_nguoi_khac_vuot": 0.375,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.34,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.028169014084507043,
+   "luot_co_nguoi_khac_vuot": 0.2916666666666667,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.35,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.018779342723004695,
+   "luot_co_nguoi_khac_vuot": 0.20833333333333334,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.36,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.018779342723004695,
+   "luot_co_nguoi_khac_vuot": 0.20833333333333334,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.37,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.014084507042253521,
+   "luot_co_nguoi_khac_vuot": 0.16666666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.38,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.014084507042253521,
+   "luot_co_nguoi_khac_vuot": 0.16666666666666666,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.39,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.004694835680751174,
+   "luot_co_nguoi_khac_vuot": 0.08333333333333333,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.4,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.41,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.42,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.43,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.44,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.45,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.46,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.47,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.48,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.49,
+   "khong_nhan_ra": 0.0,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.5,
+   "khong_nhan_ra": 0.041666666666666664,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.51,
+   "khong_nhan_ra": 0.041666666666666664,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.52,
+   "khong_nhan_ra": 0.041666666666666664,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.53,
+   "khong_nhan_ra": 0.041666666666666664,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.54,
+   "khong_nhan_ra": 0.041666666666666664,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.55,
+   "khong_nhan_ra": 0.08333333333333333,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.56,
+   "khong_nhan_ra": 0.08333333333333333,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.57,
+   "khong_nhan_ra": 0.08333333333333333,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.58,
+   "khong_nhan_ra": 0.08333333333333333,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.59,
+   "khong_nhan_ra": 0.08333333333333333,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.6,
+   "khong_nhan_ra": 0.16666666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.61,
+   "khong_nhan_ra": 0.16666666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.62,
+   "khong_nhan_ra": 0.16666666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.63,
+   "khong_nhan_ra": 0.20833333333333334,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.64,
+   "khong_nhan_ra": 0.20833333333333334,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.65,
+   "khong_nhan_ra": 0.20833333333333334,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.66,
+   "khong_nhan_ra": 0.20833333333333334,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.67,
+   "khong_nhan_ra": 0.25,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.68,
+   "khong_nhan_ra": 0.25,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.69,
+   "khong_nhan_ra": 0.25,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.7,
+   "khong_nhan_ra": 0.25,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.71,
+   "khong_nhan_ra": 0.4166666666666667,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.72,
+   "khong_nhan_ra": 0.4583333333333333,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.73,
+   "khong_nhan_ra": 0.5416666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.74,
+   "khong_nhan_ra": 0.5416666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.75,
+   "khong_nhan_ra": 0.625,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.76,
+   "khong_nhan_ra": 0.625,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.77,
+   "khong_nhan_ra": 0.6666666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.78,
+   "khong_nhan_ra": 0.6666666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.79,
+   "khong_nhan_ra": 0.7916666666666666,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  },
+  {
+   "nguong": 0.8,
+   "khong_nhan_ra": 0.875,
+   "cap_khac_nguoi_vuot": 0.0,
+   "luot_co_nguoi_khac_vuot": 0.0,
+   "nguoi_la_vuot": null
+  }
+ ],
+ "do_net": {
+  "ro": {
+   "n": 24,
+   "p1": 282.10503966694125,
+   "p5": 378.9061049827185,
+   "tv": 740.8796792624147
+  },
+  "mo": {
+   "5": {
+    "tv": 77.95787099181291,
+    "p95": 191.4636505079289,
+    "duoi_de_xuat": 1.0
+   },
+   "9": {
+    "tv": 42.50475316363442,
+    "p95": 88.60643284999045,
+    "duoi_de_xuat": 1.0
+   },
+   "13": {
+    "tv": 40.59145045091787,
+    "p95": 84.05948101585479,
+    "duoi_de_xuat": 1.0
+   }
+  },
+  "de_xuat": 282
+ }
+}

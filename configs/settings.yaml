@@ -81,9 +81,10 @@ face:
   enroll_long_side: 1280      # anh tai len de dang ky: thu nho canh dai ve gia tri nay truoc khi tim mat (anh dien thoai
                               # 4000 px: YuNet cham va de bo sot mat qua to); toa do va anh mat 112x112 van lay tu anh goc
   # --- Do an (DE_TAI_DO_AN.md muc 4, 8): chua dung o DA0; gia tri giu hanh vi cu ---
-  recognizer: sface           # sface | auraface; chuyen sang auraface sau khi DA1 do xong
-  engine: onnxruntime         # onnxruntime | openvino (cho AuraFace)
-  auraface_model: null        # DA1 dien duong dan tep sau khi tai
+  recognizer: sface           # sface | auraface; giu sface (quyet dinh sau DA1 C.5, DE_TAI_DO_AN.md muc 13)
+  engine: onnxruntime         # onnxruntime | openvino (cho AuraFace; neu chon AuraFace thi dung openvino)
+  auraface_model: null        # tuy chon; scripts mac dinh weights/face/auraface/glintr100.onnx
+  lat_ngang_cong: true        # cong chi khuon mat: vector = chuan hoa(v(anh) + v(anh lat)); mau dang ky giu nguyen (DA1)
   threads: 4                  # so luong cho ONNX Runtime / OpenVINO (AuraFace, MiniFASNet); khac face.opencv_threads (YuNet, SFace)
   match_backend: bo_nho       # bo_nho | mariadb_vector
   top_k_mau: 50
@@ -93,7 +94,7 @@ face:
 
 gate:
   # Vong lap cong (DE_TAI.md muc 5): CHO -> KIEM_TRA -> CHO_ROI_DI -> CHO
-  che_do: khuon_mat_bao_ho    # chi_khuon_mat | khuon_mat_bao_ho (che do cu: YOLO + khuon mat). Doi sau khi DA1 duoc duyet
+  che_do: chi_khuon_mat       # chi_khuon_mat (DA1, mac dinh tu 23/12/2026) | khuon_mat_bao_ho (che do cu: YOLO + khuon mat)
   idle_long_side: 640         # CHO: thu nho khung (canh dai) truoc khi tim mat
   idle_max_fps: 10            # CHO: toi da bay nhieu lan tim mat moi giay
   trigger_frames: 3           # so khung lien tiep co mat trong vung de bat dau 1 luot
@@ -132,16 +133,19 @@ attendance:
 cong_nhanh:                   # chi dung khi gate.che_do = chi_khuon_mat (DA1)
   trigger_frames: 2
   thoi_gian_toi_da_s: 0.8
-  so_khung_toi_da: 5
-  so_khung_nhan_dang: 2
+  so_khung_toi_da: 6          # 23/12/2026 (sau C.5): cho phep 1-2 khung khong thay mat ma chong gia mao van du khung
+  so_khung_nhan_dang: 3       # 23/12/2026 (sau C.5): 3 vector moi luot; du tinh SFace ~0,4 s tu luc thay mat
   dung_som: true
   cooldown_seconds: 3
 chong_gia_mao:
-  bat: false                  # DA1 bat sau khi cai xong va duoc duyet
-  model: null                 # DA1 dien duong dan tep sau khi tai
+  bat: false                  # chi bat khi do o DA1 phan E dat: nguoi that bi chan nham <= 5 % sau lan thu lai
+  model: weights/face/minifasnet/minifasnet_v2.onnx      # MiniFASNet V2, cat 2,7 x mat
+  model_v1se: weights/face/minifasnet/minifasnet_v1se.onnx   # null = chi dung V2; co -> cong xac suat 2 mo hinh / 2
   ty_le_cat: 2.7
-  nguong_that: 0.7            # hieu chinh
-  so_khung_toi_thieu: 2
+  ty_le_cat_v1se: 4.0
+  nguong_that: 0.7            # hieu chinh (DA1 phan E)
+  so_khung_toi_thieu: 4       # 23/12/2026 (sau C.5): trung binh it nhat 4 khung
+  thu_lai_giay: 30            # nghi gia mao: luot dau vang (moi nhin thang), 2 luot lien tiep trong 30 giay -> do, GIA_MAO
 dang_ky_mat:
   so_mau_toi_thieu: 5         # chi ap cho dang ky ("du mau"); nhan dien van can toi thieu face.min_samples = 3
   rong_mat_toi_thieu_px: 80   # hieu chinh theo camera laptop

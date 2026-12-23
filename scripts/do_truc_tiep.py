@@ -1,7 +1,8 @@
 """Do truc tiep voi camera that tren may chay demo (DE_TAI.md muc 11.4, docs/bao_cao/06_THUC_NGHIEM.md).
 
-Chay dung vong lap cong cua ung dung (GateWorker: YOLO + YuNet + SFace) nhung KHONG ghi CSDL, KHONG so khop, KHONG luu
-anh va KHONG ghi vector. Do: so khung/giay nhan duoc, chieu rong mat, thoi gian tu luc thay mat toi luc co ket qua,
+Chay dung vong lap cong cua ung dung (GateWorker; che do cu: YOLO + YuNet + SFace; --che-do chi_khuon_mat: YuNet + chong
+gia mao + bo nhan dang theo face.recognizer, KHONG YOLO) nhung KHONG ghi CSDL, KHONG so khop, KHONG luu anh va KHONG ghi
+vector. Do: so khung/giay nhan duoc, chieu rong mat, thoi gian tu luc thay mat toi luc co ket qua,
 thoi gian moi buoc tren 1 khung, % CPU khi cho va khi kiem tra.
 
 Truoc khi chay: TAT ung dung web (.\\web). Camera dien thoai (DroidCam) chi cho MOT ket noi.
@@ -10,6 +11,9 @@ Chay:
   .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --so-luot 12
   .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source http://<IP>:4747/video/force/1280x720 --so-luot 12   (IP doi; vung, goc xoay nhu tren)
   .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source data\\raw\\cong_gia_v1\\du_do_01.mp4 --gate cong_gia_v1 --so-luot 3 --thu
+  .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source 0 --gate cong_gia_v1 --so-luot 20 --che-do chi_khuon_mat   (DA1)
+--che-do chi_khuon_mat bat chong gia mao (weights/face/minifasnet/minifasnet_v2.onnx) du settings.yaml dang tat;
+--khong-chong-gia-mao de tat.
 Moi luot: dung vao vi tri, doi dong "[Luot n]", buoc ra khoi khung hinh it nhat 1 giay, roi dung vao lai.
 --thu: chay thu voi file video (khong doi nguoi roi di); ket qua ghi ro la CHAY THU, khong dung cho bao cao.
 Ket qua: <--out>/<thoi_gian>_do_truc_tiep.md va .json. URL camera duoc an dia chi, khong ghi vao file.
@@ -146,6 +150,9 @@ def viet_bao_cao(path: Path, kq: dict) -> None:
         f"# Đo trực tiếp với camera{' (CHẠY THỬ bằng file video, KHÔNG dùng cho báo cáo)' if kq['chay_thu'] else ''}", "",
         f"- **Ngày chạy:** {kq['bat_dau']}", f"- **Lệnh:** `{kq['lenh']}`", f"- **Nguồn hình:** {kq['nguon']}",
         f"- **Khung hình (sau khi xoay):** {kq['khung_hinh']}, xoay {kq['xoay']}°",
+        f"- **Chế độ cổng:** `{kq.get('che_do', 'khuon_mat_bao_ho')}`"
+        + (f", nhận dạng `{kq['nhan_dang']}`, chống giả mạo {'bật' if kq['chong_gia_mao'] else 'tắt'}"
+           if kq.get("che_do") == "chi_khuon_mat" else ""),
         f"- **Máy:** {kq['may'].get('cpu')}, {kq['may'].get('so_nhan_logic')} nhân logic, RAM {kq['may'].get('ram_gb', '?')} GB, "
         f"{kq['may'].get('he_dieu_hanh')}", "",
         f"**Số khung/giây nhận được từ camera:** {kq['fps_nhan']} (đo {kq['fps_giay']} giây)", "",
@@ -157,7 +164,9 @@ def viet_bao_cao(path: Path, kq: dict) -> None:
         dong("Chiều rộng khuôn mặt (px, trung vị mỗi lượt)", th["rong_mat_px"]),
         dong("YOLO + phân loại khung (ms/khung)", th["bao_ho_ms"]),
         dong("YuNet (ms/khung)", th["yunet_ms"]),
-        dong("SFace (ms/khuôn mặt)", th["sface_ms"]), "",
+        dong("SFace (ms/khuôn mặt)" if kq.get("che_do") != "chi_khuon_mat" else f"Nhận dạng {kq['nhan_dang']} (ms/khuôn mặt)",
+             th["sface_ms"]),
+        *([dong("Chống giả mạo (ms/khung)", th["chong_gia_mao_ms"])] if "chong_gia_mao_ms" in th else []), "",
         "| Pha của cổng | Thời gian đo (giây) | Tiến trình, % cả máy | Tiến trình, % của 1 nhân logic | Cả máy, % |",
         "|---|---|---|---|---|",
     ]
@@ -182,9 +191,19 @@ def main():
     parser.add_argument("--giay-fps", type=float, default=10, help="So giay do so khung nhan duoc, truoc khi bat dau cac luot.")
     parser.add_argument("--giay-cho", type=float, default=20, help="So giay do CPU khi cong dang cho (khong dung vao camera).")
     parser.add_argument("--thu", action="store_true", help="Chay thu voi file video: khong doi nguoi roi di.")
+    parser.add_argument("--che-do", choices=["khuon_mat_bao_ho", "chi_khuon_mat"], default=None,
+                        help="Che do cong; bo trong = gate.che_do trong settings.yaml.")
+    parser.add_argument("--khong-chong-gia-mao", action="store_true", help="Che do chi_khuon_mat: tat chong gia mao.")
     parser.add_argument("--out", default="docs/bao_cao/do_truc_tiep")
     args = parser.parse_args()
     settings = load_settings()
+    if args.che_do:
+        settings["gate"]["che_do"] = args.che_do
+    che_do = settings["gate"]["che_do"]
+    if che_do == "chi_khuon_mat":
+        from src.config import project_path
+        model = project_path(settings["chong_gia_mao"].get("model") or "weights/face/minifasnet/minifasnet_v2.onnx")
+        settings["chong_gia_mao"].update(bat=not args.khong_chong_gia_mao and model.exists(), model=model)
 
     with socket.socket() as s:
         s.settimeout(0.3)
@@ -200,7 +219,8 @@ def main():
 
     from app.gate_service import load_gate_models  # nap YOLO truoc, model mat sau (dung nhu ung dung web)
     print("Dang nap mo hinh...", flush=True)
-    detector, fd, emb = load_gate_models(settings)
+    detector, fd, emb, *rest = load_gate_models(settings)  # chi_khuon_mat: them bo nhan dang, chong gia mao
+    recognizer, anti_spoof = (list(rest) + [None, None])[:2]
     luot: list[dict] = []
     so_luot_bo = [0]
     xong = threading.Event()
@@ -213,8 +233,10 @@ def main():
             return not args.thu
         ms = r["ms_tb"]
         luot.append({"ket_qua": r["ket_qua"], "tu_luc_thay_mat_ms": r.get("tu_luc_thay_mat_ms"), "thoi_gian_ms": r["thoi_gian_ms"],
-                     "so_khung": r["so_khung"], "rong_mat_px": km.get("rong_mat_px"), "bao_ho_ms": ms["bao_ho"],
-                     "yunet_ms": ms["yunet"], "sface_ms": ms["sface"]})
+                     "so_khung": r["so_khung"], "rong_mat_px": km.get("rong_mat_px"), "bao_ho_ms": ms.get("bao_ho"),
+                     "yunet_ms": ms.get("yunet"), "sface_ms": ms.get("sface", ms.get("nhan_dang_moi_mat")),
+                     **({"chong_gia_mao_ms": ms.get("chong_gia_mao"),
+                         "p_that_tb": km["chong_gia_mao"]["p_that_tb"]} if "chong_gia_mao" in km else {})})
         x = luot[-1]
         print(f"[Luot {len(luot)}/{args.so_luot}] {x['ket_qua']} | tu luc thay mat {x['tu_luc_thay_mat_ms']} ms | {x['so_khung']} khung | "
               f"rong mat {x['rong_mat_px']} px | YOLO {x['bao_ho_ms']}, YuNet {x['yunet_ms']}, SFace {x['sface_ms']} ms"
@@ -239,7 +261,8 @@ def main():
         size = f"{got[1].shape[1]}x{got[1].shape[0]}" if got else "?"
         print(f"   {fps} khung/giay, khung {size}", flush=True)
 
-        worker = GateWorker(reader, nguon["zone"], settings, detector, fd, emb, on_result=on_result)
+        worker = GateWorker(reader, nguon["zone"], settings, detector, fd, emb, on_result=on_result, recognizer=recognizer,
+                            anti_spoof=anti_spoof)
         cpu = DoCpu(lambda: worker.state.phase if worker.round is None else KIEM_TRA).start()
         worker.start()
         print(f"Do CPU khi CHO trong {args.giay_cho:g} giay: CHUA dung vao camera..." if not args.thu else "Bat dau cac luot...", flush=True)
@@ -259,13 +282,16 @@ def main():
     kq = {"bat_dau": bat_dau, "lenh": "python " + " ".join(an_nguon(a) for a in sys.argv), "nguon": an_nguon(nguon["source"]),
           "khung_hinh": size, "xoay": nguon["rotate"] or 0, "chay_thu": args.thu, "may": thong_tin_may(), "fps_nhan": fps,
           "fps_giay": args.giay_fps, "luot": luot, "so_luot_bo": so_luot_bo[0], "cpu": tong_hop_cpu(cpu.mau, so_nhan),
+          "che_do": che_do, "nhan_dang": getattr(recognizer, "phien_ban", "sface_2021dec")
+          + (" + lật ngang" if type(recognizer).__name__ == "LatNgang" else ""), "chong_gia_mao": anti_spoof is not None,
           "thong_ke": {"tu_luc_thay_mat_ms": thong_ke([r["tu_luc_thay_mat_ms"] for r in luot]),
                        "thoi_gian_luot_ms": thong_ke([r["thoi_gian_ms"] for r in luot]),
                        "so_khung": thong_ke([r["so_khung"] for r in luot]),
                        "rong_mat_px": thong_ke([r["rong_mat_px"] for r in luot]),
                        "bao_ho_ms": thong_ke([r["bao_ho_ms"] for r in luot]),
                        "yunet_ms": thong_ke([r["yunet_ms"] for r in luot]),
-                       "sface_ms": thong_ke([r["sface_ms"] for r in luot])}}
+                       "sface_ms": thong_ke([r["sface_ms"] for r in luot]),
+                       **({"chong_gia_mao_ms": thong_ke([r.get("chong_gia_mao_ms") for r in luot])} if che_do == "chi_khuon_mat" else {})}}
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"{time.strftime('%Y%m%d_%H%M%S')}_do_truc_tiep"

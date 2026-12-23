@@ -40,14 +40,17 @@ ITEM_KEYS = ["class_name", "region", "missing_code"]  # moi mon trong ppe.items
 # giam sat, Telegram; dieu kien vao lam chi canh bao. Chuc nang moi (DA1-DA7) chi doc cac khoa nay.
 MAC_DINH_DO_AN = {
     "gate": {"che_do": "khuon_mat_bao_ho"},
-    "cong_nhanh": {"trigger_frames": 2, "thoi_gian_toi_da_s": 0.8, "so_khung_toi_da": 5, "so_khung_nhan_dang": 2,
+    "cong_nhanh": {"trigger_frames": 2, "thoi_gian_toi_da_s": 0.8, "so_khung_toi_da": 6, "so_khung_nhan_dang": 3,
                    "dung_som": True, "cooldown_seconds": 3},
     "camera": {"backend": "mac_dinh"},
-    "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None, "threads": 4,
+    "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None, "threads": 4, "lat_ngang_cong": True,
              "match_backend": "bo_nho", "top_k_mau": 50,
              "nguong": {"sface": {"match_threshold": 0.40, "match_margin": 0.05},
                         "auraface": {"match_threshold": None, "match_margin": None}}},
-    "chong_gia_mao": {"bat": False, "model": None, "ty_le_cat": 2.7, "nguong_that": 0.7, "so_khung_toi_thieu": 2},
+    # duong dan mac dinh = noi scripts/download_face_models.py tai ve; bat = false nen chua tai cung khong sao
+    "chong_gia_mao": {"bat": False, "model": "weights/face/minifasnet/minifasnet_v2.onnx",
+                      "model_v1se": "weights/face/minifasnet/minifasnet_v1se.onnx", "ty_le_cat": 2.7, "ty_le_cat_v1se": 4.0,
+                      "nguong_that": 0.7, "so_khung_toi_thieu": 4, "thu_lai_giay": 30},
     "dang_ky_mat": {"so_mau_toi_thieu": 5, "rong_mat_toi_thieu_px": 80, "do_net_toi_thieu": None},
     "dieu_kien": {"che_do": "canh_bao", "bao_truoc_ngay": 30, "bat_buoc_kham_suc_khoe": True, "bat_buoc_hop_dong": False},
     "tang_ca": {"ty_le_toi_da_ngay": 0.5, "gio_toi_da_ngay_gom_ca": 12, "gio_toi_da_thang": 40, "gio_toi_da_nam": 200,
@@ -73,7 +76,8 @@ GIA_TRI_HOP_LE = {
     ("giam_sat", "tracker"): ("bytetrack.yaml", "botsort.yaml"),
 }
 # Cac cong tac bat / tat: phai la true / false (YAML "flase", "co"... la chuoi, se bi coi la bat).
-KHOA_DUNG_SAI = [("cong_nhanh", "dung_som"), ("chong_gia_mao", "bat"), ("dieu_kien", "bat_buoc_kham_suc_khoe"),
+KHOA_DUNG_SAI = [("cong_nhanh", "dung_som"), ("chong_gia_mao", "bat"), ("face", "lat_ngang_cong"),
+                 ("dieu_kien", "bat_buoc_kham_suc_khoe"),
                  ("dieu_kien", "bat_buoc_hop_dong"), ("tang_ca", "cho_phep_300_gio"), ("giam_sat", "bat"),
                  ("vi_pham", "telegram", "bat")]
 
@@ -112,6 +116,9 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
                              "(match_threshold / match_margin = null). Đo ngưỡng ở DA1 trước, hoặc dùng recognizer: sface")
         if not face.get("auraface_model"):
             raise ValueError(f"Cấu hình sai ({path}): face.recognizer = 'auraface' nhưng chưa đặt face.auraface_model")
+    if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
+        raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
+                         "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")
 
 
 def project_path(p: str | Path) -> Path:
@@ -144,7 +151,8 @@ def load_settings(path: str | Path = DEFAULT_SETTINGS) -> dict:
     settings["model"]["weights"] = project_path(settings["model"]["weights"])
     for key in ("detector_model", "recognizer_model"):
         settings["face"][key] = project_path(settings["face"][key])
-    for section, key in (("face", "auraface_model"), ("chong_gia_mao", "model"), ("giam_sat", "model")):
+    for section, key in (("face", "auraface_model"), ("chong_gia_mao", "model"), ("chong_gia_mao", "model_v1se"),
+                         ("giam_sat", "model")):
         if settings[section][key]:
             settings[section][key] = project_path(settings[section][key])
     settings["paths"] = {k: project_path(v) for k, v in settings["paths"].items()}

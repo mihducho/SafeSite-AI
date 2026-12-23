@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Activity, ArrowLeft, Camera, CameraOff, Check, CircleCheck, Expand, HardHat, History, Minimize, PersonStanding, ScanLine,
-  ServerCrash, ShieldCheck, Shirt, TriangleAlert, Volume2, VolumeX, X,
+  Activity, ArrowLeft, Camera, CameraOff, Check, CircleCheck, Expand, HardHat, History, Minimize, PersonStanding, ScanFace,
+  ScanLine, ServerCrash, ShieldCheck, Shirt, TriangleAlert, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { STREAM_URL } from '../api/endpoints.js'
 import { LogoMark } from '../components/common/Logo.jsx'
@@ -18,7 +18,20 @@ import './GateScreen.css'
  *  - Trái (50%): khung ngắm kỹ thuật (recessed viewport) chứa luồng trực tiếp /stream/gate tỉ lệ 9:16.
  *  - Phải (50%): 3 thẻ kỹ thuật (Đồng hồ số Terminal · Khung trạng thái kiểm tra & danh sách 3 điều kiện bảo hộ · Hoạt động cổng gần nhất).
  *  - Loa luôn bật (useSound): tự bật khi trình duyệt cho phép (mở bằng cong.bat); bị chặn thì chạm màn hình một lần.
+ *  - Cổng chỉ khuôn mặt (gate.che_do = chi_khuon_mat, DE_TAI_DO_AN.md mục 6.1): 2 bước "Nhìn vào camera", "Đứng yên khoảng
+ *    1 giây" thay cho 3 bước bảo hộ; ảnh lượt vừa xong chỉ hiện trong ô kết quả, thẻ hoạt động gần nhất không hiện ảnh.
  */
+
+// Các bước hướng dẫn lúc chờ: [icon, chữ, nhãn]
+const BUOC_BAO_HO = [
+  [HardHat, 'Đội mũ bảo hộ', 'BẮT BUỘC'],
+  [Shirt, 'Mặc áo phản quang', 'BẮT BUỘC'],
+  [PersonStanding, 'Đứng yên 2 giây', 'XÁC THỰC'],
+]
+const BUOC_KHUON_MAT = [
+  [ScanFace, 'Nhìn vào camera', 'BẮT BUỘC'],
+  [PersonStanding, 'Đứng yên khoảng 1 giây', 'XÁC THỰC'],
+]
 
 const RESULT_ICON = { xanh: Check, do: X, vang: TriangleAlert }
 const MISSING_ICON = { thieu_mu: HardHat, thieu_ao: Shirt }
@@ -356,24 +369,14 @@ export default function GateScreen() {
               <div className="gs-guide">{starting ? 'Đang khởi động camera…' : 'Mời đứng vào vị trí, nhìn vào camera'}</div>
 
               <div className="gs-steps" role="list" aria-label="Yêu cầu kiểm tra tại cổng">
-                <div className="gs-step-row" role="listitem">
-                  <span className="gs-step-row__idx">01</span>
-                  <HardHat size={18} strokeWidth={1.5} className="gs-step-row__icon" />
-                  <span className="gs-step-row__label">Đội mũ bảo hộ</span>
-                  <span className="gs-step-row__badge"><i />BẮT BUỘC</span>
-                </div>
-                <div className="gs-step-row" role="listitem">
-                  <span className="gs-step-row__idx">02</span>
-                  <Shirt size={18} strokeWidth={1.5} className="gs-step-row__icon" />
-                  <span className="gs-step-row__label">Mặc áo phản quang</span>
-                  <span className="gs-step-row__badge"><i />BẮT BUỘC</span>
-                </div>
-                <div className="gs-step-row" role="listitem">
-                  <span className="gs-step-row__idx">03</span>
-                  <PersonStanding size={18} strokeWidth={1.5} className="gs-step-row__icon" />
-                  <span className="gs-step-row__label">Đứng yên 2 giây</span>
-                  <span className="gs-step-row__badge"><i />XÁC THỰC</span>
-                </div>
+                {(cfg.chiKhuonMat ? BUOC_KHUON_MAT : BUOC_BAO_HO).map(([Icon, text, badge], i) => (
+                  <div className="gs-step-row" role="listitem" key={text}>
+                    <span className="gs-step-row__idx">{String(i + 1).padStart(2, '0')}</span>
+                    <Icon size={18} strokeWidth={1.5} className="gs-step-row__icon" />
+                    <span className="gs-step-row__label">{text}</span>
+                    <span className="gs-step-row__badge"><i />{badge}</span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -392,7 +395,7 @@ export default function GateScreen() {
           </div>
           {recent ? (
             <div className="gs-recent-card__body">
-              {recent.anh && <img className="gs-recent-card__thumb" src={recent.anh} alt="" />}
+              {recent.anh && !cfg.chiKhuonMat && <img className="gs-recent-card__thumb" src={recent.anh} alt="" />}
               <div className="gs-recent-card__info">
                 <div className="gs-recent-card__name">
                   {recent.cong_nhan?.ten ?? recent.thong_bao}
