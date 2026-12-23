@@ -429,6 +429,14 @@
   background: #FEF3C7; color: #78350F; border: 2px solid #F59E0B;
 }
 .gs-warn svg { flex-shrink: 0; color: #B45309; }
+/* DA3: dải vàng "Hồ sơ an toàn" khi đã ghi giờ vào nhưng hồ sơ chưa đủ / sắp hết hạn (canh_bao_dieu_kien) */
+.gs-band {
+  align-self: stretch; display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 6px;
+  background: #FACC15; color: #1C1917; border: 2px solid #CA8A04; text-align: left;
+  font-size: clamp(18px, 1.5vw, 24px); font-weight: 700; line-height: 1.35;
+}
+.gs-band svg { flex-shrink: 0; color: #713F12; }
+.gs-band__title { font-size: 0.72em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #713F12; }
 /* Có dòng cảnh báo / nhãn: thu nhỏ biểu tượng, ảnh và khoảng cách để vừa khung trên màn hình 768px */
 .gs-in.dense { gap: 10px; }
 .gs-in.dense .gs-icon { width: clamp(56px, 8vh, 96px); height: clamp(56px, 8vh, 96px); }

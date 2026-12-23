@@ -3,13 +3,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CircleAlert, CircleCheck, Eye, Pencil, Search, UserPlus, Users } from 'lucide-react'
-import { layDanhSachCongNhan, layDanhSachToDoi, taoMoiCongNhan } from '../api/endpoints.js'
+import { layDanhSachCongNhan, layDanhSachNhaThau, layDanhSachToDoi, taoMoiCongNhan } from '../api/endpoints.js'
+import { DieuKienPill } from '../components/hoso/DieuKien.jsx'
 import { Q, useQuyen } from '../lib/quyen.js'
 import {
   Card, EmptyRow, Meter, PageHead, Pager, Person, Pill, RowMenu, SkeletonRows, StatusBadge,
 } from '../components/common/ui.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
-import { CONG_NHAN } from '../lib/labels.js'
+import { CONG_NHAN, DIEU_KIEN } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
 
 function useDebounce(value, delay) {
@@ -112,6 +113,8 @@ export default function WorkerListPage() {
   const q = useDebounce(search.trim(), 300)
   const teamFilter = params.get('to_doi') ?? ''                 // từ trang Tổ đội bấm vào số công nhân
   const statusFilter = params.get('trang_thai') ?? 'dang_lam'
+  const dkFilter = params.get('dieu_kien') ?? ''                // từ Tổng quan bấm vào số theo màu điều kiện
+  const ntFilter = params.get('nha_thau') ?? ''                  // từ trang Nhà thầu bấm vào số công nhân
   const [page, setPage] = useState(1)
   const [showAdd, setShowAdd] = useState(false)
   const co = useQuyen()
@@ -121,11 +124,17 @@ export default function WorkerListPage() {
     if (v === '' && k !== 'trang_thai') p.delete(k); else p.set(k, v)
     setParams(p, { replace: true })
   }
-  useEffect(() => { setPage(1) }, [q, teamFilter, statusFilter])
+  useEffect(() => { setPage(1) }, [q, teamFilter, statusFilter, dkFilter, ntFilter])
 
   const { data: teamData } = useQuery({ queryKey: ['to-doi'], queryFn: layDanhSachToDoi, staleTime: 60_000 })
   const teams = teamData?.ds ?? []
-  const filters = { q: q || undefined, to_doi: teamFilter || undefined, trang_thai: statusFilter || undefined }
+  const xemDk = co(Q.DIEU_KIEN_XEM)
+  const { data: ntData } = useQuery({ queryKey: ['nha-thau'], queryFn: layDanhSachNhaThau, staleTime: 60_000 })
+  const nhaThau = ntData?.ds ?? []
+  const filters = {
+    q: q || undefined, to_doi: teamFilter || undefined, trang_thai: statusFilter || undefined,
+    dieu_kien: dkFilter || undefined, nha_thau: ntFilter || undefined,
+  }
   const { data, isLoading } = useQuery({
     queryKey: ['cong-nhan', filters], queryFn: () => layDanhSachCongNhan(filters), placeholderData: keepPreviousData,
   })
@@ -135,7 +144,8 @@ export default function WorkerListPage() {
   const pages = Math.max(1, Math.ceil(all.length / cfg.pageSize))
   const safePage = Math.min(page, pages)
   const items = all.slice((safePage - 1) * cfg.pageSize, safePage * cfg.pageSize)
-  const filtered = !!(q || teamFilter || statusFilter !== 'dang_lam')
+  const filtered = !!(q || teamFilter || dkFilter || ntFilter || statusFilter !== 'dang_lam')
+  const cols = xemDk ? 8 : 7
 
   return (
     <div className="page">
@@ -159,26 +169,52 @@ export default function WorkerListPage() {
             <option value="nghi_viec">Nghỉ việc</option>
             <option value="">Tất cả trạng thái</option>
           </Form.Select>
+          {nhaThau.length > 0 && (
+            <Form.Select value={ntFilter} onChange={(e) => setParam('nha_thau', e.target.value)} aria-label="Nhà thầu" style={{ minWidth: 180 }}>
+              <option value="">Tất cả nhà thầu</option>
+              {nhaThau.map((x) => <option key={x.id} value={x.id}>{x.ten}</option>)}
+            </Form.Select>
+          )}
+          {xemDk && (
+            <Form.Select value={dkFilter} onChange={(e) => setParam('dieu_kien', e.target.value)} aria-label="Điều kiện vào làm" style={{ minWidth: 190 }}>
+              <option value="">Mọi điều kiện</option>
+              {Object.entries(DIEU_KIEN).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
+            </Form.Select>
+          )}
         </div>
         <div className="table-wrap">
           <table className="sg-table">
             <thead>
-              <tr><th>Công nhân</th><th>Tổ đội</th><th>Nghề</th><th>Điện thoại</th><th>Trạng thái</th><th>Khuôn mặt</th><th className="shrink" /></tr>
+              <tr>
+                <th>Công nhân</th><th>Tổ đội</th><th>Nghề</th><th>Điện thoại</th><th>Trạng thái</th>
+                {xemDk && <th title="Hôm nay, theo chứng chỉ và hồ sơ; rê chuột vào nhãn để xem lý do">Điều kiện</th>}
+                <th>Khuôn mặt</th><th className="shrink" />
+              </tr>
             </thead>
             <tbody>
-              {isLoading ? <SkeletonRows cols={7} />
+              {isLoading ? <SkeletonRows cols={cols} />
                 : !items.length ? (
                   filtered
-                    ? <EmptyRow colSpan={7} icon={Search} title="Không tìm thấy công nhân nào" text="Thử đổi từ khoá hoặc bộ lọc." />
-                    : <EmptyRow colSpan={7} icon={Users} title="Chưa có công nhân nào"
+                    ? <EmptyRow colSpan={cols} icon={Search} title="Không tìm thấy công nhân nào" text="Thử đổi từ khoá hoặc bộ lọc." />
+                    : <EmptyRow colSpan={cols} icon={Users} title="Chưa có công nhân nào"
                         action={co(Q.CONG_NHAN_SUA) && <Button onClick={() => setShowAdd(true)}><UserPlus size={18} />Thêm công nhân đầu tiên</Button>} />
                 ) : items.map((w) => (
                   <tr key={w.id} className="clickable" onClick={() => navigate(`/cong-nhan/${w.id}`)}>
                     <td><Person name={w.full_name} code={w.code} workerId={w.id} /></td>
-                    <td>{w.team_name}</td>
+                    <td>{w.team_name}{w.ten_nha_thau && <div className="small muted">{w.ten_nha_thau}</div>}</td>
                     <td>{w.trade}</td>
                     <td className="num">{w.phone}</td>
                     <td><StatusBadge map={CONG_NHAN} value={w.status} /></td>
+                    {xemDk && (
+                      <td style={{ maxWidth: 240 }}>
+                        <DieuKienPill dk={w.dieu_kien} />
+                        {w.dieu_kien?.ly_do?.length > 0 && (
+                          <div className="small muted note-cell mt-1" title={w.dieu_kien.ly_do.map((x) => x.cau).join('\n')}>
+                            {w.dieu_kien.ly_do[0].cau}{w.dieu_kien.ly_do.length > 1 ? ` (+${w.dieu_kien.ly_do.length - 1})` : ''}
+                          </div>
+                        )}
+                      </td>
+                    )}
                     <td><FaceStatus w={w} min={cfg.minSamples} max={cfg.maxSamples} /></td>
                     <td className="shrink">
                       <RowMenu items={[

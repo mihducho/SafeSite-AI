@@ -5,7 +5,7 @@ import { selectUser } from '../store/authSlice.js'
 import { trangQuanLy } from '../lib/quyen.js'
 import {
   Activity, ArrowLeft, Camera, CameraOff, Check, CircleCheck, Expand, HardHat, History, Minimize, PersonStanding, ScanFace,
-  ScanLine, ServerCrash, ShieldCheck, Shirt, TriangleAlert, Volume2, VolumeX, X,
+  ScanLine, ServerCrash, ShieldAlert, ShieldCheck, Shirt, TriangleAlert, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { STREAM_URL } from '../api/endpoints.js'
 import { LogoMark } from '../components/common/Logo.jsx'
@@ -45,7 +45,10 @@ const LOI_CHAO = ['Chào mừng trở lại', 'Xin chào', 'Tạm biệt']
  * Tách câu thông báo của backend để hiện trên màn hình (giọng đọc vẫn đọc nguyên câu):
  *  - tên đã hiện chữ lớn nên bỏ "Xin chào / Chào mừng trở lại / Tạm biệt {tên}. " hoặc "{tên}: " ở đầu;
  *    lời chào thành dòng nhỏ phía trên tên;
- *  - "(về sớm có phép)" và "không ghi lặp" thành nhãn riêng; dòng phụ (vd về sớm chưa có phép) là dòng cảnh báo.
+ *  - "(về sớm có phép)" và "không ghi lặp" thành nhãn riêng; dòng phụ (vd về sớm chưa có phép) là dòng cảnh báo;
+ *  - DA3: đã ghi giờ vào nhưng hồ sơ an toàn chưa đủ / sắp hết hạn (canh_bao_dieu_kien) -> dòng phụ thành DẢI VÀNG
+ *    "Hồ sơ an toàn" (dai); bị chặn vì hồ sơ (khong_du_dieu_kien, ô kết quả đỏ) -> nhãn "Không ghi công".
+ *    Câu do backend soạn, không bao giờ nêu chi tiết sức khoẻ.
  */
 function tachThongBao(ev) {
   const name = ev.cong_nhan?.ten
@@ -65,8 +68,9 @@ function tachThongBao(ev) {
     msg = msg.replace(/, không ghi lặp$/, '')
     nhan.push({ icon: History, text: 'Đã ghi trước đó, không ghi lặp' })
   }
-  if (ev.ly_do_ghi === 'ngoai_gio_vao') nhan.push({ icon: X, text: 'Không ghi công' })
-  return { chao, msg: msg.charAt(0).toUpperCase() + msg.slice(1), nhan, phu: ev.thong_bao_phu ?? null }
+  if (ev.ly_do_ghi === 'ngoai_gio_vao' || ev.ly_do_ghi === 'khong_du_dieu_kien') nhan.push({ icon: X, text: 'Không ghi công' })
+  const dai = ev.canh_bao_dieu_kien ? (ev.thong_bao_phu ?? 'Hồ sơ an toàn cần cập nhật, mời gặp cán bộ an toàn') : null
+  return { chao, msg: msg.charAt(0).toUpperCase() + msg.slice(1), nhan, phu: dai ? null : ev.thong_bao_phu ?? null, dai }
 }
 const STREAM_RETRY_MS = 2000
 
@@ -331,7 +335,13 @@ export default function GateScreen() {
               {down.detail && <div className="gs-detail">{down.detail}</div>}
             </div>
           ) : result ? (
-            <div className={`gs-in${tb.phu || tb.nhan.length ? ' dense' : ''}`} key={result.id}>
+            <div className={`gs-in${tb.phu || tb.dai || tb.nhan.length ? ' dense' : ''}`} key={result.id}>
+              {tb.dai && (
+                <div className="gs-band" role="alert">
+                  <ShieldAlert size={26} strokeWidth={2} />
+                  <div><div className="gs-band__title">Hồ sơ an toàn</div><div>{tb.dai}</div></div>
+                </div>
+              )}
               <div className="gs-icon"><ResultIcon strokeWidth={2.5} /></div>
               {tb.chao && <div className="gs-greet">{tb.chao}</div>}
               <div className="gs-name">{result.cong_nhan?.ten ?? result.thong_bao}</div>

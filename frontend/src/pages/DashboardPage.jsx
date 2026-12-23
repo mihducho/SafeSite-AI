@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
-  ClipboardX, DoorOpen, FileWarning, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert, UserCheck, Users,
+  CalendarClock, ChevronRight, ClipboardX, DoorOpen, FileWarning, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert,
+  UserCheck, Users,
 } from 'lucide-react'
 import { layTongQuan } from '../api/endpoints.js'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
 import { Card, EmptyState, PageHead, Person, Pill, Skeleton, StatCard, StatusBadge } from '../components/common/ui.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents, useGateStatus, useWsState } from '../lib/events.js'
-import { gio, thuNgay } from '../lib/format.js'
-import { HANH_DONG, KET_QUA, MAT, thieuText, trangThaiCong } from '../lib/labels.js'
+import { gio, ngay, thuNgay } from '../lib/format.js'
+import { DIEU_KIEN, HANH_DONG, KET_QUA, MAT, VIEC, thieuText, trangThaiCong } from '../lib/labels.js'
 
 // ─── biểu đồ cột: số lượt theo giờ hôm nay, tô theo MÀU MÀN HÌNH CỔNG (backend phân loại, giống "lượt không đạt") ──
 const C_DAT = '#059669'    // xanh: đã ghi công (vào / ra / bỏ qua trùng)
@@ -81,6 +82,54 @@ function GateCard({ last }) {
   )
 }
 
+/**
+ * DA3: công nhân đang làm theo màu điều kiện vào làm hôm nay (bấm -> danh sách công nhân đã lọc) và 10 mục hồ sơ sắp hết
+ * hạn gần nhất (backend bỏ mục sức khoẻ với người không có quyền xem sức khoẻ).
+ */
+function DieuKienCards({ dem, sapHetHan }) {
+  return (
+    <div className="grid grid-1-2 mb-3">
+      <Card title="Điều kiện vào làm hôm nay" sub="công nhân đang làm">
+        <div className="d-flex flex-column gap-2">
+          {['xanh', 'vang', 'do'].map((m) => {
+            const [text, tone] = DIEU_KIEN[m]
+            return (
+              <Link key={m} to={`/cong-nhan?dieu_kien=${m}`} className="d-flex align-items-center gap-2 py-1"
+                style={{ color: 'var(--text)', textDecoration: 'none' }}>
+                <Pill tone={tone}>{text}</Pill>
+                <b className="num ms-auto" style={{ fontSize: 18 }}>{dem[m] ?? 0}</b>
+                <ChevronRight size={16} strokeWidth={1.5} className="muted" />
+              </Link>
+            )
+          })}
+        </div>
+      </Card>
+      <Card title="Sắp hết hạn" sub={sapHetHan.length ? `${sapHetHan.length} mục gần nhất` : ''} flush>
+        {!sapHetHan.length ? <EmptyState icon={CalendarClock} title="Không có hồ sơ sắp hết hạn" text="Chứng chỉ, lần khám, hợp đồng sắp hết hạn sẽ hiện ở đây." />
+          : (
+            <table className="sg-table">
+              <tbody>
+                {sapHetHan.map((x) => (
+                  <tr key={`${x.worker_id}-${x.loai}-${x.mo_ta}`}>
+                    <td><Person name={x.ho_ten} code={x.ma} workerId={x.worker_id} to={`/cong-nhan/${x.worker_id}?tab=${x.tab}`} /></td>
+                    <td>
+                      <Pill tone={(VIEC[x.loai] ?? [])[1] ?? 'warn'}>{(VIEC[x.loai] ?? [x.ten_loai])[0]}</Pill>
+                      <div className="small muted mt-1">{x.mo_ta}</div>
+                    </td>
+                    <td className="right nowrap num">
+                      {ngay(x.han)}
+                      <div className="small muted">{x.so_ngay === 0 ? 'hôm nay' : `còn ${x.so_ngay} ngày`}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+      </Card>
+    </div>
+  )
+}
+
 // ─── trang ─────────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const qc = useQueryClient()
@@ -138,9 +187,11 @@ export default function DashboardPage() {
         )}
         <Link to="/viec-can-xu-ly" className="stat-link" aria-label="Mở danh sách Việc cần xử lý">
           <StatCard icon={ListTodo} tone={d.viec_can_xu_ly ? 'warn' : 'ok'} label="Việc cần xử lý" value={d.viec_can_xu_ly}
-            loading={isLoading} sub={data ? (d.viec_can_xu_ly ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, phép chờ duyệt' : 'không có việc tồn') : ''} />
+            loading={isLoading} sub={data ? (d.viec_can_xu_ly ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, phép chờ duyệt, hồ sơ an toàn' : 'không có việc tồn') : ''} />
         </Link>
       </div>
+
+      {d.dieu_kien_hom_nay && <DieuKienCards dem={d.dieu_kien_hom_nay} sapHetHan={d.sap_het_han ?? []} />}
 
       <div className="grid grid-2-1 mb-3">
         <Card title="Lượt kiểm tra theo giờ hôm nay"

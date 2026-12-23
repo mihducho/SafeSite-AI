@@ -32,10 +32,11 @@ from app.events import Broadcaster
 from app.gate_service import GateService
 from app.models import User
 from app.phien_ban_csdl import kiem_tra_phien_ban
-from app.routers import api, frontend, pages, stream, ws
+from app.routers import api, frontend, ho_so, pages, stream, ws
 from app.services.cham_cong import ChamCongError, danh_dau_thieu_gio_ra
 from app.services.cong_nhan import CongNhanError
 from app.services.dang_ky_mat import DangKyMat, DangKyMatError
+from app.services.ho_so import HoSoError
 from app.services.tai_khoan import TaiKhoanError
 from app.services.nhan_dien import NhanDien
 
@@ -169,14 +170,14 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _bad_request(request: Request, exc: Exception):
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
-    for exc_type in (DangKyMatError, ChamCongError, CongNhanError, TaiKhoanError):
+    for exc_type in (DangKyMatError, ChamCongError, CongNhanError, TaiKhoanError, HoSoError):
         app.add_exception_handler(exc_type, _bad_request)
 
     @app.exception_handler(IntegrityError)
     async def _conflict(request: Request, exc: IntegrityError):
         return JSONResponse({"detail": "Dữ liệu bị trùng hoặc tham chiếu không hợp lệ"}, status_code=409)
 
-    for r in (pages.router, pages.docs_router, api.public, api.router, ws.router, stream.router):
+    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, ws.router, stream.router):
         app.include_router(r)
     # Bootstrap, CSS, JavaScript cua giao dien cu: phuc vu tu may (khong CDN), khong can dang nhap (trang /cu/login dung)
     app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")

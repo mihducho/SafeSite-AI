@@ -32,6 +32,10 @@ SETTINGS["ppe"].update(contain_thresh=0.8, group_max_x_overlap=0.5)
 SETTINGS["gate"]["che_do"] = "khuon_mat_bao_ho"
 # Test cu viet cho SFace (vector 128 chieu): giu sface du settings.yaml mac dinh w600k_r50 tu 23/12/2026.
 SETTINGS["face"]["recognizer"] = "sface"
+# Test cu viet truoc DA3 (dieu kien vao lam): settings.yaml bat_buoc_kham_suc_khoe = true lam MOI cong nhan chua co ho so
+# kham thanh "do" (them muc Viec can xu ly, dong nhac o cong). Tat de giu hanh vi truoc DA3 (CSDL test khong co danh muc
+# chung chi, khong bat buoc hop dong -> luon xanh). Test DA3 tu dat cau hinh (tests/test_ho_so_an_toan.py).
+SETTINGS["dieu_kien"]["bat_buoc_kham_suc_khoe"] = False
 REQUIRED = ["hardhat", "vest"]
 
 FRAME_H, FRAME_W = 720, 1280

@@ -6,6 +6,7 @@ Tài liệu này mô tả **đúng những gì code làm** trên nhánh `main` (
 - **Đợt 2, chưa làm**: Q17 (báo nhầm có tác dụng), Q18 (ngày lễ), phần "chỉ áp dụng từ ngày mai" của Q19, Q20 (Excel có màu, ô vắng).
 - **DA1 (23/12/2026, nhánh `do-an`)**: cổng chỉ khuôn mặt làm mặc định, chống giả mạo hai bước (đang tắt), điều kiện ghi công và câu thông báo mới ở mục 2; số đếm mới của Tổng quan ở mục 14.1.
 - **DA2 (23/12/2026, nhánh `do-an`)**: phép có duyệt (mục 12.2), Việc cần xử lý theo vai trò và tổ, loại mới "Phép chờ duyệt" (mục 14.2). Phân quyền: `docs/bao_cao/03_API_VA_GIAO_DIEN.md` mục 6.
+- **DA3 (23/12/2026, nhánh `do-an`)**: điều kiện vào làm cài thật (chứng chỉ, khám sức khoẻ, hợp đồng) trước khi ghi VÀO (mục 2.1, 2.4); Tổng quan đếm theo màu điều kiện (mục 14.1); Việc cần xử lý thêm loại hồ sơ an toàn (mục 14.2). Quy tắc chi tiết: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md).
 - Bản mô tả logic cũ (trước v2): xem lịch sử git của file này (commit `4f4697f`).
 
 Mọi ví dụ đều đã chạy thật bằng [scripts/kich_ban_cham_cong.py](../scripts/kich_ban_cham_cong.py):
@@ -107,8 +108,19 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 | `NGHI_GIA_MAO` (lần đầu nghi giả mạo) | `khong_ghi`, lý do `chua_xac_thuc` (**vàng**) | `khong_ghi`, lý do `chua_xac_thuc` (vàng) |
 | `GIA_MAO` (nghi giả mạo lần hai liền nhau) | `khong_ghi`, lý do `gia_mao` (**đỏ**), lưu ảnh | `khong_ghi`, lý do `gia_mao` (đỏ): **không ghi ra** dù có phiên mở |
 
-- **Điều kiện vào làm** (`dieu_kien`, DA3 mới cài thật; DA1 luôn xanh): đỏ và `dieu_kien.che_do = chan` → `khong_ghi`, lý
-  do `khong_du_dieu_kien` (**đỏ**); `canh_bao` (mặc định) → vẫn ghi vào.
+- **Điều kiện vào làm** (DA3, ở **cả hai chế độ cổng**; quy tắc màu: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md)).
+  Chỉ xét ở **lượt VÀO sắp được ghi**: sau chống trùng, sau cửa sổ vào, sau kết quả lượt, sau "đang làm và đã đồng ý".
+  **Lượt RA không xét** (người đỏ vẫn ra được). `dieu_kien.kiem_tra_dieu_kien_vao_lam` cho màu xanh / vàng / đỏ:
+  - đỏ + `dieu_kien.che_do = chan` → `khong_ghi`, lý do `khong_du_dieu_kien` (**đỏ**);
+  - đỏ + `canh_bao` (**mặc định**), hoặc vàng → **vẫn `ghi_vao`** (màn hình xanh) + dòng phụ `thong_bao_phu` + cờ
+    `canh_bao_dieu_kien` = true (màn hình cổng tô **dải vàng** "Hồ sơ an toàn");
+  - xanh → như trước DA3.
+
+  Mặc định `canh_bao` nên **không chặn ai** khi chưa nhập hồ sơ. `ppe_checks.detail["dieu_kien"]` lưu `{mau, ly_do: [mã]}`
+  của lượt VÀO đã xét; mọi lý do sức khoẻ thay bằng một mã chung `ho_so_suc_khoe` (không lộ kết luận). Kết quả một người ở
+  một ngày được **đệm trong bộ nhớ** (tối đa 600 giây); thêm / sửa / thu hồi chứng chỉ, khám, hợp đồng, đổi nhóm huấn
+  luyện thì xoá đệm của người đó, sửa danh mục chứng chỉ thì xoá đệm của mọi người. Test: H12–H15, H21
+  (`tests/test_ho_so_an_toan.py`).
 - Chống giả mạo chưa đủ `chong_gia_mao.so_khung_toi_thieu` khung (ví dụ mặt chỉ thấy 1–2 khung): không chắc thì không
   ghi công. Lượt coi như `KHONG_THAY_MAT`, vàng, mời nhìn thẳng camera.
 
@@ -160,7 +172,10 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 | Sau cửa sổ vào | "Đã hết giờ vào ca hôm nay" |
 | Nghi giả mạo lần đầu (vàng) | "Chưa xác thực được khuôn mặt, mời nhìn thẳng camera" |
 | Giả mạo (đỏ) | "Không xác thực được khuôn mặt. Mời gặp cán bộ" |
-| Hồ sơ an toàn chưa đủ, chế độ chặn (đỏ) | "{tên}: hồ sơ an toàn chưa đủ, mời gặp cán bộ. Chưa ghi công" (không nêu chi tiết sức khoẻ) |
+| Hồ sơ an toàn chưa đủ, chế độ chặn (đỏ), mọi lý do quyết định **không** nhạy cảm | "{tên}: {lý do, chữ đầu viết thường}. Chưa ghi công, mời gặp cán bộ an toàn", ví dụ "Nguyễn Văn An: huấn luyện an toàn nhóm 4 hết hạn ngày 31/12/2025. Chưa ghi công, mời gặp cán bộ an toàn" |
+| Hồ sơ an toàn chưa đủ, chế độ chặn (đỏ), có lý do sức khoẻ | "{tên}: hồ sơ an toàn chưa đủ, mời gặp cán bộ. Chưa ghi công" (không nêu chi tiết sức khoẻ) |
+| Đã ghi vào, hồ sơ đỏ (chế độ cảnh báo) | câu "Xin chào…" + dòng phụ "{lý do}, mời gặp cán bộ an toàn"; có lý do sức khoẻ thì "Hồ sơ an toàn chưa đủ, mời gặp cán bộ"; dải vàng |
+| Đã ghi vào, hồ sơ vàng | câu "Xin chào…" + dòng phụ là lý do, ví dụ "Thẻ an toàn nhóm 3 còn 12 ngày (hết hạn 04/01/2027)"; chỉ có lý do sức khoẻ thì "Hồ sơ an toàn sắp hết hạn, mời gặp cán bộ"; dải vàng |
 | Không đạt bảo hộ, lượt vào (chỉ chế độ cũ) | "{tên}: thiếu mũ bảo hộ, …. Chưa ghi công" |
 | Nhiều người | "Mời từng người một" |
 | Không có người | "Mời đứng vào vị trí, nhìn vào camera" |
@@ -459,6 +474,8 @@ Test: `test_xac_nhan_khong_phep_roi_khoi_danh_sach`, V6, V7, V9, V11. **Ví dụ
 | `nghi_gia_mao`, `chua_xac_thuc` (DA1) | số lượt `GIA_MAO` (đỏ) và số lượt nghi giả mạo lần đầu phải thử lại (vàng) |
 | `khong_du_dieu_kien` (DA1) | số lượt bị chặn vì hồ sơ an toàn chưa đủ |
 | `che_do` (DA1) | chế độ cổng, để giao diện chọn thẻ |
+| `dieu_kien_hom_nay` (DA3) | số công nhân **đang làm** theo màu điều kiện hôm nay `{xanh, vang, do}`; tổ trưởng: tổ mình. Chỉ người có quyền `dieu_kien.xem` |
+| `sap_het_han` (DA3) | tối đa 10 mục vàng gần hạn nhất (chứng chỉ, khám, hợp đồng; hạn trong `dieu_kien.bao_truoc_ngay` ngày tới), mỗi mục có `tab` để mở đúng tab hồ sơ. Không có mục sức khoẻ với người không có quyền `suc_khoe.chi_tiet` |
 | `viec_can_xu_ly` (mới) | số mục Việc cần xử lý |
 | `luot_theo_gio` | mỗi giờ: `dat` / `khong_dat` / `khac` (theo kết quả bảo hộ, như cũ) + **mới** `xanh` / `do` / `vang` (theo màu màn hình) |
 
@@ -487,6 +504,15 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   | `phep_cho_duyet` | `phep.duyet` | Quản trị, Ban chỉ huy, Nhân sự |
 
   Không có quyền nào ở trên (Giám sát an toàn, Bảo vệ): API trả 403, menu không có trang Việc cần xử lý. Gọi hàm không truyền người xem (`nguoi_xem=None`): mọi mục, mọi tổ, như trước DA2.
+- **Hồ sơ an toàn (DA3):** chỉ công nhân **đang làm**, xét **hôm nay**, bằng truy vấn gộp (`dieu_kien.danh_gia_nhieu`, tối đa 5 truy vấn cho mọi người). Mỗi lý do của điều kiện vào làm thành một mục; `ngay` = hạn liên quan (không có hạn thì hôm nay), kèm `han`, `muc` (do / vang), `tab` (tab cần mở ở trang chi tiết công nhân). Giao diện có nút "Mở hồ sơ an toàn" (hoặc "Mở hồ sơ sức khoẻ", "Mở hợp đồng").
+
+  | Loại | Từ lý do | Quyền để thấy | Vai trò |
+  |---|---|---|---|
+  | `chung_chi_het_han`, `thieu_chung_chi`, `chung_chi_sap_het_han` | chứng chỉ bắt buộc của nhóm huấn luyện | `chung_chi.sua` | Quản trị, Nhân sự (Giám sát an toàn có quyền này nhưng API trả 403, xem dưới) |
+  | `kham_qua_han` (gồm cả "chưa có hồ sơ khám"), `kham_khong_du`, `kham_sap_den_han` | khám sức khoẻ (khi `bat_buoc_kham_suc_khoe`) | `suc_khoe.chi_tiet` | Quản trị, Nhân sự |
+  | `hop_dong_het_han` (gồm cả "chưa có hợp đồng"), `hop_dong_sap_het_han` | hợp đồng (khi `bat_buoc_hop_dong`) | `cong_nhan.sua` | Quản trị, Nhân sự |
+
+  Người không có quyền xem sức khoẻ **không** nhận mục sức khoẻ (hàm bỏ hẳn phần xét khám cho người đó). Tổ trưởng chỉ xem chứng chỉ tổ mình, không sửa, nên không có mục hồ sơ. Giám sát an toàn vẫn 403 ở API này như DA2 (Q14): việc của họ xem qua cột Điều kiện ở danh sách công nhân (điểm cần chốt, báo cáo DA3). `kham_khong_du` là loại thêm so với prompt DA3 (khám mới nhất kết luận không đủ sức khoẻ).
 - **Cách xử lý ngày vắng:**
   - thêm phép nghỉ cả ngày (đã duyệt): ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**. Tổ trưởng thêm phép thì phép chờ duyệt, mục còn đến khi được duyệt;
   - xác nhận không phép (mục 12.3);
@@ -494,7 +520,7 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
 - **Hiệu năng:** API này được gọi ở mọi trang (số trên menu), nên phiên, phép, nhật ký xác nhận của cả cửa sổ được đọc bằng các truy vấn gộp; mỗi công nhân × mỗi ngày chỉ còn tính trong bộ nhớ. Số truy vấn không tăng theo số công nhân và số ngày (V12). DA2 thêm một truy vấn phép chờ duyệt; để giữ giới hạn của V12, hai truy vấn ngày công (thiếu giờ ra; đi muộn, về sớm) gộp làm một. `selectinload` của SQLAlchemy gộp 500 khoá một lần, nên trên 500 dòng công mỗi 500 dòng thêm một truy vấn nạp phiên. Thời gian đo: `docs/bao_cao/05_KIEM_THU.md` mục 6.
 - Báo nhầm (Q17) chưa có.
 
-Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`). **Ví dụ:** [KB 36].
+Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`); DA3: H18. **Ví dụ:** [KB 36].
 
 ### 14.3. Bảng công ngày / tháng / Excel
 
@@ -556,6 +582,9 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`).
 | `shifts.phut_chong_trung` | 10 (sửa 1–120) | CSDL, `PATCH /api/ca-lam` | chống trùng (3.5) |
 | `face.match_threshold` / `match_margin` / `min_samples` | 0,40 / 0,05 / 3 | settings.yaml | nhận diện (+ đã đồng ý) |
 | `gate.*`, `checkpoint.*` | như cũ | settings.yaml | không đổi |
+| `dieu_kien.che_do` | `canh_bao` (`chan` = chặn ghi VÀO khi đỏ) | settings.yaml | điều kiện vào làm (2.1) |
+| `dieu_kien.bao_truoc_ngay` | 30 | settings.yaml | ngưỡng "sắp hết hạn" (vàng), Tổng quan, Việc cần xử lý (2.1, 14) |
+| `dieu_kien.bat_buoc_kham_suc_khoe` / `bat_buoc_hop_dong` | true / false | settings.yaml | có xét khám, hợp đồng không (2.1, 14.2) |
 | `DATABASE_URL` | MariaDB | `.env` | khoá `FOR UPDATE` |
 
 `duplicate_minutes` đã **bỏ** (thay bằng `shifts.phut_chong_trung`).
@@ -564,7 +593,8 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`).
 
 ## 17. Độ phủ test
 
-Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safegate`), chạy ngày 02/11/2026.
+Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safegate`), chạy ngày 02/11/2026. Nhánh `do-an`
+sau DA3 (23/12/2026): **514 test** đạt trên SQLite (11 bỏ qua: test chỉ chạy trên MariaDB) và trên MariaDB (1 bỏ qua).
 
 | Nhóm | Test |
 |---|---|
@@ -580,6 +610,7 @@ Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safeg
 | Ca: chép giờ ca, sửa ca | `test_sua_ca_khong_doi_so_lieu_ngay_cu`, `test_sua_ca_lam_kiem_tra_va_tinh_lai_hom_nay` |
 | API mới, CSDL cũ thiếu cột | `ApiV2Test` |
 | Phiên bản CSDL (Alembic) | M1–M5 (`tests/test_migrations.py`) |
+| Hồ sơ an toàn, điều kiện vào làm (DA3) | H1–H21 (`tests/test_ho_so_an_toan.py`); ví dụ H1–H14: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md) mục 6 |
 | Giao diện hiện tại (Playwright, bản build giao diện v2) | đạt trên máy chủ thử của nhánh này |
 
 **V1–V12** (thời điểm giả lập, hôm nay 14/10/2026, ca mẫu 07:00–17:00, nghỉ tuần Chủ nhật):
@@ -600,6 +631,10 @@ Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safeg
 | V12 | 20 công nhân × 31 ngày | Số truy vấn bằng với 2 công nhân × 7 ngày, tối đa 15 |
 
 **Test cũ không xét loại việc mới:** `app_helpers.SETTINGS` đặt `vang_xet_toi_da_ngay = 0`, vì công nhân trong test vào làm từ 01/01/2026 nên ngày nào cũng là ngày vắng. Khi đặt 31, đúng 9 test cũ so danh sách chính xác sẽ khác kết quả, và phần khác chỉ là các mục `vang_khong_phep` thêm vào (đã chạy kiểm tra ngày 02/11/2026). Thân các test cũ không sửa. Kịch bản 1–35 của `scripts/kich_ban_cham_cong.py` cũng đặt 0; kịch bản 36 dùng giá trị của `settings.yaml`.
+
+**Test cũ và điều kiện vào làm (DA3):** `tests/fakes.py` đặt `dieu_kien.bat_buoc_kham_suc_khoe = false` và
+`app_helpers` đặt thư mục tệp scan tạm, nên test cũ (không có hồ sơ) vẫn thấy mọi người xanh như trước. Thân và kỳ vọng
+các test cũ không sửa. Test DA3 tự bật lại khám sức khoẻ khi cần.
 
 **Test cũ đã sửa có chủ đích** (hành vi thay đổi theo quy tắc mới):
 

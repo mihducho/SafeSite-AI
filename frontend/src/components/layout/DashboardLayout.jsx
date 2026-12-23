@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { useQuery } from '@tanstack/react-query'
 import { Dropdown } from 'react-bootstrap'
 import {
-  CalendarDays, CalendarRange, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo,
+  Award, Building2, CalendarDays, CalendarRange, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo,
   LogOut, MonitorPlay, PanelLeftClose, PanelLeftOpen, ScrollText, Settings2, UserCog, Users, UsersRound,
 } from 'lucide-react'
 import { selectUser, clearUser } from '../../store/authSlice.js'
@@ -26,6 +26,7 @@ const NAV = [
   { group: 'Quản lý', items: [
     { to: '/cong-nhan', icon: Users, label: 'Công nhân' },
     { to: '/to-doi', icon: UsersRound, label: 'Tổ đội' },
+    { to: '/nha-thau', icon: Building2, label: 'Nhà thầu' },
     { to: '/lich-su', icon: History, label: 'Lịch sử kiểm tra' },
   ] },
   { group: 'Chấm công', items: [
@@ -37,6 +38,7 @@ const NAV = [
   { group: 'Hệ thống', items: [
     { to: '/cau-hinh-cong', icon: Settings2, label: 'Cấu hình cổng' },
     { to: '/tai-khoan', icon: UserCog, label: 'Tài khoản' },
+    { to: '/danh-muc-chung-chi', icon: Award, label: 'Danh mục chứng chỉ' },
     { to: '/nhat-ky', icon: ScrollText, label: 'Nhật ký hệ thống' },
   ] },
 ]

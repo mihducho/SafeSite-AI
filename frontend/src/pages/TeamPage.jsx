@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
 import { Building2, ChevronRight, CircleAlert, Pencil, Plus, UserRound, UsersRound } from 'lucide-react'
-import { capNhatToDoi, layDanhSachToDoi, taoMoiToDoi } from '../api/endpoints.js'
+import { capNhatToDoi, layDanhSachNhaThau, layDanhSachToDoi, taoMoiToDoi } from '../api/endpoints.js'
 import { Q, useQuyen } from '../lib/quyen.js'
 import { Avatar, Card, EmptyState, PageHead, Skeleton } from '../components/common/ui.jsx'
 import { toast } from '../lib/toast.js'
@@ -13,7 +13,10 @@ function ToDoiModal({ initial, onClose }) {
   const qc = useQueryClient()
   const isEdit = !!initial?.id
   const [name, setName] = useState(initial?.name ?? '')
-  const [contractor, setContractor] = useState(initial?.contractor ?? '')
+  const [nhaThauId, setNhaThauId] = useState(initial?.nha_thau_id ?? '')
+  const { data: ntData } = useQuery({ queryKey: ['nha-thau'], queryFn: layDanhSachNhaThau, staleTime: 60_000 })
+  // nhà thầu đang hoạt động + nhà thầu đang gắn (kể cả đã ngừng) để không mất lựa chọn cũ
+  const nhaThau = (ntData?.ds ?? []).filter((x) => x.dang_hoat_dong || x.id === initial?.nha_thau_id)
   const [leader, setLeader] = useState(initial?.leader_name ?? '')
   const [error, setError] = useState('')
 
@@ -22,7 +25,7 @@ function ToDoiModal({ initial, onClose }) {
     meta: { silent: true },
     onSuccess: () => {
       toast.success(isEdit ? 'Đã lưu tổ đội' : 'Đã thêm tổ đội')
-      qc.invalidateQueries({ queryKey: ['to-doi'] })
+      for (const k of ['to-doi', 'nha-thau', 'cong-nhan']) qc.invalidateQueries({ queryKey: [k] })
       onClose()
     },
     onError: (err) => setError(err.message),
@@ -30,7 +33,12 @@ function ToDoiModal({ initial, onClose }) {
   const submit = (e) => {
     e.preventDefault()
     if (!name.trim()) { setError('Cần nhập tên tổ.'); return }
-    mutation.mutate({ name: name.trim(), contractor: contractor.trim() || null, leader_name: leader.trim() || null })
+    // chỉ gửi nhà thầu khi thêm mới hoặc có đổi: tổ cũ chỉ có chữ nhà thầu (chưa gắn) giữ nguyên khi sửa tên
+    const doiNhaThau = !isEdit || String(nhaThauId) !== String(initial?.nha_thau_id ?? '')
+    mutation.mutate({
+      name: name.trim(), leader_name: leader.trim() || null,
+      ...(doiNhaThau ? { nha_thau_id: nhaThauId ? Number(nhaThauId) : null } : {}),
+    })
   }
 
   return (
@@ -43,8 +51,15 @@ function ToDoiModal({ initial, onClose }) {
             <Form.Control id="t-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="vd Tổ xây dựng A" autoFocus />
           </Form.Group>
           <Form.Group className="mb-3">
-            <Form.Label htmlFor="t-contractor">Nhà thầu phụ</Form.Label>
-            <Form.Control id="t-contractor" maxLength={100} value={contractor} onChange={(e) => setContractor(e.target.value)} />
+            <Form.Label htmlFor="t-contractor">Nhà thầu</Form.Label>
+            <Form.Select id="t-contractor" value={nhaThauId} onChange={(e) => setNhaThauId(e.target.value)}>
+              <option value="">Chưa gắn nhà thầu</option>
+              {nhaThau.map((x) => <option key={x.id} value={x.id}>{x.ten}{x.dang_hoat_dong ? '' : ' (ngừng hoạt động)'}</option>)}
+            </Form.Select>
+            {initial?.contractor && !initial?.nha_thau_id && (
+              <Form.Text>Đang ghi chữ: {initial.contractor}. Chọn nhà thầu trong danh sách để gắn (thêm ở trang Nhà thầu).</Form.Text>
+            )}
+            {!nhaThau.length && <Form.Text>Chưa có nhà thầu: thêm ở trang Nhà thầu.</Form.Text>}
           </Form.Group>
           <Form.Group>
             <Form.Label htmlFor="t-leader">Tổ trưởng</Form.Label>
@@ -69,7 +84,7 @@ function TeamCard({ team, onEdit }) {
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 14.5, fontWeight: 600 }}>{team.name}</div>
           <div className="team-kv mt-2">
-            <span><Building2 size={14} strokeWidth={1.5} />Nhà thầu phụ</span><b>{team.contractor}</b>
+            <span><Building2 size={14} strokeWidth={1.5} />Nhà thầu</span><b>{team.ten_nha_thau ?? team.contractor}</b>
             <span><UserRound size={14} strokeWidth={1.5} />Tổ trưởng</span><b>{team.leader_name}</b>
           </div>
         </div>

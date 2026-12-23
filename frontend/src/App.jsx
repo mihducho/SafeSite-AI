@@ -22,6 +22,8 @@ import GateConfigPage from './pages/GateConfigPage.jsx'
 import TodoPage from './pages/TodoPage.jsx'
 import AccountsPage from './pages/AccountsPage.jsx'
 import SystemLogPage from './pages/SystemLogPage.jsx'
+import NhaThauPage from './pages/NhaThauPage.jsx'
+import DanhMucChungChiPage from './pages/DanhMucChungChiPage.jsx'
 
 /** Trang cần quyền theo lib/quyen.js (QUYEN_TRANG) */
 const can = (path, el) => <RequireQuyen ma={QUYEN_TRANG[path]}>{el}</RequireQuyen>
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="cong-nhan" element={can('/cong-nhan', <WorkerListPage />)} />
           <Route path="cong-nhan/:id" element={can('/cong-nhan', <WorkerDetailPage />)} />
           <Route path="to-doi" element={can('/to-doi', <TeamPage />)} />
+          <Route path="nha-thau" element={can('/nha-thau', <NhaThauPage />)} />
           <Route path="lich-su" element={can('/lich-su', <HistoryPage />)} />
           <Route path="bang-cong" element={can('/bang-cong', <AttendancePage />)} />
           <Route path="bang-cong-thang" element={can('/bang-cong-thang', <MonthlyAttendancePage />)} />
@@ -66,6 +69,7 @@ export default function App() {
           <Route path="cau-hinh-cong" element={can('/cau-hinh-cong', <GateConfigPage />)} />
           <Route path="tai-khoan" element={can('/tai-khoan', <AccountsPage />)} />
           <Route path="nhat-ky" element={can('/nhat-ky', <SystemLogPage />)} />
+          <Route path="danh-muc-chung-chi" element={can('/danh-muc-chung-chi', <DanhMucChungChiPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
 

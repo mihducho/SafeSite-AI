@@ -11,10 +11,12 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, Phep, PpeCheck, Shift, User, Worker
-from app.quyen import CHAM_CONG_SUA, PHEP_DE_NGHI, PHEP_DUYET, co_mot_trong, pham_vi_to
+from app.quyen import (CHAM_CONG_SUA, CHUNG_CHI_SUA, CONG_NHAN_SUA, DIEU_KIEN_XEM, PHEP_DE_NGHI, PHEP_DUYET, SUC_KHOE,
+                       co_mot_trong, pham_vi_to)
 from app.services import tinh_cong as tc
 from app.services.cham_cong import (GHI_VAO, XAC_NHAN_VANG, ca_mac_dinh, cua_so_vang, gio_ca_ngay, gio_phut, khoang_ngay,
                                     mui_gio, ngay_cong, phep_cua_ngay, tinh_tu_du_lieu)
+from app.services import dieu_kien as dk
 from app.services.dieu_kien import KHONG_DU_DIEU_KIEN
 from app.services.luot import DO, LY_DO_CHUA_XAC_THUC, LY_DO_GIA_MAO, VANG, XANH, phan_loai_luot
 from app.services.phep import CHO_DUYET, DA_DUYET, TEN_LOAI, TEN_TRANG_THAI as TEN_TRANG_THAI_PHEP, mo_ta
@@ -260,8 +262,55 @@ def excel_bang_cong_thang(data: dict) -> bytes:
 # --- Viec can xu ly (Q9, Q14, Q21) ---
 TEN_VIEC = {"thieu_gio_ra": "Thiếu giờ ra", "di_muon_khong_phep": "Đi muộn chưa có phép",
             "ve_som_khong_phep": "Về sớm chưa có phép", "vang_khong_phep": "Vắng chưa có phép",
-            "phep_cho_duyet": "Phép chờ duyệt"}
+            "phep_cho_duyet": "Phép chờ duyệt",
+            # DA3: ho so an toan (dieu kien vao lam hom nay, chi cong nhan dang lam)
+            "chung_chi_het_han": "Chứng chỉ hết hạn", "chung_chi_sap_het_han": "Chứng chỉ sắp hết hạn",
+            "thieu_chung_chi": "Thiếu chứng chỉ", "kham_qua_han": "Khám sức khoẻ quá hạn",
+            "kham_khong_du": "Không đủ sức khoẻ", "kham_sap_den_han": "Khám sức khoẻ sắp đến hạn",
+            "hop_dong_het_han": "Hợp đồng hết hạn", "hop_dong_sap_het_han": "Hợp đồng sắp hết hạn"}
 CO_PHEP_CHO_DUYET = " (có phép đang chờ duyệt)"
+# ma ly do dieu kien -> (loai viec, tab o trang chi tiet cong nhan, quyen can de xu ly)
+VIEC_HO_SO = {
+    dk.CHUNG_CHI_HET_HAN: ("chung_chi_het_han", "ho-so-an-toan", CHUNG_CHI_SUA),
+    dk.THIEU_CHUNG_CHI: ("thieu_chung_chi", "ho-so-an-toan", CHUNG_CHI_SUA),
+    dk.CHUNG_CHI_SAP_HET_HAN: ("chung_chi_sap_het_han", "ho-so-an-toan", CHUNG_CHI_SUA),
+    dk.KHAM_CHUA_CO: ("kham_qua_han", "suc-khoe", SUC_KHOE),
+    dk.KHAM_QUA_HAN: ("kham_qua_han", "suc-khoe", SUC_KHOE),
+    dk.KHAM_KHONG_DU: ("kham_khong_du", "suc-khoe", SUC_KHOE),
+    dk.KHAM_SAP_DEN_HAN: ("kham_sap_den_han", "suc-khoe", SUC_KHOE),
+    dk.HOP_DONG_CHUA_CO: ("hop_dong_het_han", "hop-dong", CONG_NHAN_SUA),
+    dk.HOP_DONG_HET_HAN: ("hop_dong_het_han", "hop-dong", CONG_NHAN_SUA),
+    dk.HOP_DONG_SAP_HET_HAN: ("hop_dong_sap_het_han", "hop-dong", CONG_NHAN_SUA),
+}
+
+
+def _cong_nhan_dang_lam(db: Session, team_id: int | None) -> list[Worker]:
+    q = select(Worker).where(Worker.status == DANG_LAM)
+    if team_id is not None:
+        q = q.where(Worker.team_id == team_id)
+    return db.scalars(q.order_by(Worker.code)).all()
+
+
+def _viec_ho_so(db: Session, dk_cfg: dict, today: date, team_id: int | None, xem) -> list[dict]:
+    """DA3: chung chi het han / sap het han / thieu, kham qua han / khong du / sap den han (CHI nguoi co quyen xem suc
+    khoe), hop dong het han / sap het han. Chi cong nhan dang lam; truy van gop (dieu_kien.danh_gia_nhieu)."""
+    ws = _cong_nhan_dang_lam(db, team_id)
+    if not ws:
+        return []
+    cfg = {**dk_cfg, "bat_buoc_kham_suc_khoe": bool(dk_cfg.get("bat_buoc_kham_suc_khoe")) and xem(SUC_KHOE),
+           "bat_buoc_hop_dong": bool(dk_cfg.get("bat_buoc_hop_dong")) and xem(CONG_NHAN_SUA)}
+    ket_qua = dk.danh_gia_nhieu(db, [w.id for w in ws], today, cfg)
+    out = []
+    for w in ws:
+        for x in ket_qua[w.id].ly_do:
+            loai, tab, ma_quyen = VIEC_HO_SO[x.ma]
+            if not xem(ma_quyen):
+                continue
+            out.append({"loai": loai, "ten_loai": TEN_VIEC[loai], "attendance_id": None, "worker_id": w.id,
+                        "ma": w.code, "ho_ten": w.full_name, "ngay": (x.han or today).isoformat(), "mo_ta": x.cau,
+                        "phut": None, "gio_vao": None, "gio_ra": None, "segment_id": None, "phien_vao": None,
+                        "tab": tab, "muc": x.muc, "han": x.han.isoformat() if x.han else None})
+    return out
 
 
 def _viec_vang(db: Session, att_cfg: dict, now: datetime, team_id: int | None = None) -> list[dict]:
@@ -298,7 +347,8 @@ def _viec_phep_cho_duyet(pheps: list[Phep]) -> list[dict]:
             for p in pheps]
 
 
-def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | None = None) -> list[dict]:
+def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | None = None,
+                   dk_cfg: dict | None = None) -> list[dict]:
     """Cac ngay can can bo xu ly: co phien thieu gio ra (chua tinh ngay cong); di muon / ve som KHONG phep qua
     attendance.nguong_can_giai_trinh_phut chua "xac nhan khong phep" (ve som chi xet khi ca ngay do da ket thuc);
     vang ca ngay chua co phep (_viec_vang); phep cho duyet (DA2).
@@ -307,7 +357,10 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | 
       thieu_gio_ra: cham_cong.sua; di muon / ve som / vang chua co phep: cham_cong.sua hoac phep.de_nghi (them phep);
       phep_cho_duyet: phep.duyet. None = moi muc, moi to (nhu truoc DA2). Ngay vang / muon / som co phep dang cho
       duyet: van la muc do, mo ta them "(co phep dang cho duyet)". Van la truy van gop: so truy van khong tang theo so
-      cong nhan x so ngay."""
+      cong nhan x so ngay.
+    dk_cfg (DA3, khoi dieu_kien): them muc ho so an toan hom nay (_viec_ho_so): chung chi -> chung_chi.sua; kham suc
+      khoe -> suc_khoe.chi_tiet (nguoi khong co quyen KHONG thay muc suc khoe); hop dong -> cong_nhan.sua.
+      None = khong co muc ho so (nhu truoc DA3)."""
     tz, nguong = mui_gio(att_cfg), att_cfg["nguong_can_giai_trinh_phut"]
     xem = (lambda *ma: True) if nguoi_xem is None else (lambda *ma: co_mot_trong(nguoi_xem, *ma))  # noqa: E731
     team_id = pham_vi_to(nguoi_xem)
@@ -353,6 +406,8 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | 
                 and now >= gio_ca_ngay(a, a.shift, a.work_date, tz).ket_thuc:
             out.append(item(a, "ve_som_khong_phep", f"Về sớm {th.early_leave_minutes} phút, chưa có phép",
                             th.early_leave_minutes))
+    if dk_cfg is not None and (xem(CHUNG_CHI_SUA) or xem(SUC_KHOE) or xem(CONG_NHAN_SUA)):
+        out += _viec_ho_so(db, dk_cfg, ngay_cong(now, tz), team_id, xem)
     if xem_giai_trinh or xem_duyet:  # 1 truy van: phep cho duyet (+ 2 truy van nap cong nhan, nguoi tao neu co phep)
         q = select(Phep).options(selectinload(Phep.worker), selectinload(Phep.nguoi_tao_user)).where(
             Phep.trang_thai == CHO_DUYET)
@@ -368,8 +423,28 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | 
     return sorted(out, key=lambda x: (x["ngay"], x["ma"], x["loai"]), reverse=True)
 
 
+def dieu_kien_tong_quan(db: Session, dk_cfg: dict, today: date, team_id: int | None, xem_suc_khoe: bool,
+                        so_muc: int = 10) -> dict:
+    """DA3: so cong nhan dang lam theo mau dieu kien hom nay; so_muc muc sap het han gan nhat (vang: han trong
+    bao_truoc_ngay ngay toi), KHONG co muc suc khoe voi nguoi khong co quyen."""
+    ws = _cong_nhan_dang_lam(db, team_id)
+    ket_qua = dk.danh_gia_nhieu(db, [w.id for w in ws], today, dk_cfg) if ws else {}
+    dem = {dk.XANH: 0, dk.VANG: 0, dk.DO: 0}
+    sap = []
+    for w in ws:
+        d = ket_qua[w.id]
+        dem[d.mau] += 1
+        for x in d.ly_do:
+            if x.muc == dk.VANG and x.han is not None and (xem_suc_khoe or not x.nhay_cam):
+                sap.append({"worker_id": w.id, "ma": w.code, "ho_ten": w.full_name, "loai": VIEC_HO_SO[x.ma][0],
+                            "ten_loai": TEN_VIEC[VIEC_HO_SO[x.ma][0]], "mo_ta": x.cau, "han": x.han.isoformat(),
+                            "so_ngay": (x.han - today).days, "tab": VIEC_HO_SO[x.ma][1]})
+    sap.sort(key=lambda r: (r["han"], r["ma"], r["loai"]))
+    return {"dieu_kien_hom_nay": dem, "sap_het_han": sap[:so_muc]}
+
+
 def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10, che_do: str = "khuon_mat_bao_ho",
-              nguoi_xem: User | None = None) -> dict:
+              nguoi_xem: User | None = None, dk_cfg: dict | None = None) -> dict:
     """So cong nhan, da vao, dang co mat (kem danh sach), luot dat / khong dat, ti le dat, so luot theo gio, Viec can
     xu ly, luot moi nhat. Mau moi luot: phan_loai_luot (giong man hinh cong).
     DA1 (quyet dinh 22/12/2026): luot do vi nghi gia mao (gia_mao) va vi khong du dieu kien vao lam (khong_du_dieu_kien)
@@ -377,7 +452,9 @@ def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10, che_d
     dau tien, mau vang, cho thu lai). "Khong dat bao ho" (luot_khong_dat, ty_le_dat) chi tinh o che do cong cu
     khuon_mat_bao_ho; che do chi_khuon_mat tra None.
     nguoi_xem (DA2): to truong chi thay so lieu cong nhan to minh (luot khong nhan ra ai thi khong tinh); so Viec can
-    xu ly theo quyen cua nguoi xem. None = ca cong truong (nhu truoc)."""
+    xu ly theo quyen cua nguoi xem. None = ca cong truong (nhu truoc).
+    dk_cfg (DA3): them dieu_kien_hom_nay {xanh, vang, do} va sap_het_han (dieu_kien_tong_quan) cho nguoi xem duoc dieu
+    kien vao lam. None = khong them (nhu truoc DA3)."""
     tz = mui_gio(att_cfg)
     today = ngay_cong(now, tz)
     start, end = khoang_ngay(today, tz)
@@ -423,10 +500,12 @@ def tong_quan(db: Session, att_cfg: dict, now: datetime, latest: int = 10, che_d
         "nghi_gia_mao": dem_ly_do[LY_DO_GIA_MAO],              # do: nghi gia mao 2 luot lien tiep
         "chua_xac_thuc": dem_ly_do[LY_DO_CHUA_XAC_THUC],       # vang: luot nghi gia mao dau tien, cho thu lai
         "khong_du_dieu_kien": dem_ly_do[KHONG_DU_DIEU_KIEN],   # do: ho so an toan chua du
-        "viec_can_xu_ly": len(viec_can_xu_ly(db, att_cfg, now, nguoi_xem)),
+        "viec_can_xu_ly": len(viec_can_xu_ly(db, att_cfg, now, nguoi_xem, dk_cfg)),
         "dang_co_mat_ds": [{"worker_id": a.worker_id, "ma": a.worker.code, "ho_ten": a.worker.full_name,
                             "to_doi": a.worker.team.name if a.worker.team else None,
                             "gio_vao": gio_phut(a.check_in, tz)} for a in present],
         "luot_theo_gio": theo_gio,  # 24 gio: dat / khong_dat / khac (ket qua bao ho) + xanh / do / vang (mau man hinh)
         "luot_moi_nhat": db.scalars(q_moi).all(),  # API doi sang JSON
+        **(dieu_kien_tong_quan(db, dk_cfg, today, team_id, nguoi_xem is None or co_mot_trong(nguoi_xem, SUC_KHOE))
+           if dk_cfg is not None and (nguoi_xem is None or co_mot_trong(nguoi_xem, DIEU_KIEN_XEM)) else {}),
     }

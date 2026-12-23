@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'react-bootstrap'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, ShieldX, X } from 'lucide-react'
+import { CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, FileSignature, HeartPulse, IdCard, ShieldX, X } from 'lucide-react'
 import { duyetPhep, layViecCanXuLy, tuChoiPhep, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
 import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
@@ -23,7 +23,24 @@ const LOC = [
   ['ve_som_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
   ['vang_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
   ['phep_cho_duyet', [Q.PHEP_DUYET]],
+  // DA3 hồ sơ an toàn: chỉ hiện nút lọc khi có mục (backend lọc theo quyền: chứng chỉ -> chung_chi.sua, sức khoẻ ->
+  // suc_khoe.chi_tiet, hợp đồng -> cong_nhan.sua)
+  ['chung_chi_het_han', [Q.CHUNG_CHI_SUA], true],
+  ['thieu_chung_chi', [Q.CHUNG_CHI_SUA], true],
+  ['chung_chi_sap_het_han', [Q.CHUNG_CHI_SUA], true],
+  ['kham_qua_han', [Q.SUC_KHOE], true],
+  ['kham_khong_du', [Q.SUC_KHOE], true],
+  ['kham_sap_den_han', [Q.SUC_KHOE], true],
+  ['hop_dong_het_han', [Q.CONG_NHAN_SUA], true],
+  ['hop_dong_sap_het_han', [Q.CONG_NHAN_SUA], true],
 ]
+
+/** Mục hồ sơ (có tab): nút mở đúng tab ở trang chi tiết công nhân */
+const MO_HO_SO = {
+  'ho-so-an-toan': ['Mở hồ sơ an toàn', IdCard],
+  'suc-khoe': ['Mở hồ sơ sức khoẻ', HeartPulse],
+  'hop-dong': ['Mở hợp đồng', FileSignature],
+}
 
 /** Giá trị điền sẵn của hộp Thêm phép theo loại việc. */
 const phepMacDinh = (x) => {
@@ -56,7 +73,7 @@ export default function TodoPage() {
   const dem = (k) => ds.filter((x) => x.loai === k).length
   const worker = (x) => ({ id: x.worker_id, ma: x.ma, ten: x.ho_ten })
   const moNgay = (x) => navigate(`/bang-cong?ngay=${x.ngay}&cn=${x.worker_id}`)
-  const locDuoc = LOC.filter(([, ma]) => co(...ma))
+  const locDuoc = LOC.filter(([k, ma, chiKhiCo]) => co(...ma) && (!chiKhiCo || dem(k) > 0 || loc === k))
   const duyet = async (x) => {
     try {
       const p = await duyetPhep(x.phep_id)
@@ -84,21 +101,26 @@ export default function TodoPage() {
               {isLoading ? <SkeletonRows cols={5} rows={4} />
                 : !rows.length ? (
                   <EmptyRow colSpan={5} icon={CircleCheckBig} title="Không có việc nào cần xử lý"
-                    text="Ngày thiếu giờ ra, ngày đi muộn / về sớm, ngày vắng chưa có phép và phép chờ duyệt sẽ hiện ở đây." />
+                    text="Ngày thiếu giờ ra, ngày đi muộn / về sớm, ngày vắng chưa có phép, phép chờ duyệt và hồ sơ an toàn hết hạn / sắp hết hạn sẽ hiện ở đây." />
                 ) : rows.map((x) => {
                   const [ten, tone] = VIEC[x.loai] ?? [x.ten_loai, 'neutral']
                   return (
-                    <tr key={`${x.loai}-${x.worker_id}-${x.ngay}-${x.phep_id ?? ''}`}>
+                    <tr key={`${x.loai}-${x.worker_id}-${x.ngay}-${x.phep_id ?? ''}-${x.mo_ta}`}>
                       <td className="nowrap"><Pill tone={tone}>{ten}</Pill></td>
                       <td><Person name={x.ho_ten} code={x.ma} workerId={x.worker_id} to={`/cong-nhan/${x.worker_id}`} /></td>
-                      <td className="nowrap num">{thuNgay(x.ngay)}</td>
+                      <td className="nowrap num">
+                        {x.tab ? (x.han ? <><div className="small muted">Hạn</div>{thuNgay(x.han)}</> : 'Hôm nay') : thuNgay(x.ngay)}
+                      </td>
                       <td>
                         {x.mo_ta}
                         {x.nguoi_de_nghi && <div className="small muted">Người đề nghị: {x.nguoi_de_nghi}</div>}
                       </td>
                       <td className="right shrink">
                         <div className="d-inline-flex gap-2 align-items-center justify-content-end">
-                          {x.loai === 'phep_cho_duyet' ? (
+                          {x.tab ? (() => {
+                            const [nhan, Icon] = MO_HO_SO[x.tab] ?? ['Mở hồ sơ', IdCard]
+                            return <Button size="sm" onClick={() => navigate(`/cong-nhan/${x.worker_id}?tab=${x.tab}`)}><Icon size={15} />{nhan}</Button>
+                          })() : x.loai === 'phep_cho_duyet' ? (
                             <>
                               <Button size="sm" onClick={() => duyet(x)}><Check size={15} />Duyệt</Button>
                               <Button size="sm" variant="secondary" onClick={() => setTuChoi(x)}><X size={15} />Từ chối</Button>
@@ -111,7 +133,7 @@ export default function TodoPage() {
                               {co(Q.CHAM_CONG_SUA) && <Button size="sm" variant="secondary" onClick={() => setConfirm(x)}><ShieldX size={15} />Xác nhận không phép</Button>}
                             </>
                           )}
-                          {co(Q.CHAM_CONG_XEM) && (
+                          {co(Q.CHAM_CONG_XEM) && !x.tab && (
                             <Button size="sm" variant="secondary" className="btn-icon" title="Mở ngày công" aria-label="Mở ngày công"
                               onClick={() => moNgay(x)}><CalendarSearch size={15} /></Button>
                           )}

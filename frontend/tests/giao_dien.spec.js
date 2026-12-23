@@ -11,6 +11,7 @@ const PAGES = [
   ['/', 'Tổng quan hôm nay'],
   ['/cong-nhan', 'Công nhân'],
   ['/to-doi', 'Tổ đội'],
+  ['/nha-thau', 'Nhà thầu'],
   ['/lich-su', 'Lịch sử kiểm tra'],
   ['/bang-cong', 'Bảng công ngày'],
   ['/bang-cong-thang', 'Bảng công tháng'],
@@ -18,10 +19,11 @@ const PAGES = [
   ['/cau-hinh-ca', 'Ca làm'],
   ['/cau-hinh-cong', 'Cấu hình cổng'],
   ['/tai-khoan', 'Tài khoản'],
+  ['/danh-muc-chung-chi', 'Danh mục chứng chỉ'],
   ['/nhat-ky', 'Nhật ký hệ thống'],
 ]
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u
-const MA_KY_THUAT = /\b(KHONG_DAT|KHONG_XAC_DINH|NHIEU_NGUOI|KHONG_CO_NGUOI|DA_NHAN_RA|KHONG_NHAN_RA|KHONG_THAY_MAT|bo_qua_trung|khong_ghi|ghi_vao|ghi_ra|dang_lam|nghi_viec|binh_thuong|ngoai_ca|cham_thu_cong|chua_vao|KIEM_TRA|CHO_ROI_DI|thieu_gio_ra|du_cong|nghi_tuan|nghi_phep|di_muon|ve_som|ra_ngoai_cong_viec|ngoai_gio_vao|thu_cong|tu_dong|KHONG_KIEM_TRA|NGHI_GIA_MAO|GIA_MAO|chua_xac_thuc|gia_mao|khong_du_dieu_kien|chi_khuon_mat|khuon_mat_bao_ho|cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|tao_tai_khoan|sua_tai_khoan|doi_vai_tro|khoa_tai_khoan|mo_khoa_tai_khoan|dat_lai_mat_khau|doi_mat_khau|sua_cau_hinh_cong|sua_ca|duyet_phep|tu_choi_phep)\b/
+const MA_KY_THUAT = /\b(KHONG_DAT|KHONG_XAC_DINH|NHIEU_NGUOI|KHONG_CO_NGUOI|DA_NHAN_RA|KHONG_NHAN_RA|KHONG_THAY_MAT|bo_qua_trung|khong_ghi|ghi_vao|ghi_ra|dang_lam|nghi_viec|binh_thuong|ngoai_ca|cham_thu_cong|chua_vao|KIEM_TRA|CHO_ROI_DI|thieu_gio_ra|du_cong|nghi_tuan|nghi_phep|di_muon|ve_som|ra_ngoai_cong_viec|ngoai_gio_vao|thu_cong|tu_dong|KHONG_KIEM_TRA|NGHI_GIA_MAO|GIA_MAO|chua_xac_thuc|gia_mao|khong_du_dieu_kien|chi_khuon_mat|khuon_mat_bao_ho|cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|tao_tai_khoan|sua_tai_khoan|doi_vai_tro|khoa_tai_khoan|mo_khoa_tai_khoan|dat_lai_mat_khau|doi_mat_khau|sua_cau_hinh_cong|sua_ca|duyet_phep|tu_choi_phep|chung_chi_het_han|thieu_chung_chi|chung_chi_sap_het_han|kham_qua_han|kham_khong_du|kham_sap_den_han|hop_dong_het_han|hop_dong_sap_het_han|ho_so_suc_khoe|xac_dinh_thoi_han|khong_xac_dinh_thoi_han|thu_hoi|hieu_luc|canh_bao_dieu_kien)\b/
 
 async function giaoDienSach(page, path) {
   const text = await page.locator('body').innerText()

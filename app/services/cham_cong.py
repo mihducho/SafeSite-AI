@@ -7,8 +7,9 @@ moi khi phien hoac phep cua ngay do thay doi (tinh_lai_ngay).
   - Huong: ngay cong cua luot co phien "mo" -> RA; khong co -> VAO. Phien mo cua ngay khac khong anh huong.
   - VAO: nhan ra mat + bao ho DAT (hoac KHONG_KIEM_TRA: cong chi khuon mat, DE_TAI_DO_AN.md muc 6.1) + cong nhan
     dang lam, da dong y + thoi diem trong [bat dau - vao som, ket thuc] (ca 2 bien). Ngoai cua so: khong ghi, ly do
-    ngoai_gio_vao. Truoc khi ghi VAO: diem noi dieu_kien.kiem_tra_dieu_kien_vao_lam (DA1 luon xanh; do + che_do chan ->
-    khong ghi, ly do khong_du_dieu_kien).
+    ngoai_gio_vao. Truoc khi ghi VAO: dieu_kien.kiem_tra_dieu_kien_vao_lam (DA3: chung chi, kham, hop dong; DE_TAI_DO_AN
+    muc 6.3): do + che_do chan -> khong ghi, ly do khong_du_dieu_kien; do + canh_bao hoac vang -> van ghi, ket qua mang
+    dieu kien de man hinh cong hien dong nhac. Luot RA khong xet dieu kien.
   - RA: nhan ra mat + ket qua khac NHIEU_NGUOI (khong xet bao ho, KHONG_CO_NGUOI van ghi ra).
   - Chong trung 2 chieu: tu moc ghi cong gan nhat trong ngay (gio vao hoac gio ra cua 1 phien, tu dong hoac tay) toi
     luc nay chua du shifts.phut_chong_trung phut -> bo_qua_trung.
@@ -30,7 +31,7 @@ from app.db import utcnow
 from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, Phep, PpeCheck, Shift, User, Worker
 from app.services import tinh_cong as tc
 from app.services.tinh_cong import DONG, HUY, MO, THIEU_GIO_RA, THU_CONG, TU_DONG, GioCa, PhepNgay, Phien, TongHopNgay
-from app.services.dieu_kien import KHONG_DU_DIEU_KIEN, chan_vao, kiem_tra_dieu_kien_vao_lam
+from app.services.dieu_kien import KHONG_DU_DIEU_KIEN, DieuKienVaoLam, chan_vao, kiem_tra_dieu_kien_vao_lam
 from src.checkpoint.evaluate import DAT, NHIEU_NGUOI
 from src.gate.round_face import KHONG_KIEM_TRA
 
@@ -251,12 +252,13 @@ class KetQuaChamCong:
     som_qua: bool = False         # ngoai_gio_vao: True = chua den gio vao, False = da het gio vao
     tong_hop: TongHopNgay | None = None
     nhac_ve_som: bool = False     # ghi_ra: ve som KHONG phep qua nguong (khong phai ra nghi trua / cong tac co phep)
+    dieu_kien: DieuKienVaoLam | None = None  # DA3: dieu kien vao lam da xet (chi luot VAO se ghi / bi chan vi dieu kien)
 
 
 def cham_cong_tu_dong(db: Session, worker: Worker, ket_qua: str, t: datetime, ppe_check: PpeCheck,
                       att_cfg: dict, dk_cfg: dict | None = None) -> KetQuaChamCong:
     """Goi khi da NHAN RA cong nhan, DUOI khoa_cong_nhan. ket_qua: ket qua cua luot (sau luat nhieu_mat). Chua commit.
-    dk_cfg: khoi dieu_kien trong settings (None = chi canh bao, nhu truoc DA3)."""
+    dk_cfg: khoi dieu_kien trong settings (None = khong xet dieu kien, nhu truoc DA3)."""
     if ket_qua == NHIEU_NGUOI:
         return KetQuaChamCong(None, KHONG_GHI)
     tz, shift = mui_gio(att_cfg), ca_mac_dinh(db)
@@ -288,13 +290,14 @@ def cham_cong_tu_dong(db: Session, worker: Worker, ket_qua: str, t: datetime, pp
         return KetQuaChamCong(VAO, KHONG_GHI, att)
     if worker.status != DANG_LAM or worker.consent_at is None:  # da loc o nhan dien (Q13); giu de chac chan
         return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do="chua_du_dieu_kien")
-    if chan_vao(kiem_tra_dieu_kien_vao_lam(db, worker, ngay), dk_cfg):
-        return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do=KHONG_DU_DIEU_KIEN)
+    dk = kiem_tra_dieu_kien_vao_lam(db, worker, ngay, dk_cfg)
+    if chan_vao(dk, dk_cfg):
+        return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do=KHONG_DU_DIEU_KIEN, dieu_kien=dk)
     att = att or _tao_bang_cong(db, worker, ngay, shift)
     att.segments.append(AttendanceSegment(worker_id=worker.id, vao_at=t, vao_check_id=ppe_check.id, nguon_vao=TU_DONG,
                                           trang_thai=MO))
     th = tinh_lai_ngay(db, att, att_cfg, t)
-    return KetQuaChamCong(VAO, GHI_VAO, att, vao_lai=bool(segs), tong_hop=th)
+    return KetQuaChamCong(VAO, GHI_VAO, att, vao_lai=bool(segs), tong_hop=th, dieu_kien=dk)
 
 
 # --- thieu gio ra (Q9): tac vu nen ---

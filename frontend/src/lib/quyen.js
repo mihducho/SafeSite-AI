@@ -21,6 +21,10 @@ export const Q = {
   MAN_HINH_CONG: 'man_hinh_cong.xem',
   LUOT_DANH_GIA: 'luot.danh_gia',
   BAO_CAO: 'bao_cao.xem',
+  CHUNG_CHI_XEM: 'chung_chi.xem',          // DA3: xem chứng chỉ (tổ trưởng: tổ mình)
+  CHUNG_CHI_SUA: 'chung_chi.sua',          // DA3: thêm / sửa / thu hồi chứng chỉ, sửa danh mục
+  SUC_KHOE: 'suc_khoe.chi_tiet',           // DA3: xem / sửa khám sức khoẻ (dữ liệu nhạy cảm)
+  DIEU_KIEN_XEM: 'dieu_kien.xem',          // DA3: xem điều kiện vào làm (xanh / vàng / đỏ)
 }
 
 /** Có MỘT trong các mã (không truyền mã nào = chỉ cần đăng nhập) */
@@ -43,6 +47,7 @@ export const QUYEN_TRANG = {
   '/': [Q.CHAM_CONG_XEM],
   '/cong-nhan': [Q.CONG_NHAN_XEM],
   '/to-doi': [Q.CONG_NHAN_XEM],
+  '/nha-thau': [Q.CONG_NHAN_XEM],
   '/lich-su': [Q.CHAM_CONG_XEM, Q.LUOT_HOM_NAY],
   '/bang-cong': [Q.CHAM_CONG_XEM],
   '/bang-cong-thang': [Q.CHAM_CONG_XEM],
@@ -51,6 +56,7 @@ export const QUYEN_TRANG = {
   '/cau-hinh-cong': [Q.CAU_HINH],
   '/tai-khoan': [Q.TAI_KHOAN],
   '/nhat-ky': [Q.NHAT_KY_HE_THONG],
+  '/danh-muc-chung-chi': [Q.CHUNG_CHI_XEM],
   '/man-hinh-cong': [Q.MAN_HINH_CONG],
 }
 

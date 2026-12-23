@@ -16,6 +16,10 @@ GateWorker (thread nen) xong 1 luot -> LuotKiemTra.tu_ket_qua_cong(ket_qua, luc 
      loi CSDL thi khong de lai file mo coi;
   4. tra ve SU KIEN cho man hinh cong: mau (xanh/do/vang, phan_loai_luot: dung chung voi trang Tong quan), cau thong
      bao (+ dong phu), cong nhan, hanh dong, gio, anh.
+DA3 (dieu kien vao lam, DE_TAI_DO_AN.md muc 6.3): luot VAO cua nguoi ho so do + che_do chan -> do, khong ghi, cau neu cu
+the ly do chung chi / hop dong, ly do suc khoe chi noi chung (dieu_kien.cau_chan); do + canh_bao hoac vang -> van ghi
+VAO (xanh), thong_bao_phu la dong nhac (dieu_kien.cau_nhac), co canh_bao_dieu_kien de man hinh cong to dai vang.
+ppe_checks.detail["dieu_kien"] chi gom mau + ma ly do (ma suc khoe thay bang ma chung).
 """
 import os
 import uuid
@@ -32,7 +36,7 @@ from sqlalchemy.orm import Session
 from app.models import PpeCheck, Worker
 from app.services.cham_cong import (BO_QUA_TRUNG, GHI_RA, GHI_VAO, KHONG_GHI, NGOAI_GIO_VAO, VAO, KetQuaChamCong,
                                     cham_cong_tu_dong, gio_phut, khoa_cong_nhan, mui_gio)
-from app.services.dieu_kien import KHONG_DU_DIEU_KIEN
+from app.services.dieu_kien import KHONG_DU_DIEU_KIEN, XANH as DK_XANH, cau_chan, cau_nhac, chi_tiet_luu
 from app.services.nhan_dien import NhanDien
 from src.checkpoint.evaluate import KHONG_CO_NGUOI, KHONG_DAT, NHIEU_NGUOI
 
@@ -164,7 +168,7 @@ def thong_bao_cong(luot: LuotKiemTra, worker: Worker | None, kq: KetQuaChamCong,
     ten, gio = worker.full_name, gio_phut(luot.thoi_diem, tz)
     if kq.hanh_dong == GHI_VAO:
         return mau, (f"Chào mừng trở lại {ten}. Đã ghi giờ vào {gio}" if kq.vao_lai
-                     else f"Xin chào {ten}. Đã ghi giờ vào {gio}"), None
+                     else f"Xin chào {ten}. Đã ghi giờ vào {gio}"), cau_nhac(kq.dieu_kien)
     if kq.hanh_dong == GHI_RA:
         if kq.tong_hop is not None and kq.tong_hop.som_co_phep:
             return mau, f"Tạm biệt {ten}. Đã ghi giờ ra {gio} (về sớm có phép)", None
@@ -177,7 +181,8 @@ def thong_bao_cong(luot: LuotKiemTra, worker: Worker | None, kq: KetQuaChamCong,
         return mau, (f"Chưa đến giờ vào ca (từ {gio_phut(kq.moc, tz)})" if kq.som_qua
                      else "Đã hết giờ vào ca hôm nay"), None
     if kq.ly_do == KHONG_DU_DIEU_KIEN:  # khong neu chi tiet suc khoe o cong (du lieu nhay cam, DE_TAI_DO_AN.md muc 6.3)
-        return mau, f"{ten}: hồ sơ an toàn chưa đủ, mời gặp cán bộ. Chưa ghi công", None
+        return mau, cau_chan(kq.dieu_kien, ten) if kq.dieu_kien is not None else \
+            f"{ten}: hồ sơ an toàn chưa đủ, mời gặp cán bộ. Chưa ghi công", None
     if luot.ket_qua == KHONG_DAT:  # luot vao khong dat
         return mau, f"{ten}: {', '.join(TEN_THIEU.get(t, t) for t in luot.thieu)}. Chưa ghi công", None
     return mau, f"{ten}: mời đứng yên để kiểm tra lại", None  # KHONG_XAC_DINH
@@ -224,6 +229,8 @@ def xu_ly_luot(db: Session, luot: LuotKiemTra, *, settings: dict, nhan_dien: Nha
                     kq = cham_cong_tu_dong(db, worker, luot.ket_qua, luot.thoi_diem, check, settings["attendance"],
                                            settings.get("dieu_kien"))
                 check.direction, check.action, check.action_reason = kq.huong, kq.hanh_dong, kq.ly_do
+                if kq.dieu_kien is not None:  # chi mau + ma ly do; ma suc khoe la ma chung (khong lo ket luan)
+                    check.detail = {**check.detail, "dieu_kien": chi_tiet_luu(kq.dieu_kien)}
                 db.commit()
             break
         except (IntegrityError, OperationalError):
@@ -254,4 +261,7 @@ def xu_ly_luot(db: Session, luot: LuotKiemTra, *, settings: dict, nhan_dien: Nha
         "ghi_cong": kq.hanh_dong in (GHI_VAO, GHI_RA),
         "vao_lai": kq.vao_lai,                                                   # ghi_vao phien thu 2 tro di
         "som_co_phep": bool(kq.tong_hop is not None and kq.tong_hop.som_co_phep),  # ghi_ra ve som co phep
+        # DA3: ghi VAO nhung ho so an toan do (che do canh_bao) / vang -> man hinh cong to dai nhac mau vang
+        "canh_bao_dieu_kien": kq.hanh_dong == GHI_VAO and kq.dieu_kien is not None and kq.dieu_kien.mau != DK_XANH,
+        "mau_dieu_kien": kq.dieu_kien.mau if kq.dieu_kien is not None else None,
     }

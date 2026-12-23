@@ -35,8 +35,16 @@ TEN_HANH_DONG = {
     TAO_TAI_KHOAN: "Tạo tài khoản", SUA_TAI_KHOAN: "Sửa tài khoản", DOI_VAI_TRO: "Đổi vai trò",
     KHOA_TAI_KHOAN: "Khoá tài khoản", MO_KHOA_TAI_KHOAN: "Mở khoá tài khoản", DAT_LAI_MAT_KHAU: "Đặt lại mật khẩu",
     DOI_MAT_KHAU: "Đổi mật khẩu", SUA_CAU_HINH_CONG: "Sửa cấu hình cổng", SUA_CA: "Sửa ca làm",
+    # DA3 (app/services/ho_so.py, cong_nhan.py)
+    "tao_nha_thau": "Tạo nhà thầu", "sua_nha_thau": "Sửa nhà thầu", "tao_loai_chung_chi": "Thêm loại chứng chỉ",
+    "sua_loai_chung_chi": "Sửa loại chứng chỉ", "them_chung_chi": "Thêm chứng chỉ", "sua_chung_chi": "Sửa chứng chỉ",
+    "thu_hoi_chung_chi": "Thu hồi chứng chỉ", "them_kham_suc_khoe": "Thêm bản ghi khám",
+    "sua_kham_suc_khoe": "Sửa bản ghi khám", "them_hop_dong": "Thêm hợp đồng", "sua_hop_dong": "Sửa hợp đồng",
+    "tai_tep_scan": "Tải tệp scan", "sua_ho_so_cong_nhan": "Sửa hồ sơ an toàn công nhân",
 }
-TEN_DOI_TUONG = {"users": "Tài khoản", "gates": "Cổng", "shifts": "Ca làm"}
+TEN_DOI_TUONG = {"users": "Tài khoản", "gates": "Cổng", "shifts": "Ca làm",
+                 "nha_thau": "Nhà thầu", "loai_chung_chi": "Danh mục chứng chỉ", "chung_chi": "Chứng chỉ",
+                 "kham_suc_khoe": "Khám sức khoẻ", "hop_dong": "Hợp đồng", "workers": "Công nhân"}
 
 
 class TaiKhoanError(ValueError):

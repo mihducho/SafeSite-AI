@@ -79,7 +79,10 @@ class Database:
     def __init__(self, url: str):
         self.url = url
         self.engine = make_engine(url)
-        self.Session = sessionmaker(self.engine, expire_on_commit=False)
+        # Session.info["bo_nho_dem"]: dict DUNG CHUNG cho moi session cua Database nay (sessionmaker chep nong info),
+        # vd dem dieu kien vao lam (services/dieu_kien.py). CSDL khac (test) -> dem khac.
+        self.bo_nho_dem: dict = {}
+        self.Session = sessionmaker(self.engine, expire_on_commit=False, info={"bo_nho_dem": self.bo_nho_dem})
 
     @property
     def trong_bo_nho(self) -> bool:

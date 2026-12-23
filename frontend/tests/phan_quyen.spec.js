@@ -13,22 +13,24 @@ import { expect, test } from '@playwright/test'
 const PASSWORD = process.env.DEMO_PASSWORD
 const ANH = process.env.SAFEGATE_ANH
 
-const MENU_DAY_DU = ['Tổng quan', 'Màn hình cổng', 'Công nhân', 'Tổ đội', 'Lịch sử kiểm tra', 'Bảng công ngày',
+// DA3 thêm 2 mục: Nhà thầu (nhóm Quản lý, quyền xem công nhân), Danh mục chứng chỉ (nhóm Hệ thống, quyền xem chứng chỉ)
+const MENU_DAY_DU = ['Tổng quan', 'Màn hình cổng', 'Công nhân', 'Tổ đội', 'Nhà thầu', 'Lịch sử kiểm tra', 'Bảng công ngày',
   'Bảng công tháng', 'Việc cần xử lý']
+const DM = 'Danh mục chứng chỉ'
 
 // [tài khoản, tên vai trò, trang mở đầu, menu, trang cấm (mở thẳng địa chỉ), trang để chụp menu]
 const VAI_TRO = [
-  ['quantri', 'Quản trị', '/', [...MENU_DAY_DU, 'Ca làm', 'Cấu hình cổng', 'Tài khoản', 'Nhật ký hệ thống'], null, '/'],
-  ['chihuy', 'Ban chỉ huy', '/', MENU_DAY_DU, '/tai-khoan', '/'],
-  ['giamsat', 'Giám sát an toàn', '/cong-nhan', ['Màn hình cổng', 'Công nhân', 'Tổ đội'], '/bang-cong', '/cong-nhan'],
-  ['totruong', 'Tổ trưởng', '/', MENU_DAY_DU, '/cau-hinh-cong', '/'],
-  ['nhansu', 'Nhân sự', '/', MENU_DAY_DU, '/nhat-ky', '/'],
+  ['quantri', 'Quản trị', '/', [...MENU_DAY_DU, 'Ca làm', 'Cấu hình cổng', 'Tài khoản', DM, 'Nhật ký hệ thống'], null, '/'],
+  ['chihuy', 'Ban chỉ huy', '/', [...MENU_DAY_DU, DM], '/tai-khoan', '/'],
+  ['giamsat', 'Giám sát an toàn', '/cong-nhan', ['Màn hình cổng', 'Công nhân', 'Tổ đội', 'Nhà thầu', DM], '/bang-cong', '/cong-nhan'],
+  ['totruong', 'Tổ trưởng', '/', [...MENU_DAY_DU, DM], '/cau-hinh-cong', '/'],
+  ['nhansu', 'Nhân sự', '/', [...MENU_DAY_DU, DM], '/nhat-ky', '/'],
   ['baove', 'Bảo vệ', '/man-hinh-cong', ['Màn hình cổng', 'Lịch sử kiểm tra'], '/bang-cong', '/lich-su'],
 ]
 const CHUP_MENU = new Set(['totruong', 'baove', 'nhansu'])
 
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u
-const MA_KY_THUAT = /\b(cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|KHONG_DAT|ghi_vao|ghi_ra|dang_lam|thieu_gio_ra|cham_cong\.xem|cong_nhan\.xem)\b/
+const MA_KY_THUAT = /\b(cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|KHONG_DAT|ghi_vao|ghi_ra|dang_lam|thieu_gio_ra|cham_cong\.xem|cong_nhan\.xem|chung_chi_het_han|thieu_chung_chi|kham_qua_han|ho_so_suc_khoe|xac_dinh_thoi_han|thu_hoi|hieu_luc)\b/
 
 test.beforeAll(() => {
   if (!PASSWORD) throw new Error('Đặt biến môi trường DEMO_PASSWORD (mật khẩu 6 tài khoản demo) trước khi chạy')

@@ -22,7 +22,7 @@ export const layCauHinhWeb = () => client.get('/cau-hinh-web').then(data)
 export const layTongQuan = () => client.get('/tong-quan').then(data)
 
 // ─── CÔNG NHÂN ─────────────────────────────────────────────────────────────────
-/** params: { q, to_doi, trang_thai } -> { tong, ds } */
+/** params: { q, to_doi, trang_thai, dieu_kien (xanh | vang | do), nha_thau } -> { tong, ds } (ds[i].dieu_kien: { mau, ly_do }) */
 export const layDanhSachCongNhan = (params = {}) => client.get('/cong-nhan', { params }).then(data)
 export const taoMoiCongNhan = (body) => client.post('/cong-nhan', body).then(data)
 export const layChiTietCongNhan = (id) => client.get(`/cong-nhan/${id}`).then(data)
@@ -52,6 +52,34 @@ export const taoLaiMauMat = (id) => client.post(`/cong-nhan/${id}/mau-mat/tao-la
 export const layDanhSachToDoi = () => client.get('/to-doi').then(data)
 export const taoMoiToDoi = (body) => client.post('/to-doi', body).then(data)
 export const capNhatToDoi = (id, body) => client.patch(`/to-doi/${id}`, body).then(data)
+
+// ─── NHÀ THẦU, HỒ SƠ AN TOÀN (DA3) ─────────────────────────────────────────────
+/** -> { ds: [{ id, ten, ma_so_thue, loai, ten_loai, nguoi_lien_he, dien_thoai, ghi_chu, dang_hoat_dong, so_to, so_cong_nhan }] } */
+export const layDanhSachNhaThau = () => client.get('/nha-thau').then(data)
+export const taoNhaThau = (body) => client.post('/nha-thau', body).then(data)
+export const suaNhaThau = (id, body) => client.patch(`/nha-thau/${id}`, body).then(data)
+/** Danh mục chứng chỉ -> { ds: [{ id, ten, ten_ngan, ten_hien_thi, nhom_ap_dung, thoi_han_thang, mo_ta, dang_dung }], ghi_chu } */
+export const layDanhMucChungChi = () => client.get('/loai-chung-chi').then(data)
+export const taoLoaiChungChi = (body) => client.post('/loai-chung-chi', body).then(data)
+export const suaLoaiChungChi = (id, body) => client.patch(`/loai-chung-chi/${id}`, body).then(data)
+/** Chứng chỉ của 1 công nhân (kể cả đã thu hồi) -> { ds } */
+export const layChungChi = (workerId) => client.get(`/cong-nhan/${workerId}/chung-chi`).then(data)
+/** { loai_id, so_hieu, noi_cap, ngay_cap, ngay_het_han? (trống = ngày cấp + thời hạn của loại), ghi_chu } */
+export const themChungChi = (workerId, body) => client.post(`/cong-nhan/${workerId}/chung-chi`, body).then(data)
+export const suaChungChi = (id, body) => client.patch(`/chung-chi/${id}`, body).then(data)
+export const thuHoiChungChi = (id, lyDo) => client.post(`/chung-chi/${id}/thu-hoi`, { ly_do: lyDo }).then(data)
+/** Khám sức khoẻ (chỉ quản trị, nhân sự) -> { ds, kham_6_thang, ngay_kham_tiep, con_ngay } */
+export const laySucKhoe = (workerId) => client.get(`/cong-nhan/${workerId}/suc-khoe`).then(data)
+export const themKham = (workerId, body) => client.post(`/cong-nhan/${workerId}/suc-khoe`, body).then(data)
+export const suaKham = (id, body) => client.patch(`/suc-khoe/${id}`, body).then(data)
+export const layHopDong = (workerId) => client.get(`/cong-nhan/${workerId}/hop-dong`).then(data)
+export const themHopDong = (workerId, body) => client.post(`/cong-nhan/${workerId}/hop-dong`, body).then(data)
+export const suaHopDong = (id, body) => client.patch(`/hop-dong/${id}`, body).then(data)
+/** Tệp scan (JPG, PNG, PDF): loai = 'chung-chi' | 'suc-khoe' | 'hop-dong'; FormData trường "file" */
+export const taiTepScan = (loai, id, formData) => client.post(`/${loai}/${id}/tep`, formData).then(data)
+/** Điều kiện vào làm -> { mau, ly_do: [{ ma, cau, muc, han }], han_gan_nhat, che_do, dang_lam } */
+export const layDieuKien = (workerId, ngay) =>
+  client.get(`/cong-nhan/${workerId}/dieu-kien`, { params: ngay ? { ngay } : {} }).then(data)
 
 // ─── LƯỢT KIỂM TRA ─────────────────────────────────────────────────────────────
 /** params: { ngay, cong_nhan_id, ket_qua, hanh_dong, trang, so_dong } -> { tong, trang, so_trang, ds } */

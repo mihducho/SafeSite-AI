@@ -424,10 +424,12 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
 .segmented button.active { background: #FFFFFF; color: var(--text); border-color: var(--border); font-weight: 600; }
 
 /* ─── Tabs ────────────────────────────────────────────────────────────────── */
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); padding: 0 12px; }
+/* nhiều tab (DA3: tới 7 tab ở chi tiết công nhân): không xuống dòng chữ, chật thì cuộn ngang */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); padding: 0 12px; overflow-x: auto; scrollbar-width: thin; }
 .tabs button {
   border: none; background: none; padding: 11px 10px; font-size: 13px; font-weight: 600; color: var(--text-2);
   border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 6px;
+  white-space: nowrap; flex-shrink: 0;
 }
 .tabs button:hover { color: var(--text); }
 .tabs button.active { color: var(--text); border-bottom-color: var(--text); }

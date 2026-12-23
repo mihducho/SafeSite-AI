@@ -3,8 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, CalendarDays, Camera, Check, CircleAlert, CircleCheck, ClipboardList, FileClock, History, Images, Pencil,
-  PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
+  ArrowLeft, CalendarDays, Camera, Check, CircleAlert, CircleCheck, ClipboardList, FileClock, FileSignature, HeartPulse, History,
+  IdCard, Images, Pencil, PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
 } from 'lucide-react'
 import {
   capNhatCongNhan, chupMauMat, diLamLai, duyetPhep, ghiNhanDongY, huyPhep, layBangCongCongNhan, layCaLam, layChiTietCongNhan,
@@ -19,6 +19,8 @@ import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
 import ReasonModal from '../components/common/ReasonModal.jsx'
 import SessionList from '../components/common/SessionList.jsx'
+import { DieuKienCard } from '../components/hoso/DieuKien.jsx'
+import { ChungChiTab, HopDongTab, SucKhoeTab } from '../components/hoso/HoSoTabs.jsx'
 import {
   Avatar, Card, EmptyRow, EmptyState, LiveStream, Meter, Pager, Pill, RowMenu, Skeleton, SkeletonRows, StatusBadge, Tabs,
 } from '../components/common/ui.jsx'
@@ -26,15 +28,18 @@ import { useLamMoiCong } from '../hooks/useLamMoiCong.js'
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents } from '../lib/events.js'
 import { gio, gioPhutChu, ngay, soVN, thuNgay } from '../lib/format.js'
-import { CONG_NHAN, TRANG_THAI_PHEP } from '../lib/labels.js'
+import { CONG_NHAN, NHOM_HUAN_LUYEN, TRANG_THAI_PHEP } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
 import { Q, useQuyen } from '../lib/quyen.js'
 
 // ─── Sửa thông tin (cửa sổ) ───────────────────────────────────────────────────
 function EditModal({ worker, teams, onClose }) {
   const qc = useQueryClient()
+  const co = useQuyen()
+  const xemSucKhoe = co(Q.SUC_KHOE)   // cờ khám 6 tháng gợi ý tình trạng sức khoẻ: chỉ quản trị, nhân sự thấy / sửa
   const [form, setForm] = useState({
     code: worker.code, full_name: worker.full_name, phone: worker.phone ?? '', trade: worker.trade ?? '', team_id: worker.team_id ?? '',
+    ngay_sinh: worker.ngay_sinh ?? '', nhom_huan_luyen: worker.nhom_huan_luyen ?? 4, kham_6_thang: !!worker.kham_6_thang,
   })
   const [error, setError] = useState('')
   const save = useMutation({
@@ -42,8 +47,8 @@ function EditModal({ worker, teams, onClose }) {
     meta: { silent: true },
     onSuccess: () => {
       toast.success('Đã lưu thông tin')
-      qc.invalidateQueries({ queryKey: ['worker', worker.id] })
-      qc.invalidateQueries({ queryKey: ['cong-nhan'] })
+      for (const k of ['worker', 'dieu-kien', 'chung-chi', 'suc-khoe']) qc.invalidateQueries({ queryKey: [k, worker.id] })
+      for (const k of ['cong-nhan', 'viec-can-xu-ly', 'tong-quan']) qc.invalidateQueries({ queryKey: [k] })
       onClose()
     },
     onError: (err) => setError(err.message),
@@ -55,10 +60,13 @@ function EditModal({ worker, teams, onClose }) {
     save.mutate({
       code: form.code.trim(), full_name: form.full_name.trim(), phone: form.phone.trim() || null,
       trade: form.trade.trim() || null, team_id: form.team_id ? Number(form.team_id) : null,
+      ngay_sinh: form.ngay_sinh || null, nhom_huan_luyen: Number(form.nhom_huan_luyen),
+      ...(xemSucKhoe ? { kham_6_thang: form.kham_6_thang } : {}),
     })
   }
+  const moTaNhom = NHOM_HUAN_LUYEN.find(([n]) => n === Number(form.nhom_huan_luyen))?.[1]
   return (
-    <Modal show onHide={onClose} centered>
+    <Modal show onHide={onClose} centered size="lg">
       <Form onSubmit={submit} noValidate>
         <Modal.Header closeButton><Modal.Title>Sửa thông tin công nhân</Modal.Title></Modal.Header>
         <Modal.Body>
@@ -74,8 +82,21 @@ function EditModal({ worker, teams, onClose }) {
             <div className="col-12"><Form.Label htmlFor="i-team">Tổ đội</Form.Label>
               <Form.Select id="i-team" value={form.team_id} onChange={set('team_id')}>
                 <option value="">Chưa xếp tổ</option>
-                {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.ten_nha_thau ? ` (${t.ten_nha_thau})` : ''}</option>)}
               </Form.Select></div>
+            <div className="col-5"><Form.Label htmlFor="i-sinh">Ngày sinh</Form.Label>
+              <Form.Control id="i-sinh" type="date" value={form.ngay_sinh} onChange={set('ngay_sinh')} /></div>
+            <div className="col-7"><Form.Label htmlFor="i-nhom">Nhóm huấn luyện an toàn</Form.Label>
+              <Form.Select id="i-nhom" value={form.nhom_huan_luyen} onChange={set('nhom_huan_luyen')}>
+                {NHOM_HUAN_LUYEN.map(([n, moTa]) => <option key={n} value={n}>Nhóm {n}: {moTa}</option>)}
+              </Form.Select>
+              <Form.Text>{moTaNhom ? `Quyết định chứng chỉ bắt buộc (Danh mục chứng chỉ). ` : ''}Theo quy định hiện hành, cần đối chiếu văn bản gốc.</Form.Text></div>
+            {xemSucKhoe && (
+              <div className="col-12">
+                <Form.Check id="i-kham6" checked={form.kham_6_thang} onChange={(e) => setForm((p) => ({ ...p, kham_6_thang: e.target.checked }))}
+                  label="Khám 6 tháng một lần (nghề nặng nhọc, độc hại, người khuyết tật, người chưa thành niên, người cao tuổi)" />
+              </div>
+            )}
           </div>
           {error && <div className="note bad mt-3"><CircleAlert size={18} />{error}</div>}
         </Modal.Body>
@@ -97,7 +118,11 @@ function ProfileCard({ worker, onEdit, onQuit, onRejoin }) {
   const rows = [
     ['Mã công nhân', worker.code],
     ['Tổ đội', worker.team_name],
+    ...(worker.ten_nha_thau ? [['Nhà thầu', worker.ten_nha_thau]] : []),
     ['Nghề', worker.trade],
+    ['Ngày sinh', worker.ngay_sinh ? ngay(worker.ngay_sinh) : ''],
+    ['Nhóm huấn luyện', worker.nhom_huan_luyen ? `Nhóm ${worker.nhom_huan_luyen}` : ''],
+    ...(worker.kham_6_thang != null ? [['Chu kỳ khám', worker.kham_6_thang ? '6 tháng một lần' : '12 tháng một lần']] : []),
     ['Điện thoại', worker.phone],
     ['Ca làm', shift ? `${shift.name}, ${shift.start_time} – ${shift.end_time}` : ''],
     ['Ngày vào làm', worker.ngay_vao_lam ? ngay(worker.ngay_vao_lam) : ''],
@@ -495,13 +520,18 @@ export default function WorkerDetailPage() {
   const co = useQuyen()
   const [params, setParams] = useSearchParams()
   // tab theo quyền: Khuôn mặt (dữ liệu sinh trắc) chỉ quản trị / nhân sự; lượt, bảng công cần quyền xem chấm công
+  // DA3: Hồ sơ an toàn (chứng chỉ), Sức khoẻ (chỉ quản trị, nhân sự), Hợp đồng (người sửa được công nhân);
+  // ?tab=ho-so-an-toan | suc-khoe | hop-dong mở thẳng tab (nút "Mở hồ sơ an toàn" ở Việc cần xử lý)
   const tabs = [
     co(Q.MAU_MAT) && { key: 'mat', label: 'Khuôn mặt', icon: ScanFace },
+    co(Q.CHUNG_CHI_XEM) && { key: 'ho-so-an-toan', label: 'Hồ sơ an toàn', icon: IdCard },
+    co(Q.SUC_KHOE) && { key: 'suc-khoe', label: 'Sức khoẻ', icon: HeartPulse },
+    co(Q.CONG_NHAN_SUA) && { key: 'hop-dong', label: 'Hợp đồng', icon: FileSignature },
     co(Q.CHAM_CONG_XEM) && { key: 'luot', label: 'Lịch sử kiểm tra', icon: History },
     co(Q.CHAM_CONG_XEM) && { key: 'cong', label: 'Bảng công', icon: CalendarDays },
     co(Q.CHAM_CONG_XEM, Q.PHEP_DUYET) && { key: 'phep', label: 'Phép', icon: ClipboardList },
   ].filter(Boolean)
-  const [tab, setTab] = useState(() => tabs[0]?.key ?? null)
+  const [tab, setTab] = useState(() => (tabs.some((t) => t.key === params.get('tab')) ? params.get('tab') : tabs[0]?.key ?? null))
   const [confirm, setConfirm] = useState(null)   // 'nghi' | 'lai'
   const [checkId, setCheckId] = useState(null)
   const [manual, setManual] = useState(null)
@@ -559,8 +589,13 @@ export default function WorkerDetailPage() {
 
       <div className="grid grid-1-2" style={{ alignItems: 'start' }}>
         {isLoading || !worker ? <Card><Skeleton height={320} /></Card>
-          : <ProfileCard worker={worker} onEdit={() => setParams({ sua: '1' }, { replace: true })}
-              onQuit={() => setConfirm('nghi')} onRejoin={() => setConfirm('lai')} />}
+          : (
+            <div className="d-flex flex-column" style={{ gap: 16, minWidth: 0 }}>
+              <ProfileCard worker={worker} onEdit={() => setParams({ sua: '1' }, { replace: true })}
+                onQuit={() => setConfirm('nghi')} onRejoin={() => setConfirm('lai')} />
+              {co(Q.DIEU_KIEN_XEM) && <DieuKienCard worker={worker} />}
+            </div>
+          )}
         <section className="sg-card">
           {tabs.length > 0 && (
             <Tabs active={tab} onChange={setTab}
@@ -572,6 +607,9 @@ export default function WorkerDetailPage() {
                 text="Vai trò của bạn không xem được khuôn mặt, lượt kiểm tra hay bảng công của công nhân." />
             )
             : tab === 'mat' ? <FaceTab worker={worker} />
+              : tab === 'ho-so-an-toan' ? <ChungChiTab worker={worker} />
+              : tab === 'suc-khoe' ? <SucKhoeTab worker={worker} />
+              : tab === 'hop-dong' ? <HopDongTab worker={worker} />
               : tab === 'luot' ? <HistoryTab workerId={workerId} onOpen={setCheckId} onManual={co(Q.CHAM_CONG_SUA) ? setManual : undefined} />
                 : tab === 'phep' ? <LeaveTab worker={worker} />
                   : <SheetTab workerId={workerId} onOpenCheck={setCheckId} onOpenDay={(d, t2) => setDayModal({ ngay: d, tab: t2 })} />}

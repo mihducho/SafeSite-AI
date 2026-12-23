@@ -129,7 +129,44 @@ export const VIEC = {
   ve_som_khong_phep: ['Về sớm chưa có phép', 'warn'],
   vang_khong_phep: ['Vắng chưa có phép', 'bad'],
   phep_cho_duyet: ['Phép chờ duyệt', 'info'],
+  // DA3: hồ sơ an toàn (backend chỉ trả mục người xem xử lý được; mục sức khoẻ chỉ người xem được sức khoẻ)
+  chung_chi_het_han: ['Chứng chỉ hết hạn', 'bad'],
+  thieu_chung_chi: ['Thiếu chứng chỉ', 'bad'],
+  chung_chi_sap_het_han: ['Chứng chỉ sắp hết hạn', 'warn'],
+  kham_qua_han: ['Khám sức khoẻ quá hạn', 'bad'],
+  kham_khong_du: ['Không đủ sức khoẻ', 'bad'],
+  kham_sap_den_han: ['Sắp đến hạn khám', 'warn'],
+  hop_dong_het_han: ['Hợp đồng hết hạn', 'bad'],
+  hop_dong_sap_het_han: ['Hợp đồng sắp hết hạn', 'warn'],
 }
+
+/** Điều kiện vào làm hôm nay (DA3, backend tính): màu -> [chữ, tông] */
+export const DIEU_KIEN = {
+  xanh: ['Đủ điều kiện', 'ok'],
+  vang: ['Sắp hết hạn', 'warn'],
+  do: ['Chưa đủ điều kiện', 'bad'],
+}
+
+/**
+ * Nhóm huấn luyện an toàn, vệ sinh lao động (NĐ 44/2016/NĐ-CP Điều 17; theo quy định hiện hành, cần đối chiếu văn bản
+ * gốc): [số, mô tả]
+ */
+export const NHOM_HUAN_LUYEN = [
+  [1, 'Người quản lý phụ trách công tác an toàn, vệ sinh lao động'],
+  [2, 'Người làm công tác an toàn, vệ sinh lao động'],
+  [3, 'Người làm công việc có yêu cầu nghiêm ngặt về an toàn, vệ sinh lao động'],
+  [4, 'Người lao động không thuộc các nhóm 1, 2, 3, 5, 6'],
+  [5, 'Người làm công tác y tế'],
+  [6, 'An toàn, vệ sinh viên'],
+]
+
+export const LOAI_NHA_THAU = { chinh: 'Nhà thầu chính', phu: 'Nhà thầu phụ' }
+export const KET_LUAN_KHAM = { du: ['Đủ sức khoẻ', 'ok'], khong_du: ['Không đủ sức khoẻ', 'bad'] }
+export const LOAI_HOP_DONG = {
+  xac_dinh_thoi_han: 'Xác định thời hạn',
+  khong_xac_dinh_thoi_han: 'Không xác định thời hạn',
+}
+export const CAN_DOI_CHIEU = 'Theo quy định hiện hành, cần đối chiếu văn bản gốc.'
 
 /** Trạng thái phép (DA2: phép do tổ trưởng đề nghị chờ ban chỉ huy / nhân sự duyệt; chỉ phép đã duyệt có tác dụng) */
 export const TRANG_THAI_PHEP = {

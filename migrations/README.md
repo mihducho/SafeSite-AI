@@ -10,6 +10,13 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
   - `0003_phan_quyen` (DA2): cột mới của `users` (tổ, Telegram, thời điểm đổi mật khẩu, phải đổi mật khẩu), đổi
     `admin` thành `quan_tri`; cột duyệt của `phep`; bảng `nhat_ky_he_thong`. `downgrade` từ chối khi còn tài khoản
     đang hoạt động với vai trò khác Quản trị (mã nguồn cũ không phân quyền, các tài khoản đó sẽ có toàn quyền).
+  - `0004_ho_so_an_toan` (DA3): bảng `nha_thau` (mỗi giá trị khác rỗng của `teams.contractor`, đã bỏ khoảng trắng hai
+    đầu, thành một nhà thầu loại `phu` và gắn lại cho tổ; **giữ** cột `contractor`); cột `teams.nha_thau_id`; cột
+    `workers.ngay_sinh`, `nhom_huan_luyen` (mặc định 4), `kham_6_thang`; bảng `loai_chung_chi`, `chung_chi`,
+    `kham_suc_khoe`, `hop_dong`. `downgrade` xoá bốn bảng mới, các cột mới và `nha_thau` (cột `contractor` vẫn còn
+    nên tên nhà thầu không mất). Trên MariaDB xoá thẳng bảng có khoá ngoại, **không** xoá chỉ mục `worker_id` trước
+    (lỗi 1553: chỉ mục đang dùng cho khoá ngoại). Danh mục chứng chỉ ban đầu không nằm trong migration: chạy
+    `scripts/khoi_tao_danh_muc.py` (chạy lại không nhân đôi).
 - Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".
