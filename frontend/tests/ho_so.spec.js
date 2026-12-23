@@ -5,6 +5,8 @@ import { expect, test } from '@playwright/test'
 // mục chứng chỉ, cột Điều kiện ở danh sách công nhân, thẻ điều kiện + tab Hồ sơ an toàn / Sức khoẻ / Hợp đồng, Việc cần xử
 // lý có nút "Mở hồ sơ an toàn", Tổng quan có số theo màu điều kiện, màn hình cổng có dải vàng. Không lỗi JavaScript, không
 // API nào trả lỗi, không emoji, không mã kỹ thuật. Chỉ đọc dữ liệu (không lưu gì).
+// Sau khi DA3 được duyệt: tab Đồ bảo hộ (mục 5), giám sát an toàn có Tổng quan (không có thẻ chấm công) và Việc cần xử
+// lý; ban chỉ huy thấy mục chứng chỉ nhưng chỉ có nút "Xem".
 // Chạy trên CSDL DEMO có hồ sơ mẫu DA3 (công nhân CN001 vàng, CN002 đỏ vì khám quá hạn, CN003 đỏ vì thẻ hết hạn), cổng BẬT
 // với nguồn video trong data/raw/cong_gia_v1/:
 //   $env:SAFEGATE_URL="http://127.0.0.1:8010"; $env:DEMO_PASSWORD="<mật khẩu demo>"; npx playwright test ho_so
@@ -16,7 +18,7 @@ const PASSWORD = process.env.DEMO_PASSWORD
 const ANH = process.env.SAFEGATE_ANH
 
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u
-const MA_KY_THUAT = /\b(chung_chi_het_han|thieu_chung_chi|chung_chi_sap_het_han|kham_qua_han|kham_khong_du|kham_sap_den_han|hop_dong_het_han|hop_dong_sap_het_han|ho_so_suc_khoe|xac_dinh_thoi_han|khong_xac_dinh_thoi_han|thu_hoi|hieu_luc|khong_du|canh_bao_dieu_kien|khong_du_dieu_kien|ghi_vao|dang_lam)\b/
+const MA_KY_THUAT = /\b(chung_chi_het_han|thieu_chung_chi|chung_chi_sap_het_han|kham_qua_han|kham_khong_du|kham_sap_den_han|hop_dong_het_han|hop_dong_sap_het_han|ho_so_suc_khoe|xac_dinh_thoi_han|khong_xac_dinh_thoi_han|thu_hoi|hieu_luc|khong_du|canh_bao_dieu_kien|khong_du_dieu_kien|ghi_vao|dang_lam|bao_ho_den_han_thay|ao_phan_quang|day_dai_an_toan|gang_tay|da_thay|sap_den_han|qua_han|khong_han)\b/
 
 test.beforeAll(() => {
   if (!PASSWORD) throw new Error('Đặt biến môi trường DEMO_PASSWORD (mật khẩu tài khoản demo) trước khi chạy')
@@ -99,6 +101,19 @@ test('Nhân sự: nhà thầu, danh mục, cột điều kiện, tab hồ sơ, v
   await page.getByRole('tab', { name: /Hợp đồng/ }).click()
   await expect(page.locator('.sg-table tbody tr', { hasText: 'Đang hiệu lực' })).toHaveCount(1)
   await sach(page, 'tab Hợp đồng')
+  // Đồ bảo hộ (mục 5): lần cũ của cùng món "Đã thay", áo phản quang còn 8 ngày, giày không theo dõi hạn
+  await page.getByRole('tab', { name: /Đồ bảo hộ/ }).click()
+  await expect(page.locator('.sg-table tbody tr')).toHaveCount(4)
+  await expect(page.locator('.sg-table tbody .pill', { hasText: 'Đã thay' })).toHaveCount(1)
+  await expect(page.locator('.sg-table tbody .pill', { hasText: 'Còn 8 ngày' })).toHaveCount(1)
+  await expect(page.locator('.sg-table tbody .pill', { hasText: 'Không theo dõi hạn' })).toHaveCount(1)
+  await page.getByRole('button', { name: /Cấp phát/ }).click()
+  await expect(page.locator('.modal')).toContainText('Cấp phát đồ bảo hộ')
+  await expect(page.locator('#bh-mon option')).toHaveCount(6)
+  await sach(page, 'hộp cấp phát')
+  await page.locator('.modal').getByRole('button', { name: 'Huỷ' }).click()
+  await sach(page, 'tab Đồ bảo hộ')
+  await chup(page, 'tab_do_bao_ho', { fullPage: true })
   await page.getByRole('tab', { name: /Hồ sơ an toàn/ }).click()
   await page.locator('.sg-table tbody .row-menu-btn').first().click()
   await page.locator('.dropdown-item', { hasText: 'Sửa' }).click()
@@ -111,6 +126,11 @@ test('Nhân sự: nhà thầu, danh mục, cột điều kiện, tab hồ sơ, v
   await expect(page.getByRole('button', { name: /Mở hồ sơ sức khoẻ/ })).toHaveCount(1)
   await sach(page, '/viec-can-xu-ly')
   await chup(page, 'viec_can_xu_ly_ho_so', { fullPage: true })
+  await expect(page.getByRole('button', { name: /Mở đồ bảo hộ/ })).toHaveCount(2)  // áo phản quang An, dây đai Cường
+  await page.getByRole('button', { name: /Mở đồ bảo hộ/ }).first().click()
+  await expect(page).toHaveURL(/tab=bao-ho/)
+  await expect(page.getByRole('tab', { name: /Đồ bảo hộ/ })).toHaveAttribute('aria-selected', 'true')
+  await page.goto('/viec-can-xu-ly')
   await page.getByRole('button', { name: /Mở hồ sơ an toàn/ }).first().click()
   await expect(page).toHaveURL(/tab=ho-so-an-toan/)
   await expect(page.getByRole('tab', { name: /Hồ sơ an toàn/ })).toHaveAttribute('aria-selected', 'true')
@@ -139,12 +159,36 @@ test('Ban chỉ huy: không có tab Sức khoẻ, lý do sức khoẻ ở dạng
   await expect(page.getByRole('tab', { name: /Hợp đồng/ })).toHaveCount(0)
   await expect(page.getByText('Hồ sơ sức khoẻ cần cập nhật').first()).toBeVisible()
   await sach(page, 'chi tiết (ban chỉ huy)')
+  await page.getByRole('tab', { name: /Đồ bảo hộ/ }).click()
+  await expect(page.getByRole('button', { name: /Cấp phát/ })).toHaveCount(0)              // chỉ xem
+  // Việc cần xử lý: mục chứng chỉ, đồ bảo hộ (nút "Xem"), không có mục sức khoẻ
+  await page.goto('/viec-can-xu-ly')
+  await expect(page.getByRole('button', { name: /Xem hồ sơ an toàn/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /Xem đồ bảo hộ/ })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: /Mở hồ sơ an toàn/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /sức khoẻ/ })).toHaveCount(0)
+  await sach(page, '/viec-can-xu-ly (ban chỉ huy)')
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('Giám sát an toàn: mở hồ sơ an toàn của công nhân', async ({ page }) => {
+test('Giám sát an toàn: tổng quan không có thẻ chấm công, việc cần xử lý, hồ sơ an toàn', async ({ page }) => {
   await dangNhap(page, 'giamsat')
   const errors = theoDoiLoi(page)
+  await page.goto('/')
+  await expect(page.getByText('Điều kiện vào làm hôm nay')).toBeVisible()
+  await expect(page.getByText('Công nhân đang làm').first()).toBeVisible()
+  await expect(page.getByText('Trạng thái cổng')).toBeVisible()
+  for (const the of ['Đã vào hôm nay', 'Đang có mặt', 'Lượt kiểm tra theo giờ hôm nay', 'Lượt kiểm tra mới nhất', 'Lượt gần nhất']) {
+    await expect(page.getByText(the, { exact: true })).toHaveCount(0)
+  }
+  await sach(page, '/ (giám sát)')
+  await chup(page, 'tong_quan_giam_sat')
+  await page.goto('/viec-can-xu-ly')
+  await expect(page.getByRole('button', { name: /Mở hồ sơ an toàn/ }).first()).toBeVisible()  // giám sát sửa được
+  await expect(page.getByRole('button', { name: /Mở đồ bảo hộ/ })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: /sức khoẻ/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Nhập giờ ra|Thêm phép|Duyệt/ })).toHaveCount(0)
+  await sach(page, '/viec-can-xu-ly (giám sát)')
   await page.goto('/cong-nhan?q=CN003')
   await page.locator('table tbody tr.clickable').first().click()
   await expect(page.getByRole('tab', { name: /Hồ sơ an toàn/ })).toHaveAttribute('aria-selected', 'true')

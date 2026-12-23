@@ -1,29 +1,30 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
-import { Ban, CircleAlert, FileSignature, FileText, HeartPulse, IdCard, Paperclip, Pencil, Plus } from 'lucide-react'
+import { Ban, CircleAlert, FileSignature, FileText, HardHat, HeartPulse, IdCard, Paperclip, Pencil, Plus } from 'lucide-react'
 import {
-  layChungChi, layDanhMucChungChi, layHopDong, laySucKhoe, suaChungChi, suaHopDong, suaKham, taiTepScan, themChungChi,
-  themHopDong, themKham, thuHoiChungChi,
+  layBaoHo, layChungChi, layDanhMucChungChi, layHopDong, laySucKhoe, suaBaoHo, suaChungChi, suaHopDong, suaKham,
+  taiTepScan, themBaoHo, themChungChi, themHopDong, themKham, thuHoiChungChi,
 } from '../../api/endpoints.js'
 import { useWebConfig } from '../../hooks/useWebConfig.js'
 import { ngay } from '../../lib/format.js'
-import { KET_LUAN_KHAM, LOAI_HOP_DONG, NHOM_HUAN_LUYEN } from '../../lib/labels.js'
+import { KET_LUAN_KHAM, LOAI_HOP_DONG, MON_BAO_HO, NHOM_HUAN_LUYEN } from '../../lib/labels.js'
 import { Q, useQuyen } from '../../lib/quyen.js'
 import { toast } from '../../lib/toast.js'
 import ReasonModal from '../common/ReasonModal.jsx'
 import { EmptyRow, Pill, RowMenu, SkeletonRows, StatusBadge } from '../common/ui.jsx'
 
 /**
- * Ba tab hồ sơ của trang chi tiết công nhân (DA3): Hồ sơ an toàn (chứng chỉ), Sức khoẻ (chỉ quản trị, nhân sự: dữ liệu
- * nhạy cảm), Hợp đồng. Kiểm tra dữ liệu (ngày, chồng hợp đồng, loại tệp) do backend làm, lỗi hiện trong hộp nhập.
+ * Các tab hồ sơ của trang chi tiết công nhân (DA3): Hồ sơ an toàn (chứng chỉ), Sức khoẻ (chỉ quản trị, nhân sự: dữ liệu
+ * nhạy cảm), Hợp đồng, Đồ bảo hộ (mục 5). Kiểm tra dữ liệu (ngày, chồng hợp đồng, loại tệp) do backend làm, lỗi hiện
+ * trong hộp nhập.
  */
 
 /** Sau khi sửa hồ sơ: tải lại hồ sơ, điều kiện, danh sách công nhân, Việc cần xử lý, tổng quan */
 function useLamMoiHoSo(workerId) {
   const qc = useQueryClient()
   return () => {
-    for (const k of ['chung-chi', 'suc-khoe', 'hop-dong', 'dieu-kien']) qc.invalidateQueries({ queryKey: [k, workerId] })
+    for (const k of ['chung-chi', 'suc-khoe', 'hop-dong', 'bao-ho', 'dieu-kien']) qc.invalidateQueries({ queryKey: [k, workerId] })
     for (const k of ['cong-nhan', 'viec-can-xu-ly', 'tong-quan']) qc.invalidateQueries({ queryKey: [k] })
   }
 }
@@ -387,6 +388,107 @@ export function HopDongTab({ worker }) {
         </table>
       </div>
       {modal && <HopDongModal worker={worker} initial={modal} onClose={() => setModal(null)} />}
+    </>
+  )
+}
+
+// ─── Đồ bảo hộ (DA3 mục 5) ─────────────────────────────────────────────────────
+/** Trạng thái một lần cấp (backend tính): lần mới nhất của món theo hạn thay; lần cũ của cùng món: đã thay */
+function trangThaiBaoHo(b) {
+  if (b.trang_thai === 'da_thay') return ['Đã thay', 'neutral']
+  if (b.trang_thai === 'khong_han') return ['Không theo dõi hạn', 'neutral']
+  if (b.trang_thai === 'qua_han') return ['Quá hạn thay', 'bad']
+  if (b.trang_thai === 'sap_den_han') return [b.con_ngay === 0 ? 'Đến hạn thay hôm nay' : `Còn ${b.con_ngay} ngày`, 'warn']
+  return ['Còn hạn', 'ok']
+}
+
+function BaoHoModal({ worker, initial, onClose }) {
+  const lamMoi = useLamMoiHoSo(worker.id)
+  const { today } = useWebConfig()
+  const sua = !!initial?.id
+  const [f, setF] = useState({
+    mon: initial?.mon ?? 'mu', co: initial?.co ?? '', so_luong: String(initial?.so_luong ?? 1),
+    ngay_cap: initial?.ngay_cap ?? today, han_thay: initial?.han_thay ?? '', da_ky_nhan: initial?.da_ky_nhan ?? false,
+    ghi_chu: initial?.ghi_chu ?? '',
+  })
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }))
+  const luu = useLuu((body) => (sua ? suaBaoHo(initial.id, body) : themBaoHo(worker.id, body)), () => { lamMoi(); onClose() },
+    sua ? 'Đã lưu lần cấp phát' : 'Đã ghi cấp phát đồ bảo hộ')
+  const submit = () => {
+    const n = Number(f.so_luong)
+    if (!f.ngay_cap) { luu.setError('Cần nhập ngày cấp.'); return }
+    if (!Number.isInteger(n) || n < 1 || n > 100) { luu.setError('Số lượng phải từ 1 đến 100.'); return }
+    luu.mutate({
+      mon: f.mon, co: trong(f.co), so_luong: n, ngay_cap: f.ngay_cap, han_thay: f.han_thay || null,
+      da_ky_nhan: f.da_ky_nhan, ghi_chu: trong(f.ghi_chu),
+    })
+  }
+  return (
+    <HopNhap title={sua ? 'Sửa lần cấp phát' : 'Cấp phát đồ bảo hộ'} onClose={onClose} onSubmit={submit} pending={luu.isPending}
+      error={luu.error} submitLabel={sua ? 'Lưu' : 'Ghi cấp phát'}>
+      <div className="col-6"><Form.Label htmlFor="bh-mon">Món</Form.Label>
+        <Form.Select id="bh-mon" value={f.mon} onChange={set('mon')}>
+          {Object.entries(MON_BAO_HO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+        </Form.Select></div>
+      <div className="col-3"><Form.Label htmlFor="bh-co">Cỡ</Form.Label>
+        <Form.Control id="bh-co" maxLength={20} value={f.co} onChange={set('co')} /></div>
+      <div className="col-3"><Form.Label htmlFor="bh-sl">Số lượng</Form.Label>
+        <Form.Control id="bh-sl" type="number" min={1} max={100} value={f.so_luong} onChange={set('so_luong')} /></div>
+      <div className="col-6"><Form.Label htmlFor="bh-ngay">Ngày cấp</Form.Label>
+        <Form.Control id="bh-ngay" type="date" value={f.ngay_cap} max={today} onChange={set('ngay_cap')} /></div>
+      <div className="col-6"><Form.Label htmlFor="bh-han">Hạn thay</Form.Label>
+        <Form.Control id="bh-han" type="date" value={f.han_thay} onChange={set('han_thay')} />
+        <Form.Text>Bỏ trống nếu không theo dõi hạn thay</Form.Text></div>
+      <div className="col-12">
+        <Form.Check id="bh-ky" type="checkbox" label="Công nhân đã ký nhận" checked={f.da_ky_nhan}
+          onChange={(e) => setF((p) => ({ ...p, da_ky_nhan: e.target.checked }))} /></div>
+      <div className="col-12"><Form.Label htmlFor="bh-gc">Ghi chú</Form.Label>
+        <Form.Control id="bh-gc" as="textarea" rows={2} maxLength={2000} value={f.ghi_chu} onChange={set('ghi_chu')} /></div>
+    </HopNhap>
+  )
+}
+
+export function BaoHoTab({ worker }) {
+  const co = useQuyen()
+  const sua = co(Q.CHUNG_CHI_SUA)
+  const active = worker.status === 'dang_lam'
+  const [modal, setModal] = useState(null)
+  const { data, isLoading } = useQuery({ queryKey: ['bao-ho', worker.id], queryFn: () => layBaoHo(worker.id) })
+  return (
+    <>
+      <div className="sg-card__body d-flex align-items-start gap-3" style={{ paddingBottom: 0 }}>
+        <div className="small muted" style={{ flex: 1 }}>
+          Lần cấp mới nhất của mỗi món thay cho các lần trước. Món sắp đến hạn thay hoặc đã quá hạn hiện ở Việc cần xử lý.
+        </div>
+        {sua && active && <Button size="sm" onClick={() => setModal({})}><Plus size={16} />Cấp phát</Button>}
+      </div>
+      <div className="table-wrap no-max">
+        <table className="sg-table">
+          <thead><tr><th>Món</th><th className="right">Số lượng</th><th>Ngày cấp</th><th>Hạn thay</th><th>Trạng thái</th><th>Ký nhận</th>{sua && <th className="shrink" />}</tr></thead>
+          <tbody>
+            {isLoading ? <SkeletonRows cols={sua ? 7 : 6} rows={2} />
+              : !data?.ds.length ? <EmptyRow colSpan={sua ? 7 : 6} icon={HardHat} title="Chưa có lần cấp phát nào" />
+                : data.ds.map((b) => {
+                  const [tt, tone] = trangThaiBaoHo(b)
+                  return (
+                    <tr key={b.id} className={b.la_moi_nhat ? '' : 'muted'}>
+                      <td>
+                        <div className="nowrap" style={{ fontWeight: 600 }}>{MON_BAO_HO[b.mon] ?? b.ten_mon}</div>
+                        {(b.co || b.ghi_chu) && <div className="small muted">{[b.co && `Cỡ ${b.co}`, b.ghi_chu].filter(Boolean).join(' · ')}</div>}
+                      </td>
+                      <td className="right num">{b.so_luong}</td>
+                      <td className="nowrap num">{ngay(b.ngay_cap)}</td>
+                      <td className="nowrap num">{b.han_thay ? ngay(b.han_thay) : 'Không theo dõi'}</td>
+                      <td className="nowrap"><Pill tone={tone}>{tt}</Pill></td>
+                      <td className="nowrap">{b.da_ky_nhan ? 'Đã ký' : <span className="text-warn">Chưa ký</span>}</td>
+                      {sua && <td className="shrink"><RowMenu items={[{ label: 'Sửa', icon: Pencil, onClick: () => setModal(b) }]} /></td>}
+                    </tr>
+                  )
+                })}
+          </tbody>
+        </table>
+      </div>
+      {modal && <BaoHoModal worker={worker} initial={modal} onClose={() => setModal(null)} />}
     </>
   )
 }

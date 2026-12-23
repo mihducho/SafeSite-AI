@@ -6,7 +6,7 @@ Tài liệu này mô tả **đúng những gì code làm** trên nhánh `main` (
 - **Đợt 2, chưa làm**: Q17 (báo nhầm có tác dụng), Q18 (ngày lễ), phần "chỉ áp dụng từ ngày mai" của Q19, Q20 (Excel có màu, ô vắng).
 - **DA1 (23/12/2026, nhánh `do-an`)**: cổng chỉ khuôn mặt làm mặc định, chống giả mạo hai bước (đang tắt), điều kiện ghi công và câu thông báo mới ở mục 2; số đếm mới của Tổng quan ở mục 14.1.
 - **DA2 (23/12/2026, nhánh `do-an`)**: phép có duyệt (mục 12.2), Việc cần xử lý theo vai trò và tổ, loại mới "Phép chờ duyệt" (mục 14.2). Phân quyền: `docs/bao_cao/03_API_VA_GIAO_DIEN.md` mục 6.
-- **DA3 (23/12/2026, nhánh `do-an`)**: điều kiện vào làm cài thật (chứng chỉ, khám sức khoẻ, hợp đồng) trước khi ghi VÀO (mục 2.1, 2.4); Tổng quan đếm theo màu điều kiện (mục 14.1); Việc cần xử lý thêm loại hồ sơ an toàn (mục 14.2). Quy tắc chi tiết: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md).
+- **DA3 (23/12/2026, nhánh `do-an`)**: điều kiện vào làm cài thật (chứng chỉ, khám sức khoẻ, hợp đồng) trước khi ghi VÀO (mục 2.1, 2.4); Tổng quan đếm theo màu điều kiện (mục 14.1); Việc cần xử lý thêm loại hồ sơ an toàn (mục 14.2). Quy tắc chi tiết: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md). Khi duyệt DA3 (24/12/2026): Giám sát an toàn mở được Tổng quan (không có số liệu chấm công) và Việc cần xử lý; mục chứng chỉ cho người xem được chứng chỉ; thêm cấp phát đồ bảo hộ và loại việc "Đồ bảo hộ đến hạn thay".
 - Bản mô tả logic cũ (trước v2): xem lịch sử git của file này (commit `4f4697f`).
 
 Mọi ví dụ đều đã chạy thật bằng [scripts/kich_ban_cham_cong.py](../scripts/kich_ban_cham_cong.py):
@@ -474,8 +474,9 @@ Test: `test_xac_nhan_khong_phep_roi_khoi_danh_sach`, V6, V7, V9, V11. **Ví dụ
 | `nghi_gia_mao`, `chua_xac_thuc` (DA1) | số lượt `GIA_MAO` (đỏ) và số lượt nghi giả mạo lần đầu phải thử lại (vàng) |
 | `khong_du_dieu_kien` (DA1) | số lượt bị chặn vì hồ sơ an toàn chưa đủ |
 | `che_do` (DA1) | chế độ cổng, để giao diện chọn thẻ |
+| (DA3) người **không** có `cham_cong.xem` | Giám sát an toàn (quyết định duyệt DA3): API mở bằng `chung_chi.xem`, chỉ trả `ngay`, `che_do`, `so_cong_nhan`, `viec_can_xu_ly` và hai khoá điều kiện dưới đây; không trả số liệu chấm công, lượt cổng (không chạy các truy vấn đó). Giao diện ẩn các thẻ chấm công |
 | `dieu_kien_hom_nay` (DA3) | số công nhân **đang làm** theo màu điều kiện hôm nay `{xanh, vang, do}`; tổ trưởng: tổ mình. Chỉ người có quyền `dieu_kien.xem` |
-| `sap_het_han` (DA3) | tối đa 10 mục vàng gần hạn nhất (chứng chỉ, khám, hợp đồng; hạn trong `dieu_kien.bao_truoc_ngay` ngày tới), mỗi mục có `tab` để mở đúng tab hồ sơ. Không có mục sức khoẻ với người không có quyền `suc_khoe.chi_tiet` |
+| `sap_het_han` (DA3) | tối đa 10 mục vàng gần hạn nhất (chứng chỉ, khám, hợp đồng; hạn trong `dieu_kien.bao_truoc_ngay` ngày tới), mỗi mục có `tab` để mở đúng tab hồ sơ. Mỗi mục chỉ hiện với người có quyền của loại đó (như bảng ở 14.2): không có mục sức khoẻ với người không có `suc_khoe.chi_tiet`, không có mục hợp đồng với người không có `cong_nhan.sua` |
 | `viec_can_xu_ly` (mới) | số mục Việc cần xử lý |
 | `luot_theo_gio` | mỗi giờ: `dat` / `khong_dat` / `khac` (theo kết quả bảo hộ, như cũ) + **mới** `xanh` / `do` / `vang` (theo màu màn hình) |
 
@@ -503,16 +504,17 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   | `di_muon_khong_phep`, `ve_som_khong_phep`, `vang_khong_phep` | `cham_cong.sua` hoặc `phep.de_nghi` | Quản trị, Nhân sự, Tổ trưởng (để đề nghị phép) |
   | `phep_cho_duyet` | `phep.duyet` | Quản trị, Ban chỉ huy, Nhân sự |
 
-  Không có quyền nào ở trên (Giám sát an toàn, Bảo vệ): API trả 403, menu không có trang Việc cần xử lý. Gọi hàm không truyền người xem (`nguoi_xem=None`): mọi mục, mọi tổ, như trước DA2.
-- **Hồ sơ an toàn (DA3):** chỉ công nhân **đang làm**, xét **hôm nay**, bằng truy vấn gộp (`dieu_kien.danh_gia_nhieu`, tối đa 5 truy vấn cho mọi người). Mỗi lý do của điều kiện vào làm thành một mục; `ngay` = hạn liên quan (không có hạn thì hôm nay), kèm `han`, `muc` (do / vang), `tab` (tab cần mở ở trang chi tiết công nhân). Giao diện có nút "Mở hồ sơ an toàn" (hoặc "Mở hồ sơ sức khoẻ", "Mở hợp đồng").
+  Không có quyền nào ở trên và không có `chung_chi.xem` (từ DA3 chỉ còn Bảo vệ): API trả 403, menu không có trang Việc cần xử lý. Gọi hàm không truyền người xem (`nguoi_xem=None`): mọi mục, mọi tổ, như trước DA2.
+- **Hồ sơ an toàn (DA3):** chỉ công nhân **đang làm**, xét **hôm nay**, bằng truy vấn gộp (`dieu_kien.danh_gia_nhieu`, tối đa 5 truy vấn cho mọi người). Mỗi lý do của điều kiện vào làm thành một mục; `ngay` = hạn liên quan (không có hạn thì hôm nay), kèm `han`, `muc` (do / vang), `tab` (tab cần mở ở trang chi tiết công nhân). Giao diện có nút "Mở hồ sơ an toàn" (hoặc "Mở hồ sơ sức khoẻ", "Mở hợp đồng", "Mở đồ bảo hộ"); người chỉ xem chứng chỉ (Ban chỉ huy, Tổ trưởng) thấy "Xem hồ sơ an toàn", "Xem đồ bảo hộ", tab không có nút thêm, sửa, thu hồi.
 
   | Loại | Từ lý do | Quyền để thấy | Vai trò |
   |---|---|---|---|
-  | `chung_chi_het_han`, `thieu_chung_chi`, `chung_chi_sap_het_han` | chứng chỉ bắt buộc của nhóm huấn luyện | `chung_chi.sua` | Quản trị, Nhân sự (Giám sát an toàn có quyền này nhưng API trả 403, xem dưới) |
+  | `chung_chi_het_han`, `thieu_chung_chi`, `chung_chi_sap_het_han` | chứng chỉ bắt buộc của nhóm huấn luyện | `chung_chi.xem` (nút sửa: `chung_chi.sua`) | Quản trị, Nhân sự, Giám sát an toàn, Ban chỉ huy, Tổ trưởng (tổ mình) |
   | `kham_qua_han` (gồm cả "chưa có hồ sơ khám"), `kham_khong_du`, `kham_sap_den_han` | khám sức khoẻ (khi `bat_buoc_kham_suc_khoe`) | `suc_khoe.chi_tiet` | Quản trị, Nhân sự |
   | `hop_dong_het_han` (gồm cả "chưa có hợp đồng"), `hop_dong_sap_het_han` | hợp đồng (khi `bat_buoc_hop_dong`) | `cong_nhan.sua` | Quản trị, Nhân sự |
+  | `bao_ho_den_han_thay` (DA3 mục 5) | lần cấp **mới nhất** của mỗi món đồ bảo hộ có hạn thay trong `dieu_kien.bao_truoc_ngay` ngày tới (vàng) hoặc đã qua (đỏ); khi `cap_phat_bao_ho.bat` | `chung_chi.xem` (nút sửa: `chung_chi.sua`) | như dòng chứng chỉ |
 
-  Người không có quyền xem sức khoẻ **không** nhận mục sức khoẻ (hàm bỏ hẳn phần xét khám cho người đó). Tổ trưởng chỉ xem chứng chỉ tổ mình, không sửa, nên không có mục hồ sơ. Giám sát an toàn vẫn 403 ở API này như DA2 (Q14): việc của họ xem qua cột Điều kiện ở danh sách công nhân (điểm cần chốt, báo cáo DA3). `kham_khong_du` là loại thêm so với prompt DA3 (khám mới nhất kết luận không đủ sức khoẻ).
+  Người không có quyền xem sức khoẻ **không** nhận mục sức khoẻ (hàm bỏ hẳn phần xét khám cho người đó). Quyết định duyệt DA3: mục chứng chỉ và đồ bảo hộ hiện với người **xem** được chứng chỉ (tổ trưởng: tổ mình), Giám sát an toàn mở được trang này (trước đó 403, Q14 đã sửa theo). `kham_khong_du` là loại thêm so với prompt DA3, đã được duyệt (khám mới nhất kết luận không đủ sức khoẻ).
 - **Cách xử lý ngày vắng:**
   - thêm phép nghỉ cả ngày (đã duyệt): ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**. Tổ trưởng thêm phép thì phép chờ duyệt, mục còn đến khi được duyệt;
   - xác nhận không phép (mục 12.3);
@@ -585,6 +587,7 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`);
 | `dieu_kien.che_do` | `canh_bao` (`chan` = chặn ghi VÀO khi đỏ) | settings.yaml | điều kiện vào làm (2.1) |
 | `dieu_kien.bao_truoc_ngay` | 30 | settings.yaml | ngưỡng "sắp hết hạn" (vàng), Tổng quan, Việc cần xử lý (2.1, 14) |
 | `dieu_kien.bat_buoc_kham_suc_khoe` / `bat_buoc_hop_dong` | true / false | settings.yaml | có xét khám, hợp đồng không (2.1, 14.2) |
+| `cap_phat_bao_ho.bat` | true | settings.yaml | tab Đồ bảo hộ, API cấp phát, loại việc `bao_ho_den_han_thay` (14.2); tắt: API 404, không có mục |
 | `DATABASE_URL` | MariaDB | `.env` | khoá `FOR UPDATE` |
 
 `duplicate_minutes` đã **bỏ** (thay bằng `shifts.phut_chong_trung`).
@@ -594,7 +597,8 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`);
 ## 17. Độ phủ test
 
 Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safegate`), chạy ngày 02/11/2026. Nhánh `do-an`
-sau DA3 (23/12/2026): **514 test** đạt trên SQLite (11 bỏ qua: test chỉ chạy trên MariaDB) và trên MariaDB (1 bỏ qua).
+khi đóng DA3 (24/12/2026): **527 test** đạt trên SQLite (12 bỏ qua: test chỉ chạy trên MariaDB) và trên MariaDB (1 bỏ qua).
+Hai test cũ đôi khi không đạt (K15 trên MariaDB, Q3 chạy ngay sau nửa đêm): xem `docs/VIEC_TREO.md` mục 7, 8.
 
 | Nhóm | Test |
 |---|---|
@@ -610,7 +614,9 @@ sau DA3 (23/12/2026): **514 test** đạt trên SQLite (11 bỏ qua: test chỉ 
 | Ca: chép giờ ca, sửa ca | `test_sua_ca_khong_doi_so_lieu_ngay_cu`, `test_sua_ca_lam_kiem_tra_va_tinh_lai_hom_nay` |
 | API mới, CSDL cũ thiếu cột | `ApiV2Test` |
 | Phiên bản CSDL (Alembic) | M1–M5 (`tests/test_migrations.py`) |
-| Hồ sơ an toàn, điều kiện vào làm (DA3) | H1–H21 (`tests/test_ho_so_an_toan.py`); ví dụ H1–H14: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md) mục 6 |
+| Hồ sơ an toàn, điều kiện vào làm (DA3) | H1–H22 (`tests/test_ho_so_an_toan.py`); ví dụ H1–H14: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md) mục 6 |
+| Cấp phát đồ bảo hộ (DA3 mục 5) | B1–B7 (`tests/test_cap_phat_bao_ho.py`) |
+| Script khôi phục CSDL in tiếng Việt | `tests/test_sao_luu_csdl.py` |
 | Giao diện hiện tại (Playwright, bản build giao diện v2) | đạt trên máy chủ thử của nhánh này |
 
 **V1–V12** (thời điểm giả lập, hôm nay 14/10/2026, ca mẫu 07:00–17:00, nghỉ tuần Chủ nhật):
@@ -649,6 +655,7 @@ các test cũ không sửa. Test DA3 tự bật lại khám sức khoẻ khi c�
 | `test_tong_quan_dem_luot_theo_gio_hom_nay` | chỉ so trường cũ, thêm kiểm tra xanh / đỏ / vàng; ca cả ngày | Q14, Q3 |
 | `test_luot_vao_ghi_cong_va_phat_su_kien`, `test_tong_quan_co_ty_le_dat_…`, `test_cong_nhan_co_ten_…` | dùng ca cả ngày (test chạy theo **giờ thật**, cửa sổ vào làm kết quả phụ thuộc giờ chạy) | Q3 |
 | `app_helpers.add_worker` | ngày vào làm cố định 01/01/2026 | Q10, Q11 |
+| `test_q2_moi_vai_tro_goi_api_dai_dien_dung_ma_tran` (bảng API đại diện), `test_q14_viec_can_xu_ly_theo_vai_tro` | `/api/tong-quan`, `/api/viec-can-xu-ly` thêm `chung_chi.xem`; Giám sát an toàn ở Q14: 403 → danh sách rỗng | quyết định duyệt DA3 (DE_TAI_DO_AN.md mục 13) |
 
 ---
 

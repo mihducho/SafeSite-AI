@@ -41,10 +41,13 @@ TEN_HANH_DONG = {
     "thu_hoi_chung_chi": "Thu hồi chứng chỉ", "them_kham_suc_khoe": "Thêm bản ghi khám",
     "sua_kham_suc_khoe": "Sửa bản ghi khám", "them_hop_dong": "Thêm hợp đồng", "sua_hop_dong": "Sửa hợp đồng",
     "tai_tep_scan": "Tải tệp scan", "sua_ho_so_cong_nhan": "Sửa hồ sơ an toàn công nhân",
+    # DA3 muc 5 (app/services/bao_ho.py)
+    "them_cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "sua_cap_phat_bao_ho": "Sửa lần cấp phát đồ bảo hộ",
 }
 TEN_DOI_TUONG = {"users": "Tài khoản", "gates": "Cổng", "shifts": "Ca làm",
                  "nha_thau": "Nhà thầu", "loai_chung_chi": "Danh mục chứng chỉ", "chung_chi": "Chứng chỉ",
-                 "kham_suc_khoe": "Khám sức khoẻ", "hop_dong": "Hợp đồng", "workers": "Công nhân"}
+                 "kham_suc_khoe": "Khám sức khoẻ", "hop_dong": "Hợp đồng", "workers": "Công nhân",
+                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ"}
 
 
 class TaiKhoanError(ValueError):

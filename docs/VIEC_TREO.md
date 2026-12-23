@@ -94,3 +94,27 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
   Chi tiết công nhân (`GET /api/cong-nhan/{id}`) không chứa hai trường này. Giao diện: tab Khuôn mặt chỉ hiện khi có
   quyền; vai trò khác thấy ảnh đại diện chữ cái thay ảnh mặt. Test: `test_q6_chi_tiet_mau_mat_nhan_su_duoc_ban_chi_huy_khong`
   (`tests/test_phan_quyen.py`): Nhân sự thấy hai trường, Ban chỉ huy nhận 403.
+
+## Test chập chờn (ghi khi đóng DA3, 24/12/2026)
+
+Hai test cũ đôi khi không đạt mà không do thay đổi mới. Chưa sửa kỳ vọng của test cũ, chờ quyết.
+
+### 7. K15 so khớp bằng VECTOR INDEX của MariaDB
+
+- **Hiện tượng:** `K15HaiCachSoKhopTest` (`tests/test_mau_mat_v2.py`, chỉ chạy khi có `TEST_DATABASE_URL`) có lần không
+  đạt: điểm người gần thứ hai, hoặc kết luận "đủ khoảng cách", hoặc người gần nhất (khi là người lạ) khác với cách so
+  khớp trong bộ nhớ. Dữ liệu test cố định (seed 15). Nguyên nhân: VECTOR INDEX của MariaDB là chỉ mục tìm gần đúng, có
+  lúc bỏ sót mẫu gần.
+- **Đo 24/12/2026:** chạy riêng K15 trên bản `aaa5171` (trước các sửa đổi khi đóng DA3): 2/10 lần không đạt; trên bản đóng
+  DA3: 1/6 lần chạy riêng và 1 lần trong lượt chạy toàn bộ. Chỉ gặp ở SFace 128 chiều.
+- **Ảnh hưởng:** cổng mặc định `face.match_backend: bo_nho`, không dùng VECTOR INDEX; chỉ ảnh hưởng nếu bật
+  `mariadb_vector`.
+- **Cần quyết:** nới kỳ vọng của K15 (chỉ đòi người gần nhất trùng), hay tăng số mẫu chỉ mục xét mỗi lượt
+  (`face.top_k_mau`) rồi đo lại, hay bỏ `mariadb_vector` khỏi các lựa chọn.
+
+### 8. Q3 chạy ngay sau nửa đêm
+
+- **Hiện tượng:** `test_q3_to_truong_chi_thay_to_minh` (`tests/test_phan_quyen.py`) tạo lượt cổng lúc "bây giờ trừ 3
+  phút". Chạy trong vài phút đầu sau 00:00 thì lượt rơi vào ngày hôm trước, bảng công hôm nay thiếu người, test không đạt.
+  Gặp một lần lúc 00:02 ngày 24/12/2026; chạy lại lúc 00:03 đạt.
+- **Cần quyết:** cho test dùng giờ cố định giữa ngày (đổi phần chuẩn bị dữ liệu, không đổi kỳ vọng).

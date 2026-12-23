@@ -24,6 +24,19 @@ THU_MUC_CAI = [r"C:\Program Files\MariaDB *\bin", r"C:\Program Files (x86)\Maria
                r"C:\Program Files\MySQL\MySQL Server *\bin"]
 
 
+def in_duoc_tieng_viet(*luong) -> None:
+    """Cho print chu tieng Viet co dau khi cua so lenh / ong dan khong dung UTF-8.
+
+    Khi chuyen huong ra tep hoac qua ong dan (`| Select-Object`, cong cu khac), Python tren Windows ghi theo bang ma cua
+    he thong (vd cp1252) va print "Bảng" bao UnicodeEncodeError. Doi luong do sang UTF-8 (ky tu khong ghi duoc thi
+    thay bang dau ?, khong bao loi). Luong da la UTF-8 (cua so lenh Windows binh thuong) giu nguyen.
+    Khong truyen luong nao: sys.stdout va sys.stderr."""
+    for s in luong or (sys.stdout, sys.stderr):
+        ma = (getattr(s, "encoding", None) or "").lower().replace("-", "").replace("_", "")
+        if ma != "utf8" and hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8", errors="replace")
+
+
 def _phien_ban(thu_muc: str) -> tuple:
     """'C:\\Program Files\\MariaDB 12.2\\bin' -> (12, 2): sap xep de lay ban moi nhat."""
     m = re.search(r"(\d+(?:\.\d+)*)", Path(thu_muc).parent.name)

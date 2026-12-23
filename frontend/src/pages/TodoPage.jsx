@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'react-bootstrap'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, FileSignature, HeartPulse, IdCard, ShieldX, X } from 'lucide-react'
+import {
+  CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, FileSignature, HardHat, HeartPulse, IdCard, ShieldX, X,
+} from 'lucide-react'
 import { duyetPhep, layViecCanXuLy, tuChoiPhep, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
 import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
@@ -25,14 +27,15 @@ const LOC = [
   ['phep_cho_duyet', [Q.PHEP_DUYET]],
   // DA3 hồ sơ an toàn: chỉ hiện nút lọc khi có mục (backend lọc theo quyền: chứng chỉ -> chung_chi.sua, sức khoẻ ->
   // suc_khoe.chi_tiet, hợp đồng -> cong_nhan.sua)
-  ['chung_chi_het_han', [Q.CHUNG_CHI_SUA], true],
-  ['thieu_chung_chi', [Q.CHUNG_CHI_SUA], true],
-  ['chung_chi_sap_het_han', [Q.CHUNG_CHI_SUA], true],
+  ['chung_chi_het_han', [Q.CHUNG_CHI_XEM], true],
+  ['thieu_chung_chi', [Q.CHUNG_CHI_XEM], true],
+  ['chung_chi_sap_het_han', [Q.CHUNG_CHI_XEM], true],
   ['kham_qua_han', [Q.SUC_KHOE], true],
   ['kham_khong_du', [Q.SUC_KHOE], true],
   ['kham_sap_den_han', [Q.SUC_KHOE], true],
   ['hop_dong_het_han', [Q.CONG_NHAN_SUA], true],
   ['hop_dong_sap_het_han', [Q.CONG_NHAN_SUA], true],
+  ['bao_ho_den_han_thay', [Q.CHUNG_CHI_XEM], true],
 ]
 
 /** Mục hồ sơ (có tab): nút mở đúng tab ở trang chi tiết công nhân */
@@ -40,6 +43,7 @@ const MO_HO_SO = {
   'ho-so-an-toan': ['Mở hồ sơ an toàn', IdCard],
   'suc-khoe': ['Mở hồ sơ sức khoẻ', HeartPulse],
   'hop-dong': ['Mở hợp đồng', FileSignature],
+  'bao-ho': ['Mở đồ bảo hộ', HardHat],
 }
 
 /** Giá trị điền sẵn của hộp Thêm phép theo loại việc. */
@@ -118,7 +122,11 @@ export default function TodoPage() {
                       <td className="right shrink">
                         <div className="d-inline-flex gap-2 align-items-center justify-content-end">
                           {x.tab ? (() => {
-                            const [nhan, Icon] = MO_HO_SO[x.tab] ?? ['Mở hồ sơ', IdCard]
+                            // chỉ xem chứng chỉ (ban chỉ huy, tổ trưởng): "Xem", tab không có nút thêm / sửa / thu hồi
+                            const chiXem = !co(Q.CHUNG_CHI_SUA)
+                            const [nhan, Icon] = x.tab === 'ho-so-an-toan' && chiXem ? ['Xem hồ sơ an toàn', IdCard]
+                              : x.tab === 'bao-ho' && chiXem ? ['Xem đồ bảo hộ', HardHat]
+                                : MO_HO_SO[x.tab] ?? ['Mở hồ sơ', IdCard]
                             return <Button size="sm" onClick={() => navigate(`/cong-nhan/${x.worker_id}?tab=${x.tab}`)}><Icon size={15} />{nhan}</Button>
                           })() : x.loai === 'phep_cho_duyet' ? (
                             <>

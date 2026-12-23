@@ -138,6 +138,7 @@ export const VIEC = {
   kham_sap_den_han: ['Sắp đến hạn khám', 'warn'],
   hop_dong_het_han: ['Hợp đồng hết hạn', 'bad'],
   hop_dong_sap_het_han: ['Hợp đồng sắp hết hạn', 'warn'],
+  bao_ho_den_han_thay: ['Đồ bảo hộ đến hạn thay', 'warn'],  // DA3 mục 5
 }
 
 /** Điều kiện vào làm hôm nay (DA3, backend tính): màu -> [chữ, tông] */
@@ -167,6 +168,11 @@ export const LOAI_HOP_DONG = {
   khong_xac_dinh_thoi_han: 'Không xác định thời hạn',
 }
 export const CAN_DOI_CHIEU = 'Theo quy định hiện hành, cần đối chiếu văn bản gốc.'
+/** DA3 mục 5: món đồ bảo hộ cấp phát (giống app/services/bao_ho.py MON) */
+export const MON_BAO_HO = {
+  mu: 'Mũ bảo hộ', ao_phan_quang: 'Áo phản quang', giay: 'Giày bảo hộ', gang_tay: 'Găng tay bảo hộ',
+  day_dai_an_toan: 'Dây đai an toàn', khac: 'Đồ bảo hộ khác',
+}
 
 /** Trạng thái phép (DA2: phép do tổ trưởng đề nghị chờ ban chỉ huy / nhân sự duyệt; chỉ phép đã duyệt có tác dụng) */
 export const TRANG_THAI_PHEP = {

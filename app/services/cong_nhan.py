@@ -7,7 +7,9 @@ dong y lai. Doi trang thai thi xoa bo nho dem nhan dien.
 
 DA3: cong nhan them ngay_sinh, nhom_huan_luyen (1-6, mac dinh 4), kham_6_thang; doi nhom / co kham 6 thang -> xoa dem
 dieu kien vao lam cua nguoi do va ghi nhat ky he thong. To doi them nha_thau_id (ho_so.gan_nha_thau dong bo cot chu
-contractor).
+contractor). Doi co kham_6_thang (quyet dinh duyet DA3): tinh lai ngay_kham_tiep cua LAN KHAM MOI NHAT (ngay khám +
+6 hoac 12 thang, ke ca khi ngay do tung sua tay), ghi them 1 dong nhat ky "sửa bản ghi khám" (khong ghi ngay, khong
+ghi ket luan). Cac lan kham cu hon giu nguyen.
 """
 from datetime import datetime
 
@@ -15,10 +17,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import utcnow
-from app.models import DANG_LAM, NGHI_VIEC, Team, User, Worker
+from app.models import DANG_LAM, NGHI_VIEC, KhamSucKhoe, Team, User, Worker
 from app.services.cham_cong import dong_phien_khi_nghi_viec, khoa_cong_nhan, mui_gio, ngay_cong
 from app.services.dang_ky_mat import DangKyMat
 from app.services.dieu_kien import NHOM_HUAN_LUYEN, xoa_dem
+from app.services.ho_so import SUA_KHAM, han_kham_tiep
 from app.services.tai_khoan import ghi_nhat_ky_he_thong, mo_ta_thay_doi
 
 WORKER_FIELDS = ("code", "full_name", "phone", "trade", "team_id", "ngay_vao_lam", "ngay_sinh", "nhom_huan_luyen",
@@ -80,10 +83,27 @@ def sua_cong_nhan(db: Session, worker: Worker, data: dict, user: User | None = N
     if c is not None:  # nhom huan luyen / kham 6 thang doi: dieu kien vao lam doi
         ghi_nhat_ky_he_thong(db, user, "sua_ho_so_cong_nhan", "workers", worker.id, cu=f"{worker.code}: {c}",
                              moi=f"{worker.code}: {m}")
+    if cu["kham_6_thang"] != worker.kham_6_thang:
+        tinh_lai_kham_tiep(db, worker, user)
     db.commit()
     if c is not None:
         xoa_dem(db, worker.id)
     return worker
+
+
+def tinh_lai_kham_tiep(db: Session, worker: Worker, user: User | None = None) -> KhamSucKhoe | None:
+    """Doi co kham_6_thang: ngay_kham_tiep cua lan kham moi nhat (ngay_kham lon nhat, cung ngay thi id lon nhat) =
+    han_kham_tiep theo co moi. Khong co lan kham, hoac ngay khong doi -> khong ghi gi. Chua commit."""
+    k = db.scalars(select(KhamSucKhoe).where(KhamSucKhoe.worker_id == worker.id)
+                   .order_by(KhamSucKhoe.ngay_kham.desc(), KhamSucKhoe.id.desc()).limit(1)).first()
+    if k is None:
+        return None
+    moi = han_kham_tiep(worker, k.ngay_kham)
+    if moi != k.ngay_kham_tiep:
+        k.ngay_kham_tiep = moi
+        ghi_nhat_ky_he_thong(db, user, SUA_KHAM, "kham_suc_khoe", k.id,
+                             moi=f"{worker.code}: đổi chu kỳ khám, tính lại ngày khám tiếp theo của lần khám mới nhất")
+    return k
 
 
 def cho_nghi_viec(db: Session, worker: Worker, dang_ky: DangKyMat, user: User | None = None,

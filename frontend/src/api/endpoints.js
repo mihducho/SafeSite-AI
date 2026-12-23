@@ -75,6 +75,10 @@ export const suaKham = (id, body) => client.patch(`/suc-khoe/${id}`, body).then(
 export const layHopDong = (workerId) => client.get(`/cong-nhan/${workerId}/hop-dong`).then(data)
 export const themHopDong = (workerId, body) => client.post(`/cong-nhan/${workerId}/hop-dong`, body).then(data)
 export const suaHopDong = (id, body) => client.patch(`/hop-dong/${id}`, body).then(data)
+// DA3 mục 5: cấp phát đồ bảo hộ (cờ cap_phat_bao_ho.bat; tắt -> 404)
+export const layBaoHo = (workerId) => client.get(`/cong-nhan/${workerId}/bao-ho`).then(data)
+export const themBaoHo = (workerId, body) => client.post(`/cong-nhan/${workerId}/bao-ho`, body).then(data)
+export const suaBaoHo = (id, body) => client.patch(`/bao-ho/${id}`, body).then(data)
 /** Tệp scan (JPG, PNG, PDF): loai = 'chung-chi' | 'suc-khoe' | 'hop-dong'; FormData trường "file" */
 export const taiTepScan = (loai, id, formData) => client.post(`/${loai}/${id}/tep`, formData).then(data)
 /** Điều kiện vào làm -> { mau, ly_do: [{ ma, cau, muc, han }], han_gan_nhat, che_do, dang_lam } */

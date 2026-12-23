@@ -163,6 +163,8 @@ dieu_kien:
   bao_truoc_ngay: 30
   bat_buoc_kham_suc_khoe: true
   bat_buoc_hop_dong: false
+cap_phat_bao_ho:              # DA3 muc 5: tab "Do bao ho", Viec can xu ly "Do bao ho den han thay"
+  bat: true                   # false: an tab, API tra 404, khong co muc Viec can xu ly. Nguong sap den han: dieu_kien.bao_truoc_ngay
 tang_ca:
   ty_le_toi_da_ngay: 0.5
   gio_toi_da_ngay_gom_ca: 12

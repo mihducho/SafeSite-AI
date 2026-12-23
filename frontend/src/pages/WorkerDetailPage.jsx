@@ -3,8 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, CalendarDays, Camera, Check, CircleAlert, CircleCheck, ClipboardList, FileClock, FileSignature, HeartPulse, History,
-  IdCard, Images, Pencil, PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
+  ArrowLeft, CalendarDays, Camera, Check, CircleAlert, CircleCheck, ClipboardList, FileClock, FileSignature, HardHat, HeartPulse,
+  History, IdCard, Images, Pencil, PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
 } from 'lucide-react'
 import {
   capNhatCongNhan, chupMauMat, diLamLai, duyetPhep, ghiNhanDongY, huyPhep, layBangCongCongNhan, layCaLam, layChiTietCongNhan,
@@ -20,7 +20,7 @@ import ManualAttendanceModal from '../components/common/ManualAttendanceModal.js
 import ReasonModal from '../components/common/ReasonModal.jsx'
 import SessionList from '../components/common/SessionList.jsx'
 import { DieuKienCard } from '../components/hoso/DieuKien.jsx'
-import { ChungChiTab, HopDongTab, SucKhoeTab } from '../components/hoso/HoSoTabs.jsx'
+import { BaoHoTab, ChungChiTab, HopDongTab, SucKhoeTab } from '../components/hoso/HoSoTabs.jsx'
 import {
   Avatar, Card, EmptyRow, EmptyState, LiveStream, Meter, Pager, Pill, RowMenu, Skeleton, SkeletonRows, StatusBadge, Tabs,
 } from '../components/common/ui.jsx'
@@ -519,14 +519,17 @@ export default function WorkerDetailPage() {
   const lamMoi = useLamMoiCong()
   const co = useQuyen()
   const [params, setParams] = useSearchParams()
+  const { capPhatBaoHo } = useWebConfig()
   // tab theo quyền: Khuôn mặt (dữ liệu sinh trắc) chỉ quản trị / nhân sự; lượt, bảng công cần quyền xem chấm công
-  // DA3: Hồ sơ an toàn (chứng chỉ), Sức khoẻ (chỉ quản trị, nhân sự), Hợp đồng (người sửa được công nhân);
-  // ?tab=ho-so-an-toan | suc-khoe | hop-dong mở thẳng tab (nút "Mở hồ sơ an toàn" ở Việc cần xử lý)
+  // DA3: Hồ sơ an toàn (chứng chỉ), Sức khoẻ (chỉ quản trị, nhân sự), Hợp đồng (người sửa được công nhân), Đồ bảo hộ
+  // (mục 5, cờ cap_phat_bao_ho.bat, quyền xem chứng chỉ);
+  // ?tab=ho-so-an-toan | suc-khoe | hop-dong | bao-ho mở thẳng tab (nút "Mở hồ sơ an toàn" ở Việc cần xử lý)
   const tabs = [
     co(Q.MAU_MAT) && { key: 'mat', label: 'Khuôn mặt', icon: ScanFace },
     co(Q.CHUNG_CHI_XEM) && { key: 'ho-so-an-toan', label: 'Hồ sơ an toàn', icon: IdCard },
     co(Q.SUC_KHOE) && { key: 'suc-khoe', label: 'Sức khoẻ', icon: HeartPulse },
     co(Q.CONG_NHAN_SUA) && { key: 'hop-dong', label: 'Hợp đồng', icon: FileSignature },
+    capPhatBaoHo && co(Q.CHUNG_CHI_XEM) && { key: 'bao-ho', label: 'Đồ bảo hộ', icon: HardHat },
     co(Q.CHAM_CONG_XEM) && { key: 'luot', label: 'Lịch sử kiểm tra', icon: History },
     co(Q.CHAM_CONG_XEM) && { key: 'cong', label: 'Bảng công', icon: CalendarDays },
     co(Q.CHAM_CONG_XEM, Q.PHEP_DUYET) && { key: 'phep', label: 'Phép', icon: ClipboardList },
@@ -610,6 +613,7 @@ export default function WorkerDetailPage() {
               : tab === 'ho-so-an-toan' ? <ChungChiTab worker={worker} />
               : tab === 'suc-khoe' ? <SucKhoeTab worker={worker} />
               : tab === 'hop-dong' ? <HopDongTab worker={worker} />
+              : tab === 'bao-ho' ? <BaoHoTab worker={worker} />
               : tab === 'luot' ? <HistoryTab workerId={workerId} onOpen={setCheckId} onManual={co(Q.CHAM_CONG_SUA) ? setManual : undefined} />
                 : tab === 'phep' ? <LeaveTab worker={worker} />
                   : <SheetTab workerId={workerId} onOpenCheck={setCheckId} onOpenDay={(d, t2) => setDayModal({ ngay: d, tab: t2 })} />}

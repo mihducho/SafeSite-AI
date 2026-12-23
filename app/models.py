@@ -16,6 +16,7 @@ nhat_ky_cham_cong (moi thao tac tay). attendance = bang TONG HOP 1 ngay, tinh la
 DA3 (migration 0004_ho_so_an_toan, DE_TAI_DO_AN.md muc 6.3, 7): nha_thau; teams.nha_thau_id (cot chu contractor giu
 nguyen); workers.ngay_sinh / nhom_huan_luyen / kham_6_thang; loai_chung_chi, chung_chi, kham_suc_khoe (du lieu suc khoe:
 nhay cam), hop_dong. Tep scan luu o paths.ho_so (data/ho_so, khong dua vao git), cot tep_scan la duong dan tuong doi.
+DA3 muc 5 (migration 0004b_cap_phat_bao_ho): cap_phat_bao_ho.
 """
 from datetime import date, datetime, time
 
@@ -353,6 +354,25 @@ class HopDong(Base):
     ngay_ket_thuc: Mapped[date | None] = mapped_column(Date)
     tep_scan: Mapped[str | None] = mapped_column(String(255))
     ghi_chu: Mapped[str | None] = mapped_column(Text)
+
+
+class CapPhatBaoHo(Base):
+    """DA3 (PROMPT_DA3_HO_SO_DIEU_KIEN.md muc 5, migration 0004b): 1 lan cap phat do bao ho ca nhan cho 1 cong nhan.
+    mon: mu / ao_phan_quang / giay / gang_tay / day_dai_an_toan / khac. han_thay NULL = khong theo doi han thay.
+    Lan cap MOI NHAT cua cung mon thay cho cac lan truoc (Viec can xu ly bao_ho_den_han_thay chi xet lan moi nhat)."""
+    __tablename__ = "cap_phat_bao_ho"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE",
+                                                      name="fk_cap_phat_bao_ho_worker_id"), index=True)
+    mon: Mapped[str] = mapped_column(String(20))
+    co: Mapped[str | None] = mapped_column(String(20))
+    so_luong: Mapped[int] = mapped_column(Integer, default=1)
+    ngay_cap: Mapped[date] = mapped_column(Date)
+    han_thay: Mapped[date | None] = mapped_column(Date)
+    da_ky_nhan: Mapped[bool] = mapped_column(Boolean, default=False)
+    ghi_chu: Mapped[str | None] = mapped_column(Text)
+    nguoi_tao: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_cap_phat_bao_ho_nguoi_tao"))
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 # --- Bang chi co tren MariaDB (DA1, DE_TAI_DO_AN.md muc 7): vector mau de tim bang VECTOR INDEX ---

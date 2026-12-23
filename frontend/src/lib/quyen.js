@@ -44,14 +44,14 @@ export function useQuyen() {
  * (RequireQuyen trong App.jsx). Thứ tự = thứ tự ưu tiên khi chọn trang đầu tiên sau đăng nhập.
  */
 export const QUYEN_TRANG = {
-  '/': [Q.CHAM_CONG_XEM],
+  '/': [Q.CHAM_CONG_XEM, Q.CHUNG_CHI_XEM],  // DA3: giám sát an toàn xem phần hồ sơ an toàn
   '/cong-nhan': [Q.CONG_NHAN_XEM],
   '/to-doi': [Q.CONG_NHAN_XEM],
   '/nha-thau': [Q.CONG_NHAN_XEM],
   '/lich-su': [Q.CHAM_CONG_XEM, Q.LUOT_HOM_NAY],
   '/bang-cong': [Q.CHAM_CONG_XEM],
   '/bang-cong-thang': [Q.CHAM_CONG_XEM],
-  '/viec-can-xu-ly': [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI, Q.PHEP_DUYET],
+  '/viec-can-xu-ly': [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI, Q.PHEP_DUYET, Q.CHUNG_CHI_XEM],
   '/cau-hinh-ca': [Q.CAU_HINH],
   '/cau-hinh-cong': [Q.CAU_HINH],
   '/tai-khoan': [Q.TAI_KHOAN],

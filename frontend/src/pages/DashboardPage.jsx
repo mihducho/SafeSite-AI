@@ -12,6 +12,7 @@ import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents, useGateStatus, useWsState } from '../lib/events.js'
 import { gio, ngay, thuNgay } from '../lib/format.js'
 import { DIEU_KIEN, HANH_DONG, KET_QUA, MAT, VIEC, thieuText, trangThaiCong } from '../lib/labels.js'
+import { Q, useQuyen } from '../lib/quyen.js'
 
 // ─── biểu đồ cột: số lượt theo giờ hôm nay, tô theo MÀU MÀN HÌNH CỔNG (backend phân loại, giống "lượt không đạt") ──
 const C_DAT = '#059669'    // xanh: đã ghi công (vào / ra / bỏ qua trùng)
@@ -55,7 +56,7 @@ function HourChart({ rows, nowHour, tenDo }) {
   )
 }
 
-function GateCard({ last }) {
+function GateCard({ last, xemLuot = true }) {
   const st = useGateStatus()
   const ws = useWsState()
   const [, sentence, tone] = trangThaiCong(st, ws)
@@ -65,8 +66,8 @@ function GateCard({ last }) {
         <span className={`gate-pill ${tone}`} style={{ background: 'transparent', borderColor: 'transparent', padding: 0, height: 'auto' }}><i /></span>
         {sentence}
       </div>
-      <div className="small muted mt-3 mb-2">Lượt gần nhất</div>
-      {last ? (
+      {xemLuot && <div className="small muted mt-3 mb-2">Lượt gần nhất</div>}
+      {!xemLuot ? null : last ? (
         <div className="d-flex gap-3 align-items-center">
           {last.anh ? <img className="thumb" style={{ width: 64, height: 84 }} src={last.anh} alt="" />
             : <span className="thumb thumb--empty" style={{ width: 64, height: 84 }}><ImageOff size={18} strokeWidth={1.5} /></span>}
@@ -139,6 +140,10 @@ export default function DashboardPage() {
   const [newIds, setNewIds] = useState([])
   const reloadTimer = useRef(null)
 
+  const co = useQuyen()
+  // Không có quyền xem bảng công (giám sát an toàn, quyết định duyệt DA3): backend không trả số liệu chấm công, lượt
+  // cổng; trang chỉ có số công nhân, Việc cần xử lý, điều kiện vào làm và trạng thái cổng.
+  const xemCong = co(Q.CHAM_CONG_XEM)
   const { data, isLoading } = useQuery({ queryKey: ['tong-quan'], queryFn: layTongQuan, refetchInterval: 60_000 })
 
   // lượt mới (WebSocket) -> tải lại số liệu (gộp nhiều sự kiện liền nhau)
@@ -161,6 +166,30 @@ export default function DashboardPage() {
   // Cổng chỉ khuôn mặt (backend trả che_do): không có "không đạt bảo hộ"; nghi giả mạo và hồ sơ chưa đủ là số riêng
   const chi = data ? d.che_do === 'chi_khuon_mat' : chiKhuonMat
   const tenDo = chi ? 'Bị từ chối' : 'Không đạt'
+
+  const viecCard = (
+    <Link to="/viec-can-xu-ly" className="stat-link" aria-label="Mở danh sách Việc cần xử lý">
+      <StatCard icon={ListTodo} tone={d.viec_can_xu_ly ? 'warn' : 'ok'} label="Việc cần xử lý" value={d.viec_can_xu_ly}
+        loading={isLoading} sub={data ? (d.viec_can_xu_ly ? (xemCong ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, phép chờ duyệt, hồ sơ an toàn' : 'hồ sơ an toàn, đồ bảo hộ') : 'không có việc tồn') : ''} />
+    </Link>
+  )
+
+  if (!xemCong) {
+    return (
+      <div className="page">
+        <PageHead title="Tổng quan hôm nay" sub={data ? thuNgay(data.ngay) : ' '} />
+        <div className="grid grid-2-1 mb-3">
+          <div className="grid start" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            <StatCard icon={Users} tone="neutral" label="Công nhân đang làm" value={d.so_cong_nhan} loading={isLoading}
+              sub="trong danh sách đang làm việc" />
+            {viecCard}
+          </div>
+          <GateCard xemLuot={false} />
+        </div>
+        {d.dieu_kien_hom_nay && <DieuKienCards dem={d.dieu_kien_hom_nay} sapHetHan={d.sap_het_han ?? []} />}
+      </div>
+    )
+  }
 
   return (
     <div className="page">
@@ -185,10 +214,7 @@ export default function DashboardPage() {
           <StatCard icon={ClipboardX} tone="bad" label="Lượt không đạt hôm nay" value={d.luot_khong_dat} loading={isLoading}
             sub={data ? `vào thiếu bảo hộ · trong ${d.so_luot} lượt` : ''} />
         )}
-        <Link to="/viec-can-xu-ly" className="stat-link" aria-label="Mở danh sách Việc cần xử lý">
-          <StatCard icon={ListTodo} tone={d.viec_can_xu_ly ? 'warn' : 'ok'} label="Việc cần xử lý" value={d.viec_can_xu_ly}
-            loading={isLoading} sub={data ? (d.viec_can_xu_ly ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, phép chờ duyệt, hồ sơ an toàn' : 'không có việc tồn') : ''} />
-        </Link>
+        {viecCard}
       </div>
 
       {d.dieu_kien_hom_nay && <DieuKienCards dem={d.dieu_kien_hom_nay} sapHetHan={d.sap_het_han ?? []} />}

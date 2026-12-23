@@ -17,6 +17,8 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
     nên tên nhà thầu không mất). Trên MariaDB xoá thẳng bảng có khoá ngoại, **không** xoá chỉ mục `worker_id` trước
     (lỗi 1553: chỉ mục đang dùng cho khoá ngoại). Danh mục chứng chỉ ban đầu không nằm trong migration: chạy
     `scripts/khoi_tao_danh_muc.py` (chạy lại không nhân đôi).
+  - `0004b_cap_phat_bao_ho` (DA3 mục 5): bảng `cap_phat_bao_ho` (món, cỡ, số lượng, ngày cấp, hạn thay, đã ký nhận,
+    ghi chú, người tạo). Không chuyển dữ liệu. `downgrade` xoá bảng (dữ liệu cấp phát mất: sao lưu trước).
 - Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".

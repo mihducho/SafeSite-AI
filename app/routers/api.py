@@ -23,11 +23,11 @@ from app.db import get_db, utcnow
 from app.config import mask_source
 from app.models import DANG_LAM, Attendance, AttendanceSegment, FaceSample, Gate, NhatKyChamCong, NhatKyHeThong, Phep, \
     PpeCheck, Shift, Team, User, Worker
-from app.quyen import (BAO_CAO, CAU_HINH, CHAM_CONG_SUA, CHAM_CONG_XEM, CONG_NHAN_SUA, CONG_NHAN_XEM, DANG_NHAP,
-                       DIEU_KIEN_XEM, LUOT_DANH_GIA, LUOT_HOM_NAY, MAN_HINH_CONG, MAU_MAT, NHAT_KY_HE_THONG,
+from app.quyen import (BAO_CAO, CAU_HINH, CHAM_CONG_SUA, CHAM_CONG_XEM, CHUNG_CHI_XEM, CONG_NHAN_SUA, CONG_NHAN_XEM,
+                       DANG_NHAP, DIEU_KIEN_XEM, LUOT_DANH_GIA, LUOT_HOM_NAY, MAN_HINH_CONG, MAU_MAT, NHAT_KY_HE_THONG,
                        PHEP_DE_NGHI, PHEP_DUYET, SUC_KHOE, TAI_KHOAN, VAI_TRO, co_quyen, kiem_tra_cong_nhan, pham_vi_to,
                        quyen_cua, ten_vai_tro, to_duoc_xem, vai_tro, yeu_cau)
-from app.services import bao_cao, cham_cong, cong_nhan, dieu_kien, phep, tai_khoan
+from app.services import bao_cao, bao_ho, cham_cong, cong_nhan, dieu_kien, phep, tai_khoan
 from app.services.tinh_cong import LOAI_PHEP, THU
 from app.services.dang_ky_mat import CAMERA, NOI_DUNG_DONG_Y, UPLOAD, DangKyMatError
 from src.zone.zone import zone_to_pixels
@@ -208,7 +208,9 @@ def web_config(request: Request):
             "mau_dang_ky_toi_thieu": (s.get("dang_ky_mat") or {}).get("so_mau_toi_thieu", s["face"]["min_samples"]),
             # DA3: dieu kien vao lam (canh_bao | chan), so ngay bao truoc, co xet kham / hop dong khong
             "dieu_kien": {k: (s.get("dieu_kien") or {}).get(k) for k in ("che_do", "bao_truoc_ngay",
-                                                                         "bat_buoc_kham_suc_khoe", "bat_buoc_hop_dong")}}
+                                                                         "bat_buoc_kham_suc_khoe", "bat_buoc_hop_dong")},
+            # DA3 muc 5: co cap phat do bao ho (tat -> giao dien an tab Do bao ho)
+            "cap_phat_bao_ho": {"bat": bao_ho.cau_hinh(s) is not None}}
 
 
 # ---------- cong nhan ----------
@@ -751,13 +753,13 @@ def reject_leave(phep_id: int, request: Request, body: TuChoiIn | None = None, d
 # ---------- viec can xu ly ----------
 @router.get("/viec-can-xu-ly", tags=["cham cong"])
 def todo_list(request: Request, db: Session = Depends(get_db),
-              user: User = Depends(yeu_cau(CHAM_CONG_SUA, PHEP_DE_NGHI, PHEP_DUYET))):
+              user: User = Depends(yeu_cau(CHAM_CONG_SUA, PHEP_DE_NGHI, PHEP_DUYET, CHUNG_CHI_XEM))):
     """Ngày thiếu giờ ra; ngày đi muộn / về sớm KHÔNG phép quá ngưỡng (attendance.nguong_can_giai_trinh_phut); ngày vắng
-    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; phép chờ duyệt. Chỉ các mục người xem xử lý được,
-    trong tổ của họ (tổ trưởng)."""
+    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; phép chờ duyệt; hồ sơ an toàn (DA3). Mỗi loại
+    chỉ hiện với người có quyền tương ứng, trong tổ của họ (tổ trưởng)."""
     st = _state(request)
     ds = bao_cao.viec_can_xu_ly(db, st.settings["attendance"], utcnow(), nguoi_xem=user,
-                                dk_cfg=st.settings.get("dieu_kien"))
+                                dk_cfg=st.settings.get("dieu_kien"), bh_cfg=bao_ho.cau_hinh(st.settings))
     return {"tong": len(ds), "ds": ds}
 
 
@@ -786,13 +788,16 @@ def confirm_no_leave(body: ConfirmIn, request: Request, db: Session = Depends(ge
 
 
 @router.get("/tong-quan", tags=["cham cong"])
-def overview(request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
-    """Tổ trưởng: số liệu của tổ mình."""
+def overview(request: Request, db: Session = Depends(get_db),
+             user: User = Depends(yeu_cau(CHAM_CONG_XEM, CHUNG_CHI_XEM))):
+    """Tổ trưởng: số liệu của tổ mình. Không có quyền xem bảng công (Giám sát an toàn): không có số liệu chấm công,
+    lượt cổng; chỉ số công nhân, Việc cần xử lý và điều kiện vào làm."""
     st, tz = _state(request), _tz(request)
     data = bao_cao.tong_quan(db, st.settings["attendance"], utcnow(),
                              che_do=st.settings["gate"].get("che_do", "khuon_mat_bao_ho"), nguoi_xem=user,
-                             dk_cfg=st.settings.get("dieu_kien"))
-    data["luot_moi_nhat"] = [check_json(c, tz) for c in data["luot_moi_nhat"]]
+                             dk_cfg=st.settings.get("dieu_kien"), bh_cfg=bao_ho.cau_hinh(st.settings))
+    if "luot_moi_nhat" in data:
+        data["luot_moi_nhat"] = [check_json(c, tz) for c in data["luot_moi_nhat"]]
     data["cong"] = st.gate.status()
     return data
 

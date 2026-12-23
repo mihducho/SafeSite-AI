@@ -22,6 +22,7 @@ H18 Viec can xu ly: the sap het han, kham qua han, theo vai tro (khong co quyen 
 H19 danh_gia_nhieu 50 cong nhan -> so truy van co dinh.
 H20 Kiem tra du lieu (ngay sai, tep sai loai, hop dong chong) -> 400 dung cau.
 H21 Su kien WebSocket, ppe_checks.detail, log -> khong co ket luan suc khoe.
+H22 Doi kham_6_thang -> tinh lai ngay kham tiep cua lan kham moi nhat, xoa dem, ghi nhat ky (quyet dinh duyet DA3).
 """
 import json
 import logging
@@ -396,10 +397,17 @@ class ApiTest(HoSoCase):
         tat_ca = [("chung_chi_sap_het_han", "CN002"), ("kham_qua_han", "CN003")]
         self.assertEqual(viec(NS), tat_ca)
         self.assertEqual(viec(QT), tat_ca)
-        self.assertEqual(viec(BCH), [])  # khong sua chung chi, khong xem suc khoe
-        self.assertEqual(viec(TT), [])   # to truong xem chung chi to minh nhung khong sua
-        self.assertEqual(viec(GS), 403)  # nhu DA2 (Q14)
+        # quyet dinh duyet DA3: muc chung chi cho nguoi co chung_chi.xem (to truong: to minh), muc kham chi suc_khoe.chi_tiet
+        chi_cc = [("chung_chi_sap_het_han", "CN002")]
+        self.assertEqual(viec(BCH), chi_cc)
+        self.assertEqual(viec(TT), chi_cc)  # to 1: Binh
+        self.assertEqual(viec(GS), chi_cc)
         self.assertEqual(viec(BV), 403)
+        with self.app.state.db.session() as s:  # to truong to 2 (Cuong): chung chi Cuong con han, kham qua han -> khong co
+            s.add(User(username="tt2", password_hash=s.get(User, self.ids[TT]).password_hash, full_name="Tổ trưởng 2",
+                       role=TT, is_active=True, team_id=self.t2))
+            s.commit()
+        self.assertEqual(viec("tt2"), [])
         self.dang_nhap(NS)
         muc = {x["loai"]: x for x in self.client.get("/api/viec-can-xu-ly").json()["ds"]}
         self.assertEqual((muc["chung_chi_sap_het_han"]["tab"], muc["chung_chi_sap_het_han"]["han"],
@@ -410,7 +418,21 @@ class ApiTest(HoSoCase):
             gs = s.get(User, self.ids[GS])
             ds = bao_cao.viec_can_xu_ly(s, self.app.state.settings["attendance"], utcnow(), nguoi_xem=gs,
                                         dk_cfg=self.dk_cfg)
-            self.assertEqual(sorted((x["loai"], x["ma"]) for x in ds), [("chung_chi_sap_het_han", "CN002")])
+            self.assertEqual(sorted((x["loai"], x["ma"]) for x in ds), chi_cc)
+        # tong quan cua giam sat an toan: khong co so lieu cham cong / luot cong, co dieu kien va Viec can xu ly
+        self.dang_nhap(GS)
+        r = self.client.get("/api/tong-quan")
+        self.assertEqual(r.status_code, 200, r.text)
+        tq = r.json()
+        for khoa in ("da_vao", "dang_co_mat", "so_luot", "luot_theo_gio", "luot_moi_nhat", "dang_co_mat_ds",
+                     "nghi_gia_mao", "khong_du_dieu_kien"):
+            self.assertNotIn(khoa, tq)
+        self.assertEqual((tq["so_cong_nhan"], tq["viec_can_xu_ly"], tq["dieu_kien_hom_nay"]),
+                         (2, 1, {"xanh": 0, "vang": 1, "do": 1}))
+        self.assertEqual([(x["ma"], x["loai"]) for x in tq["sap_het_han"]], [("CN002", "chung_chi_sap_het_han")])
+        self.dang_nhap(BV)
+        self.assertEqual(self.client.get("/api/tong-quan").status_code, 403)
+        self.dang_nhap(NS)
         # tong quan: dem theo mau, danh sach sap het han (khong muc suc khoe voi nguoi khong co quyen)
         tq = self.client.get("/api/tong-quan").json()
         self.assertEqual(tq["dieu_kien_hom_nay"], {"xanh": 0, "vang": 1, "do": 1})
@@ -511,6 +533,55 @@ class ApiTest(HoSoCase):
             self.assertEqual(ho_so.khoi_tao_danh_muc(s), (0, 2))  # chay lai khong nhan doi
             hanh_dong = set(s.scalars(select(NhatKyHeThong.hanh_dong)))
         self.assertTrue({"tao_nha_thau", "tao_loai_chung_chi"} <= hanh_dong)
+
+    def test_h22_doi_kham_6_thang_tinh_lai_lan_kham_moi_nhat(self):
+        """Quyet dinh duyet DA3: doi co kham_6_thang -> ngay_kham_tiep cua lan kham moi nhat tinh lai, xoa dem, ghi nhat
+        ky (khong ngay, khong ket luan); lan kham cu giu nguyen; khong doi / khong co lan kham -> khong ghi."""
+        hn = self.hom_nay
+        self.dang_nhap(NS)
+        self.them_cc(self.an_id, self.l4, hn - timedelta(days=30))
+        cu = self.them_kham(self.an_id, hn - timedelta(days=400))
+        moi = self.them_kham(self.an_id, hn - timedelta(days=200))
+        self.assertEqual(moi["ngay_kham_tiep"], ho_so.cong_thang(hn - timedelta(days=200), 12).isoformat())
+        mau = lambda: self.client.get(f"/api/cong-nhan/{self.an_id}/dieu-kien").json()["mau"]  # noqa: E731
+        self.assertEqual(mau(), "xanh")
+        with self.app.state.db.session() as s:  # dien dem nhu o cong
+            self.assertEqual(dk.kiem_tra_dieu_kien_vao_lam(s, s.get(Worker, self.an_id), hn, self.dk_cfg).mau, "xanh")
+        dem = self.app.state.db.bo_nho_dem["dieu_kien"]
+        self.assertTrue(any(k[0] == self.an_id for k in dem))
+
+        def kham_tiep():
+            with self.app.state.db.session() as s:
+                return {k.id: k.ngay_kham_tiep for k in s.scalars(select(KhamSucKhoe))}
+
+        def dong_kham():
+            with self.app.state.db.session() as s:
+                return s.scalars(select(NhatKyHeThong).where(NhatKyHeThong.hanh_dong == ho_so.SUA_KHAM)
+                                 .order_by(NhatKyHeThong.id)).all()
+
+        r = self.client.patch(f"/api/cong-nhan/{self.an_id}", json={"kham_6_thang": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse(any(k[0] == self.an_id for k in dem))  # dem cua An da xoa
+        tiep = kham_tiep()
+        self.assertEqual(tiep[moi["id"]], ho_so.cong_thang(hn - timedelta(days=200), 6))  # da qua han
+        self.assertEqual(tiep[cu["id"]].isoformat(), cu["ngay_kham_tiep"])                # lan cu giu nguyen
+        self.assertEqual(mau(), "do")
+        nk = dong_kham()
+        self.assertEqual([(x.doi_tuong, x.doi_tuong_id) for x in nk], [("kham_suc_khoe", moi["id"])])
+        self.assertNotRegex(nk[0].gia_tri_moi, r"\d{2}/\d{2}/\d{4}")
+        for chu in ("không đủ", "khong_du", "Đủ sức khoẻ"):
+            self.assertNotIn(chu, nk[0].gia_tri_moi)
+        # gui lai cung gia tri: khong tinh lai, khong ghi them
+        self.assertEqual(self.client.patch(f"/api/cong-nhan/{self.an_id}", json={"kham_6_thang": True}).status_code, 200)
+        self.assertEqual(len(dong_kham()), 1)
+        # tat lai: 12 thang
+        self.assertEqual(self.client.patch(f"/api/cong-nhan/{self.an_id}", json={"kham_6_thang": False}).status_code, 200)
+        self.assertEqual(kham_tiep()[moi["id"]], ho_so.cong_thang(hn - timedelta(days=200), 12))
+        self.assertEqual((len(dong_kham()), mau()), (2, "xanh"))
+        # cong nhan chua kham: doi co khong loi, khong co dong "sua ban ghi kham"
+        self.assertEqual(self.client.patch(f"/api/cong-nhan/{self.binh_id}", json={"kham_6_thang": True}).status_code,
+                         200)
+        self.assertEqual(len(dong_kham()), 2)
 
 
 class TruyVanTest(unittest.TestCase):

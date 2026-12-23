@@ -7,6 +7,8 @@ Quyen (app/quyen.py, ma tran DE_TAI_DO_AN.md muc 5):
 - Kham suc khoe (DU LIEU SUC KHOE): moi API can suc_khoe.chi_tiet (quan tri, nhan su); vai tro khac 403.
 - Hop dong: muc 5 chi co dong "Them, sua ... hop dong" -> xem va sua deu can cong_nhan.sua (quan tri, nhan su).
 - Dieu kien vao lam: dieu_kien.xem; nguoi khong co suc_khoe.chi_tiet nhan ly do suc khoe dang chung.
+- Cap phat do bao ho (DA3 muc 5, co cap_phat_bao_ho.bat; tat -> 404): xem chung_chi.xem (to truong: to minh); them,
+  sua chung_chi.sua.
 Tep scan: GET .../tep tra tep (khong cache) sau khi kiem tra quyen; POST .../tep (multipart, truong "file") thay tep.
 Loi du lieu -> 400 cau tieng Viet (ho_so.HoSoError, main.py).
 """
@@ -22,11 +24,12 @@ from sqlalchemy.orm import Session
 
 from app.auth import current_user
 from app.db import get_db
-from app.models import DANG_LAM, ChungChi, HopDong, KhamSucKhoe, LoaiChungChi, NhaThau, Team, User, Worker
+from app.models import (DANG_LAM, CapPhatBaoHo, ChungChi, HopDong, KhamSucKhoe, LoaiChungChi, NhaThau, Team, User,
+                        Worker)
 from app.quyen import (CHUNG_CHI_SUA, CHUNG_CHI_XEM, CONG_NHAN_SUA, CONG_NHAN_XEM, DIEU_KIEN_XEM, SUC_KHOE, co_quyen,
                        kiem_tra_cong_nhan, pham_vi_to, yeu_cau)
 from app.routers.api import _get, _hom_nay, _iso, _state, _tz, _worker
-from app.services import dieu_kien as dk, ho_so
+from app.services import bao_ho, dieu_kien as dk, ho_so
 from src.config import project_path
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
@@ -395,6 +398,86 @@ def upload_contract_file(hd_id: int, request: Request, file: UploadFile = File(.
     ho_so.luu_tep(db, h, thu_muc_ho_so(request), _doc_tep(request, file), file.filename,
                   _state(request).settings["web"]["max_upload_mb"], user, f"Hợp đồng id={h.id}")
     return hop_dong_json(h, _hom_nay(request))
+
+
+# ---------- cap phat do bao ho (DA3 muc 5) ----------
+MonBaoHo = Literal[tuple(bao_ho.MON)]
+
+
+class BaoHoIn(BaseModel):
+    mon: MonBaoHo = Field(examples=["mu"])
+    co: str | None = Field(None, max_length=20, examples=["L"])
+    so_luong: int | None = Field(1, description="1-100, mặc định 1")
+    ngay_cap: date | None = Field(None, description="YYYY-MM-DD, bỏ trống = hôm nay")
+    han_thay: date | None = Field(None, description="Bỏ trống = không theo dõi hạn thay")
+    da_ky_nhan: bool = False
+    ghi_chu: str | None = Field(None, max_length=2000)
+
+
+class BaoHoPatch(BaseModel):
+    mon: MonBaoHo | None = None
+    co: str | None = Field(None, max_length=20)
+    so_luong: int | None = None
+    ngay_cap: date | None = None
+    han_thay: date | None = None
+    da_ky_nhan: bool | None = None
+    ghi_chu: str | None = Field(None, max_length=2000)
+
+
+def _bh_cfg(request: Request) -> dict:
+    cfg = bao_ho.cau_hinh(_state(request).settings)
+    if cfg is None:
+        raise HTTPException(404, "Chức năng cấp phát đồ bảo hộ đang tắt")
+    return cfg
+
+
+def bao_ho_json(b: CapPhatBaoHo, la_moi_nhat: bool, hom_nay: date, cfg: dict, tz) -> dict:
+    tt = bao_ho.trang_thai(b, la_moi_nhat, hom_nay, cfg["bao_truoc_ngay"])
+    return {"id": b.id, "worker_id": b.worker_id, "mon": b.mon, "ten_mon": bao_ho.MON.get(b.mon, b.mon), "co": b.co,
+            "so_luong": b.so_luong, "ngay_cap": _d(b.ngay_cap), "han_thay": _d(b.han_thay),
+            "con_ngay": _con_ngay(b.han_thay, hom_nay) if la_moi_nhat else None, "trang_thai": tt,
+            "la_moi_nhat": la_moi_nhat, "da_ky_nhan": b.da_ky_nhan, "ghi_chu": b.ghi_chu, "tao_luc": _iso(b.tao_luc, tz)}
+
+
+def _bao_ho_cua(db: Session, worker_id: int) -> list[CapPhatBaoHo]:
+    return db.scalars(select(CapPhatBaoHo).where(CapPhatBaoHo.worker_id == worker_id)
+                      .order_by(CapPhatBaoHo.ngay_cap.desc(), CapPhatBaoHo.id.desc())).all()
+
+
+def _mot_bao_ho(db: Session, b: CapPhatBaoHo, request: Request, cfg: dict) -> dict:
+    return bao_ho_json(b, b.id in bao_ho.moi_nhat(_bao_ho_cua(db, b.worker_id)), _hom_nay(request), cfg, _tz(request))
+
+
+@router.get("/cong-nhan/{worker_id}/bao-ho", tags=["ho so an toan"])
+def list_ppe(worker_id: int, request: Request, db: Session = Depends(get_db),
+             user: User = Depends(yeu_cau(CHUNG_CHI_XEM))):
+    """Các lần cấp phát đồ bảo hộ (mới trước). Lần mới nhất của mỗi món có trạng thái theo hạn thay; lần cũ: đã thay."""
+    cfg = _bh_cfg(request)
+    w, hom_nay, tz = _worker(db, worker_id, user), _hom_nay(request), _tz(request)
+    ds = _bao_ho_cua(db, w.id)
+    moi = bao_ho.moi_nhat(ds)
+    return {"ds": [bao_ho_json(b, b.id in moi, hom_nay, cfg, tz) for b in ds],
+            "mon": [{"ma": k, "ten": v} for k, v in bao_ho.MON.items()]}
+
+
+@router.post("/cong-nhan/{worker_id}/bao-ho", status_code=201, tags=["ho so an toan"])
+def add_ppe(worker_id: int, body: BaoHoIn, request: Request, db: Session = Depends(get_db),
+            user: User = Depends(yeu_cau(CHUNG_CHI_SUA))):
+    cfg = _bh_cfg(request)
+    data = body.model_dump()
+    data["ngay_cap"] = data["ngay_cap"] or _hom_nay(request)
+    b = bao_ho.them(db, _worker(db, worker_id, user), data, user, _hom_nay(request))
+    return _mot_bao_ho(db, b, request, cfg)
+
+
+@router.patch("/bao-ho/{bh_id}", tags=["ho so an toan"])
+def update_ppe(bh_id: int, body: BaoHoPatch, request: Request, db: Session = Depends(get_db),
+               user: User = Depends(yeu_cau(CHUNG_CHI_SUA))):
+    cfg = _bh_cfg(request)
+    b = _get(db, CapPhatBaoHo, bh_id, "lần cấp phát")
+    kiem_tra_cong_nhan(user, db.get(Worker, b.worker_id))
+    b = bao_ho.sua(db, b, body.model_dump(exclude_unset=True), user, _hom_nay(request))
+    return _mot_bao_ho(db, b, request, cfg)
 
 
 # ---------- dieu kien vao lam ----------

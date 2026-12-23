@@ -26,5 +26,7 @@ export function useWebConfig() {
     mauDangKyToiThieu: data?.mau_dang_ky_toi_thieu ?? 5,   // số mẫu nên có khi đăng ký (dang_ky_mat.so_mau_toi_thieu)
     // DA3 điều kiện vào làm: che_do canh_bao (vẫn ghi công, cổng nhắc) | chan (chưa đủ thì không ghi giờ vào)
     dieuKien: { che_do: 'canh_bao', bao_truoc_ngay: 30, ...(data?.dieu_kien ?? {}) },
+    // DA3 mục 5: cấp phát đồ bảo hộ (cap_phat_bao_ho.bat); tắt -> ẩn tab Đồ bảo hộ
+    capPhatBaoHo: data?.cap_phat_bao_ho?.bat ?? false,
   }
 }

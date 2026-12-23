@@ -1,12 +1,13 @@
 # Nghiệp vụ hồ sơ an toàn và điều kiện vào làm (DA3)
 
-Tài liệu này mô tả quy tắc **điều kiện vào làm** mà SafeGate dùng từ DA3 (23/12/2026, nhánh `do-an`): một công nhân ở một
+Tài liệu này mô tả quy tắc **điều kiện vào làm** mà SafeGate dùng từ DA3 (23/12/2026, nhánh `do-an`; các quyết định khi
+duyệt DA3 ngày 24/12/2026 ở `DE_TAI_DO_AN.md` mục 13) và việc cấp phát đồ bảo hộ (mục 7): một công nhân ở một
 ngày được xếp **xanh**, **vàng** hoặc **đỏ** theo chứng chỉ huấn luyện, khám sức khoẻ và hợp đồng. Màu này hiện ở danh
 sách công nhân, trang chi tiết, Tổng quan, Việc cần xử lý, và được xét ở cổng trước khi ghi VÀO.
 
 - Mã nguồn: `app/services/dieu_kien.py` (quy tắc), `app/services/ho_so.py` (thêm, sửa hồ sơ), `app/routers/ho_so.py` (API).
 - Ghi công ở cổng: `docs/LOGIC_CHAM_CONG.md` mục 2.1, 2.4. Việc cần xử lý: mục 14.2. Đề tài: `DE_TAI_DO_AN.md` mục 6.3.
-- Test: `tests/test_ho_so_an_toan.py` (H1–H21). Các ví dụ dưới đây lấy đúng từ test, **dữ liệu giả**, không phải người thật.
+- Test: `tests/test_ho_so_an_toan.py` (H1–H22), `tests/test_cap_phat_bao_ho.py` (B1–B7). Các ví dụ dưới đây lấy đúng từ test, **dữ liệu giả**, không phải người thật.
 
 ## 1. Căn cứ
 
@@ -31,7 +32,7 @@ Chạy lại script không tạo bản trùng (so theo tên). Danh mục rỗng 
 | Mục | Ý nghĩa |
 |---|---|
 | `nhom_huan_luyen` | 1–6, mặc định 4. Quyết định chứng chỉ nào bắt buộc |
-| `kham_6_thang` | do nhân sự đặt (không tự suy ra từ tuổi); bật thì hạn khám tiếp = ngày khám + 6 tháng, tắt thì + 12 tháng |
+| `kham_6_thang` | do nhân sự đặt (không tự suy ra từ tuổi); bật thì hạn khám tiếp = ngày khám + 6 tháng, tắt thì + 12 tháng. **Đổi cờ** thì ngày khám tiếp của **lần khám mới nhất** được tính lại ngay (kể cả khi ngày đó từng sửa tay), kết quả giữ tạm bị xoá, nhật ký ghi "đổi chu kỳ khám" (không ghi ngày, không ghi kết luận); các lần khám cũ hơn giữ nguyên |
 | Chứng chỉ | loại, số hiệu, nơi cấp, ngày cấp, ngày hết hạn (mặc định ngày cấp + thời hạn của loại, sửa được), trạng thái hiệu lực / thu hồi, tệp scan |
 | Khám sức khoẻ | ngày khám, nơi khám, kết luận đủ / không đủ sức khoẻ, ngày khám tiếp, tệp scan. **Dữ liệu nhạy cảm** |
 | Hợp đồng | số hợp đồng, loại (xác định / không xác định thời hạn), ngày bắt đầu, ngày kết thúc, tệp scan |
@@ -95,13 +96,16 @@ Kết quả một người ở một ngày được đệm trong bộ nhớ (t�
 
 ## 5. Ai thấy gì
 
-| Vai trò | Màu điều kiện | Chứng chỉ | Sức khoẻ | Hợp đồng |
-|---|---|---|---|---|
-| Quản trị, Nhân sự | có, đủ lý do | xem, sửa | xem, sửa | xem, sửa |
-| Giám sát an toàn | có; lý do sức khoẻ ở dạng chung "Hồ sơ sức khoẻ cần cập nhật" | xem, sửa | không | không |
-| Ban chỉ huy | như Giám sát an toàn | xem | không | không |
-| Tổ trưởng | như trên, chỉ tổ mình | xem tổ mình | không | không |
-| Bảo vệ | có quyền `dieu_kien.xem` nhưng không vào được danh sách công nhân; chỉ thấy dải vàng ở màn hình cổng | không | không | không |
+| Vai trò | Màu điều kiện | Chứng chỉ, đồ bảo hộ | Sức khoẻ | Hợp đồng | Việc cần xử lý (mục hồ sơ) |
+|---|---|---|---|---|---|
+| Quản trị, Nhân sự | có, đủ lý do | xem, sửa | xem, sửa | xem, sửa | mọi loại |
+| Giám sát an toàn | có; lý do sức khoẻ ở dạng chung "Hồ sơ sức khoẻ cần cập nhật" | xem, sửa | không | không | chứng chỉ, đồ bảo hộ |
+| Ban chỉ huy | như Giám sát an toàn | xem | không | không | chứng chỉ, đồ bảo hộ (nút "Xem") |
+| Tổ trưởng | như trên, chỉ tổ mình | xem tổ mình | không | không | chứng chỉ, đồ bảo hộ của tổ mình (nút "Xem") |
+| Bảo vệ | có quyền `dieu_kien.xem` nhưng không vào được danh sách công nhân; chỉ thấy dải vàng ở màn hình cổng | không | không | không | không mở được trang |
+
+Giám sát an toàn mở được Tổng quan (quyết định duyệt DA3): chỉ thấy số công nhân, Việc cần xử lý, trạng thái cổng, điều
+kiện vào làm và danh sách sắp hết hạn; các thẻ chấm công, lượt cổng vẫn ẩn (backend không trả số liệu đó).
 
 Mỗi thao tác thêm, sửa, thu hồi ghi nhật ký hệ thống; với sức khoẻ chỉ ghi "đã thêm / sửa bản ghi khám sức khoẻ".
 
@@ -129,13 +133,30 @@ ví dụ nói khác.
 
 Các test còn lại: H15 (sửa chứng chỉ rồi quét ngay: đệm được xoá), H16 (migration), H17 (Ban chỉ huy không xem được sức
 khoẻ), H18 (Việc cần xử lý theo vai trò), H19 (số truy vấn không tăng theo số người), H20 (kiểm tra dữ liệu, tệp), H21
-(không lộ kết luận sức khoẻ ở sự kiện, `detail`, log).
+(không lộ kết luận sức khoẻ ở sự kiện, `detail`, log), H22 (đổi "khám 6 tháng" tính lại lần khám mới nhất).
 
-## 7. Cấu hình (`configs/settings.yaml`, mục `dieu_kien`)
+## 7. Cấp phát đồ bảo hộ (DA3 mục 5)
+
+Bảng `cap_phat_bao_ho` (migration `0004b_cap_phat_bao_ho`), tab "Đồ bảo hộ" ở trang chi tiết công nhân. Không ảnh hưởng
+màu điều kiện vào làm.
+
+- Mỗi lần cấp một dòng: món (mũ bảo hộ, áo phản quang, giày bảo hộ, găng tay bảo hộ, dây đai an toàn, khác), cỡ, số
+  lượng (1–100), ngày cấp (không ở tương lai), hạn thay (bỏ trống = không theo dõi; có thì phải sau ngày cấp), đã ký
+  nhận, ghi chú. Công nhân đã nghỉ việc không cấp phát được. Thêm, sửa ghi nhật ký hệ thống.
+- **Lần cấp mới nhất của cùng món thay cho các lần trước** (lần cũ: "Đã thay"). Món "khác" tính chung một nhóm.
+- Việc cần xử lý "Đồ bảo hộ đến hạn thay": lần mới nhất của mỗi món có hạn thay trong `dieu_kien.bao_truoc_ngay` ngày
+  tới (vàng) hoặc đã qua (đỏ). Ví dụ: "Áo phản quang cỡ XL: còn 8 ngày đến hạn thay (…)", "Dây đai an toàn: quá hạn
+  thay (hạn …)". Cấp một chiếc mới thì mục biến mất.
+- Quyền: xem như chứng chỉ (`chung_chi.xem`, tổ trưởng tổ mình), cấp phát và sửa như chứng chỉ (`chung_chi.sua`).
+  Mục 5 của `DE_TAI_DO_AN.md` chưa có dòng riêng cho đồ bảo hộ.
+- Test: B1–B7 (`tests/test_cap_phat_bao_ho.py`).
+
+## 8. Cấu hình (`configs/settings.yaml`)
 
 | Khoá | Mặc định | Ý nghĩa |
 |---|---|---|
-| `che_do` | `canh_bao` | `chan`: đỏ thì không ghi VÀO |
-| `bao_truoc_ngay` | 30 | số ngày trước hạn thì vàng |
-| `bat_buoc_kham_suc_khoe` | true | có xét khám sức khoẻ không |
-| `bat_buoc_hop_dong` | false | có xét hợp đồng không |
+| `dieu_kien.che_do` | `canh_bao` | `chan`: đỏ thì không ghi VÀO |
+| `dieu_kien.bao_truoc_ngay` | 30 | số ngày trước hạn thì vàng; dùng cả cho hạn thay đồ bảo hộ |
+| `dieu_kien.bat_buoc_kham_suc_khoe` | true | có xét khám sức khoẻ không |
+| `dieu_kien.bat_buoc_hop_dong` | false | có xét hợp đồng không |
+| `cap_phat_bao_ho.bat` | true | tắt: ẩn tab Đồ bảo hộ, API trả 404, không có mục Việc cần xử lý |

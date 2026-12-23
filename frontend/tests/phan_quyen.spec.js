@@ -22,7 +22,9 @@ const DM = 'Danh mục chứng chỉ'
 const VAI_TRO = [
   ['quantri', 'Quản trị', '/', [...MENU_DAY_DU, 'Ca làm', 'Cấu hình cổng', 'Tài khoản', DM, 'Nhật ký hệ thống'], null, '/'],
   ['chihuy', 'Ban chỉ huy', '/', [...MENU_DAY_DU, DM], '/tai-khoan', '/'],
-  ['giamsat', 'Giám sát an toàn', '/cong-nhan', ['Màn hình cổng', 'Công nhân', 'Tổ đội', 'Nhà thầu', DM], '/bang-cong', '/cong-nhan'],
+  // DA3 được duyệt: giám sát an toàn mở được Tổng quan (không có thẻ chấm công) và Việc cần xử lý (mục hồ sơ an toàn)
+  ['giamsat', 'Giám sát an toàn', '/', ['Tổng quan', 'Màn hình cổng', 'Công nhân', 'Tổ đội', 'Nhà thầu', 'Việc cần xử lý', DM],
+    '/bang-cong', '/'],
   ['totruong', 'Tổ trưởng', '/', [...MENU_DAY_DU, DM], '/cau-hinh-cong', '/'],
   ['nhansu', 'Nhân sự', '/', [...MENU_DAY_DU, DM], '/nhat-ky', '/'],
   ['baove', 'Bảo vệ', '/man-hinh-cong', ['Màn hình cổng', 'Lịch sử kiểm tra'], '/bang-cong', '/lich-su'],

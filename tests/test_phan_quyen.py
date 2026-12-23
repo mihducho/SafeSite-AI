@@ -208,13 +208,13 @@ class MaTranTest(PhanQuyenCase):
             ("GET", "/api/bang-cong/thang", None, ("cham_cong.xem",)),
             ("GET", f"/api/bang-cong/cong-nhan/{self.binh_id}/{h}", None, ("cham_cong.xem",)),
             ("GET", "/api/bang-cong/thang/excel", None, ("bao_cao.xem",)),
-            ("GET", "/api/tong-quan", None, ("cham_cong.xem",)),
+            ("GET", "/api/tong-quan", None, ("cham_cong.xem", "chung_chi.xem")),  # DA3 duoc duyet: mo cho GS
             ("GET", "/api/luot", None, ("cham_cong.xem", "luot.xem_hom_nay")),
             ("PATCH", "/api/luot/999999/danh-gia", {"danh_gia": "dung"}, ("luot.danh_gia",)),
             ("POST", "/api/cham-cong-thu-cong", {}, ("cham_cong.sua",)),
             ("POST", "/api/phien", {}, ("cham_cong.sua",)),
             ("POST", "/api/viec-can-xu-ly/xac-nhan-khong-phep", {}, ("cham_cong.sua",)),
-            ("GET", "/api/viec-can-xu-ly", None, ("cham_cong.sua", "phep.de_nghi", "phep.duyet")),
+            ("GET", "/api/viec-can-xu-ly", None, ("cham_cong.sua", "phep.de_nghi", "phep.duyet", "chung_chi.xem")),
             ("GET", "/api/phep", None, ("cham_cong.xem", "phep.duyet")),
             ("POST", "/api/phep", {}, ("phep.de_nghi",)),
             ("POST", "/api/phep/999999/duyet", None, ("phep.duyet",)),
@@ -609,7 +609,7 @@ class ViecCanXuLyTest(PhanQuyenCase):
         self.assertEqual(viec(BCH), cho)                                  # chi duyet phep
         self.assertEqual(viec(TT), [("di_muon_khong_phep", "CN002")])      # to minh, giai trinh (them phep)
         self.assertEqual(viec("tt2"), [("di_muon_khong_phep", "CN003")])
-        self.assertEqual(viec(GS), 403)
+        self.assertEqual(viec(GS), [])  # DA3 duoc duyet: GS mo duoc trang, chi muc ho so an toan (o day khong co)
         self.assertEqual(viec(BV), 403)
         self.dang_nhap(NS)
         ds = self.client.get("/api/viec-can-xu-ly").json()["ds"]

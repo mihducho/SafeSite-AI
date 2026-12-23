@@ -18,7 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.mariadb_cli import chay, dem_dong, tham_so_ket_noi, tim_lenh, url_csdl_that  # noqa: E402
+from scripts.mariadb_cli import (chay, dem_dong, in_duoc_tieng_viet, tham_so_ket_noi, tim_lenh,  # noqa: E402
+                                 url_csdl_that)
 
 CSDL_CAM = {"safegate", "mysql", "information_schema", "performance_schema", "sys"}
 
@@ -46,6 +47,7 @@ def bang_so_sanh(goc: dict[str, int], dich: dict[str, int], ten_goc: str, ten_di
 
 
 def main():
+    in_duoc_tieng_viet()  # bang so sanh co chu co dau: khong loi khi cua so lenh khong dung UTF-8
     ap = argparse.ArgumentParser(description="Khoi phuc tep sao luu vao CSDL thu (ten co 'test' / 'khoi_phuc').")
     ap.add_argument("--tep", required=True, help="Tep .sql do sao_luu_csdl.py tao.")
     ap.add_argument("--csdl", required=True, help="Ten CSDL dich, vd test_khoi_phuc.")
