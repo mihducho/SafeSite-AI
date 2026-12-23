@@ -23,12 +23,13 @@ function doiThang(ym, n) {
 }
 
 /** Ô một ngày: màu theo trạng thái backend, ghi số giờ làm; rê chuột: trạng thái, các phiên, các phép của ngày */
-function DayCell({ code, c, iso }) {
+function DayCell({ code, c, iso, daXacNhanVang }) {
   const [label, , kind] = TRANG_THAI_NGAY[code] ?? ['', 'neutral', 'trong']
   const hours = c?.so_phut_lam ? soVN(Math.round((c.so_phut_lam / 60) * 10) / 10, 1).replace(/,0$/, '') : ''
   const soHuy = (c?.phien ?? []).filter((p) => p.trang_thai === 'huy').length
   const tip = [
     `${thuNgay(iso)}: ${c?.ten_trang_thai ?? label}`,
+    daXacNhanVang ? 'Đã xác nhận không phép' : '',
     ...(c?.phien ?? []).filter((p) => p.trang_thai !== 'huy')
       .map((p, i) => `Phiên ${i + 1}: ${p.vao} – ${p.ra ?? (p.trang_thai === 'thieu_gio_ra' ? 'thiếu giờ ra' : 'chưa ra')}`),
     c?.so_phut_lam ? `Làm ${gioPhutChu(c.so_phut_lam)}` : '',
@@ -146,7 +147,7 @@ export default function MonthlyAttendancePage() {
                             return (
                               <td key={d} className={`mday${laChuNhat(iso) ? ' sun' : ''}${iso === cfg.today ? ' today' : ''}`}
                                 onClick={() => c && navigate(`/bang-cong?ngay=${iso}&cn=${wk.worker_id}`)} style={c ? { cursor: 'pointer' } : undefined}>
-                                <DayCell code={code} c={c} iso={iso} />
+                                <DayCell code={code} c={c} iso={iso} daXacNhanVang={wk.da_xac_nhan_vang?.includes(d)} />
                               </td>
                             )
                           })}

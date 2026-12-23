@@ -18,6 +18,8 @@ data/anh_mau_mat/
 # Ho so Edge rieng cua man hinh cong (cong.bat): cookie dang nhap, khong commit
 data/edge_cong/
 .env
+# Ban sao luu CSDL (scripts/sao_luu_csdl.py): co du lieu cong nhan, vector khuon mat
+backups/
 # CSDL SQLite cua ung dung web (du lieu cong nhan, cham cong)
 data/*.db
 data/*.db-journal
@@ -25,14 +27,21 @@ data/*.db-wal
 data/*.db-shm
 # Anh chup man hinh giao dien: co hinh camera, anh mat nguoi that -> chi de tren may
 docs/anh_giao_dien/
+docs/bao_cao/anh/
+bao_cao_tai_lieu.zip
+bao_cao_tai_lieu_v2.zip
 data/eval/*
 !data/eval/.gitkeep
 !data/eval/dap_an.csv
+# Bo LFW (scripts/danh_gia_lfw.py): anh khuon mat, tai ve may, khong commit
+data/lfw/
 *.pt
 *.pth
 *.onnx
 runs/
-weights/
+# Trong so mo hinh khong vao git; chi tep ghi nguon va giay phep (DE_TAI_DO_AN.md muc 4)
+weights/*
+!weights/NGUON_MO_HINH.md
 
 # Notebooks checkpoints
 .ipynb_checkpoints/

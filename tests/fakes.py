@@ -27,6 +27,9 @@ SETTINGS = copy.deepcopy(load_settings())
 SETTINGS["checkpoint"].update(min_person_height_px=150, top_edge_margin_px=2, multi_person_ratio=0.5,
                               min_valid_frames=3, present_ratio=0.6, absent_ratio=0.2)
 SETTINGS["ppe"].update(contain_thresh=0.8, group_max_x_overlap=0.5)
+# Test cu viet cho cong khuon mat + bao ho: giu che do nay du settings.yaml mac dinh chi_khuon_mat tu DA1 (23/12/2026).
+# Test che do moi tu dat chi_khuon_mat (tests/test_cong_nhanh.py).
+SETTINGS["gate"]["che_do"] = "khuon_mat_bao_ho"
 REQUIRED = ["hardhat", "vest"]
 
 FRAME_H, FRAME_W = 720, 1280

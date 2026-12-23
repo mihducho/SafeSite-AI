@@ -1,10 +1,10 @@
 // Nhãn tiếng Việt + tông màu cho các mã trong CSDL (không bao giờ hiện mã kỹ thuật như KHONG_DAT ra giao diện).
 // Tông màu (badge chữ đậm trên nền nhạt, styles/global.css .pill):
 //   ok      xanh  : đạt, đã ghi giờ vào/ra, đang làm, đã đồng ý
-//   bad     đỏ    : không đạt, thiếu giờ ra, nghỉ việc
-//   warn    vàng  : không xác định, nhiều người, không nhận ra, đi muộn, ngoài ca
+//   bad     đỏ    : không đạt, nghi giả mạo khuôn mặt, thiếu giờ ra, nghỉ việc
+//   warn    vàng  : không xác định, nhiều người, không nhận ra, chưa xác thực khuôn mặt, đi muộn, ngoài ca
 //   info    xanh dương: chấm thủ công
-//   neutral xám   : chưa vào, không có người, bỏ qua trùng, không ghi công
+//   neutral xám   : chưa vào, không có người, cổng chỉ nhận khuôn mặt, bỏ qua trùng, không ghi công
 
 export const KET_QUA = {
   DAT: ['Đạt', 'ok'],
@@ -12,6 +12,7 @@ export const KET_QUA = {
   KHONG_XAC_DINH: ['Không xác định', 'warn'],
   NHIEU_NGUOI: ['Nhiều người', 'warn'],
   KHONG_CO_NGUOI: ['Không có người', 'neutral'],
+  KHONG_KIEM_TRA: ['Cổng chỉ nhận khuôn mặt', 'neutral'],   // cổng chế độ chi_khuon_mat: không kiểm tra đồ bảo hộ
 }
 
 export const HANH_DONG = {
@@ -25,6 +26,16 @@ export const MAT = {
   DA_NHAN_RA: ['Đã nhận ra', 'ok'],
   KHONG_NHAN_RA: ['Không nhận ra', 'warn'],
   KHONG_THAY_MAT: ['Không thấy mặt', 'warn'],
+  NGHI_GIA_MAO: ['Chưa xác thực khuôn mặt', 'warn'],   // lần đầu nghi giả mạo: mời thử lại, chưa kết luận
+  GIA_MAO: ['Nghi giả mạo khuôn mặt', 'bad'],          // nghi giả mạo hai lượt liền nhau: không ghi công, lưu ảnh
+}
+
+/** Lý do không ghi công của lượt (ly_do_ghi). Mã khác: không hiện thêm gì. */
+export const LY_DO_GHI = {
+  ngoai_gio_vao: 'Ngoài giờ vào ca',
+  chua_xac_thuc: 'Chưa xác thực được khuôn mặt, chờ thử lại',
+  gia_mao: 'Nghi giả mạo khuôn mặt',
+  khong_du_dieu_kien: 'Hồ sơ an toàn chưa đủ',
 }
 
 export const CHAM_CONG = {
@@ -105,6 +116,7 @@ export const NHAT_KY = {
   them_phep: 'Thêm phép',
   huy_phep: 'Huỷ phép',
   xac_nhan_khong_phep: 'Xác nhận không phép',
+  xac_nhan_vang: 'Xác nhận vắng không phép',
   bao_nham: 'Báo nhầm',
 }
 
@@ -113,6 +125,7 @@ export const VIEC = {
   thieu_gio_ra: ['Thiếu giờ ra', 'bad'],
   di_muon_khong_phep: ['Đi muộn chưa có phép', 'warn'],
   ve_som_khong_phep: ['Về sớm chưa có phép', 'warn'],
+  vang_khong_phep: ['Vắng chưa có phép', 'bad'],
 }
 
 /** Ngày nghỉ hằng tuần (Cấu hình ca): [mã, chữ ngắn, chữ đủ] */

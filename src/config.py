@@ -4,6 +4,7 @@ Tra ve dict long nhau dung nhu trong file YAML; rieng cac duong dan
 (model.weights, paths.*) duoc doi thanh Path tuyet doi tinh tu thu muc goc du
 an, de script chay o thu muc nao cung dung.
 """
+import copy
 from pathlib import Path
 
 import yaml
@@ -26,13 +27,98 @@ REQUIRED_KEYS = {
     "gate": ["idle_long_side", "idle_max_fps", "trigger_frames", "cooldown_seconds", "empty_seconds",
              "result_display_seconds", "source", "zone_name", "stream_fps", "stream_long_side", "stream_jpeg_quality"],
     "attendance": ["missing_checkout_hours", "quet_thieu_gio_ra_phut", "timezone", "ngay_nghi_tuan", "dung_sai_phep_phut",
-                   "nguong_can_giai_trinh_phut", "phep_toi_da_truoc_ngay", "default_shift"],
+                   "nguong_can_giai_trinh_phut", "phep_toi_da_truoc_ngay", "vang_xet_toi_da_ngay", "default_shift"],
     "web": ["session_hours", "page_size", "max_page_size", "max_upload_mb", "gate_result_seconds"],
     "evaluation": ["sample_fps", "fps_probe_frames", "video_exts", "answer_prefixes", "condition_prefixes"],
     "paths": ["gates_file", "checkpoint_runs", "eval_videos", "eval_answers", "eval_runs", "enroll_images",
               "face_gallery", "face_thumbs", "gate_runs", "check_images", "face_samples", "frontend_dist"],
 }
 ITEM_KEYS = ["class_name", "region", "missing_code"]  # moi mon trong ppe.items
+
+# Tham so cua giai doan do an (DE_TAI_DO_AN.md muc 8). Thieu khoi / thieu khoa trong settings.yaml -> dung gia tri o day,
+# chon de GIU HANH VI CU: cong kiem tra bao ho (khuon_mat_bao_ho), SFace, so khop trong bo nho, tat chong gia mao,
+# giam sat, Telegram; dieu kien vao lam chi canh bao. Chuc nang moi (DA1-DA7) chi doc cac khoa nay.
+MAC_DINH_DO_AN = {
+    "gate": {"che_do": "khuon_mat_bao_ho"},
+    "cong_nhanh": {"trigger_frames": 2, "thoi_gian_toi_da_s": 0.8, "so_khung_toi_da": 6, "so_khung_nhan_dang": 3,
+                   "dung_som": True, "cooldown_seconds": 3},
+    "camera": {"backend": "mac_dinh"},
+    "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None, "threads": 4, "lat_ngang_cong": True,
+             "match_backend": "bo_nho", "top_k_mau": 50,
+             "nguong": {"sface": {"match_threshold": 0.40, "match_margin": 0.05},
+                        "auraface": {"match_threshold": None, "match_margin": None}}},
+    # duong dan mac dinh = noi scripts/download_face_models.py tai ve; bat = false nen chua tai cung khong sao
+    "chong_gia_mao": {"bat": False, "model": "weights/face/minifasnet/minifasnet_v2.onnx",
+                      "model_v1se": "weights/face/minifasnet/minifasnet_v1se.onnx", "ty_le_cat": 2.7, "ty_le_cat_v1se": 4.0,
+                      "nguong_that": 0.7, "so_khung_toi_thieu": 4, "thu_lai_giay": 30},
+    "dang_ky_mat": {"so_mau_toi_thieu": 5, "rong_mat_toi_thieu_px": 80, "do_net_toi_thieu": None},
+    "dieu_kien": {"che_do": "canh_bao", "bao_truoc_ngay": 30, "bat_buoc_kham_suc_khoe": True, "bat_buoc_hop_dong": False},
+    "tang_ca": {"ty_le_toi_da_ngay": 0.5, "gio_toi_da_ngay_gom_ca": 12, "gio_toi_da_thang": 40, "gio_toi_da_nam": 200,
+                "gio_toi_da_nam_dac_biet": 300, "cho_phep_300_gio": False, "canh_bao_ty_le": 0.8},
+    "lam_dem": {"tu": "22:00", "den": "06:00"},
+    "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_s/weights/best.pt", "backend": "pytorch", "imgsz": 640,
+                 "conf": 0.35, "fps": 5, "tracker": "bytetrack.yaml", "cua_so_giay": 3.0, "ty_le_thieu_bat": 0.7,
+                 "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "iou_cat_nhau": 0.3,
+                 "chong_lap_phut": 5, "clip_truoc_giay": 5, "clip_sau_giay": 5, "luu_anh_ngay": 90, "so_nguoi_toi_da": 5},
+    "vi_pham": {"cua_so_ngay": 30, "dia_diem": "Phòng lab", "don_vi": "Ban chỉ huy công trường",
+                "telegram": {"bat": False, "chat_id_nhom": None, "so_lan_thu": 5}},
+}
+
+# Khoa nhan gia tri liet ke: sai -> ValueError neu ro khoa va cac gia tri hop le.
+GIA_TRI_HOP_LE = {
+    ("gate", "che_do"): ("chi_khuon_mat", "khuon_mat_bao_ho"),
+    ("camera", "backend"): ("mac_dinh", "dshow", "msmf"),
+    ("face", "recognizer"): ("sface", "auraface"),
+    ("face", "engine"): ("onnxruntime", "openvino"),
+    ("face", "match_backend"): ("bo_nho", "mariadb_vector"),
+    ("dieu_kien", "che_do"): ("canh_bao", "chan"),
+    ("giam_sat", "backend"): ("pytorch", "openvino"),
+    ("giam_sat", "tracker"): ("bytetrack.yaml", "botsort.yaml"),
+}
+# Cac cong tac bat / tat: phai la true / false (YAML "flase", "co"... la chuoi, se bi coi la bat).
+KHOA_DUNG_SAI = [("cong_nhanh", "dung_som"), ("chong_gia_mao", "bat"), ("face", "lat_ngang_cong"),
+                 ("dieu_kien", "bat_buoc_kham_suc_khoe"),
+                 ("dieu_kien", "bat_buoc_hop_dong"), ("tang_ca", "cho_phep_300_gio"), ("giam_sat", "bat"),
+                 ("vi_pham", "telegram", "bat")]
+
+
+def _bo_sung_mac_dinh(settings: dict, mac_dinh: dict) -> None:
+    """Them khoa con thieu tu mac_dinh (long nhau); khoa da co trong settings.yaml giu nguyen."""
+    for key, value in mac_dinh.items():
+        if key not in settings or settings[key] is None and isinstance(value, dict):
+            settings[key] = copy.deepcopy(value)
+        elif isinstance(value, dict) and isinstance(settings[key], dict):
+            _bo_sung_mac_dinh(settings[key], value)
+
+
+def _lay(settings: dict, keys: tuple):
+    for k in keys:
+        settings = settings[k]
+    return settings
+
+
+def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
+    """Gia tri liet ke, cong tac bat / tat, va rang buoc giua cac khoa cua tham so do an. Sai -> ValueError tieng Viet."""
+    for keys, hop_le in GIA_TRI_HOP_LE.items():
+        value = _lay(settings, keys)
+        if value not in hop_le:
+            raise ValueError(f"Cấu hình sai ({path}): {'.'.join(keys)} = {value!r}. "
+                             f"Giá trị hợp lệ: {', '.join(hop_le)}")
+    for keys in KHOA_DUNG_SAI:
+        value = _lay(settings, keys)
+        if not isinstance(value, bool):
+            raise ValueError(f"Cấu hình sai ({path}): {'.'.join(keys)} = {value!r}. Giá trị hợp lệ: true, false")
+    face = settings["face"]
+    if face["recognizer"] == "auraface":
+        nguong = face["nguong"].get("auraface") or {}
+        if nguong.get("match_threshold") is None or nguong.get("match_margin") is None:
+            raise ValueError(f"Cấu hình sai ({path}): face.recognizer = 'auraface' nhưng face.nguong.auraface chưa hiệu chỉnh "
+                             "(match_threshold / match_margin = null). Đo ngưỡng ở DA1 trước, hoặc dùng recognizer: sface")
+        if not face.get("auraface_model"):
+            raise ValueError(f"Cấu hình sai ({path}): face.recognizer = 'auraface' nhưng chưa đặt face.auraface_model")
+    if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
+        raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
+                         "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")
 
 
 def project_path(p: str | Path) -> Path:
@@ -59,9 +145,15 @@ def load_settings(path: str | Path = DEFAULT_SETTINGS) -> dict:
     unknown = [name for name in settings["ppe"]["required"] if name not in settings["ppe"]["items"]]
     if unknown:
         raise KeyError(f"ppe.required co mon chua khai bao trong ppe.items: {unknown}")
+    _bo_sung_mac_dinh(settings, MAC_DINH_DO_AN)
+    kiem_tra_tham_so_do_an(settings, path)
 
     settings["model"]["weights"] = project_path(settings["model"]["weights"])
     for key in ("detector_model", "recognizer_model"):
         settings["face"][key] = project_path(settings["face"][key])
+    for section, key in (("face", "auraface_model"), ("chong_gia_mao", "model"), ("chong_gia_mao", "model_v1se"),
+                         ("giam_sat", "model")):
+        if settings[section][key]:
+            settings[section][key] = project_path(settings[section][key])
     settings["paths"] = {k: project_path(v) for k, v in settings["paths"].items()}
     return settings

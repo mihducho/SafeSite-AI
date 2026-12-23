@@ -39,6 +39,8 @@ export const chupMauMat = (id) => client.post(`/cong-nhan/${id}/mau-mat/chup`).t
 export const taiLenMauMat = (id, formData) => client.post(`/cong-nhan/${id}/mau-mat/tai-len`, formData).then(data)
 export const xoaMauMat = (sampleId) => client.delete(`/mau-mat/${sampleId}`).then(data)
 export const xoaTatCaMauMat = (id) => client.delete(`/cong-nhan/${id}/mau-mat`).then(data)
+/** Tạo mẫu cho mô hình nhận dạng đang dùng từ ảnh mặt 112×112 của mẫu mô hình cũ -> { tao, da_co, loi, so_mau } */
+export const taoLaiMauMat = (id) => client.post(`/cong-nhan/${id}/mau-mat/tao-lai`).then(data)
 
 // ─── TỔ ĐỘI ────────────────────────────────────────────────────────────────────
 export const layDanhSachToDoi = () => client.get('/to-doi').then(data)
@@ -77,6 +79,8 @@ export const huyPhep = (id, lyDo) => client.post(`/phep/${id}/huy`, { ly_do: lyD
 export const layViecCanXuLy = () => client.get('/viec-can-xu-ly').then(data)
 export const xacNhanKhongPhep = (attendanceId, lyDo) =>
   client.post('/viec-can-xu-ly/xac-nhan-khong-phep', { attendance_id: attendanceId, ly_do: lyDo || null }).then(data)
+export const xacNhanVang = (workerId, ngay, lyDo) =>
+  client.post('/viec-can-xu-ly/xac-nhan-khong-phep', { worker_id: workerId, ngay, ly_do: lyDo || null }).then(data)
 
 // ─── CA LÀM ────────────────────────────────────────────────────────────────────
 export const layCaLam = () => client.get('/ca-lam').then(data)

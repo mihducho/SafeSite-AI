@@ -1,0 +1,474 @@
+{
+ "bao_cao_anh": [
+  {
+   "anh": "01_dang_nhap",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "03_cong_cho",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "07_cong_chua_nhan_dien_vang",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "09_cong_ngoai_gio",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "06_cong_khong_dat_do",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "08_cong_nhieu_nguoi",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "04_cong_dang_kiem_tra",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "05_cong_dat_xanh",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "02_tong_quan",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "10_cong_nhan_danh_sach",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "11_chi_tiet_cong_nhan_khuon_mat",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "12_dang_ky_mat_loi",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "13_lich_su_kiem_tra",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "14_chi_tiet_luot",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "15_bang_cong_ngay_mo_rong_phien",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "16_cham_cong_thu_cong",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "17_nhat_ky_sua",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "18_viec_can_xu_ly",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "19_them_phep",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "20_bang_cong_thang",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "22_cau_hinh_ca",
+   "cuon_ngang": false,
+   "loi": []
+  },
+  {
+   "anh": "23_cau_hinh_cong",
+   "cuon_ngang": false,
+   "loi": []
+  }
+ ],
+ "su_kien": [
+  {
+   "video": "ao_cam_01",
+   "anh_bao_cao": "07_cong_chua_nhan_dien_vang",
+   "anh_luot": "luot_06_nguoi_la",
+   "mau": "vang",
+   "ket_qua": "DAT",
+   "thieu": [],
+   "hanh_dong": "khong_ghi",
+   "ly_do_ghi": null,
+   "thong_bao": "Chưa nhận diện được, mời nhìn thẳng camera",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "KHONG_NHAN_RA",
+   "diem": 0.2071,
+   "cong_nhan": null,
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 8,
+    "so_khung_co_mat": 8,
+    "rong_mat_px": 66,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.2071,
+     "diem_thu_hai": null
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "du_do_02",
+   "anh_bao_cao": "09_cong_ngoai_gio",
+   "anh_luot": null,
+   "mau": "vang",
+   "ket_qua": "DAT",
+   "thieu": [],
+   "hanh_dong": "khong_ghi",
+   "ly_do_ghi": "ngoai_gio_vao",
+   "thong_bao": "Đã hết giờ vào ca hôm nay",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.8399,
+   "cong_nhan": "CN001",
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 7,
+    "so_khung_co_mat": 7,
+    "rong_mat_px": 69,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.8399,
+     "diem_thu_hai": 0.3243
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "thieu_mu_01",
+   "anh_bao_cao": "06_cong_khong_dat_do",
+   "anh_luot": "luot_02_thieu_mu",
+   "mau": "do",
+   "ket_qua": "KHONG_DAT",
+   "thieu": [
+    "thieu_mu"
+   ],
+   "hanh_dong": "khong_ghi",
+   "ly_do_ghi": null,
+   "thong_bao": "Nguyễn Văn An: thiếu mũ bảo hộ. Chưa ghi công",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.8248,
+   "cong_nhan": "CN001",
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 7,
+    "so_khung_co_mat": 7,
+    "rong_mat_px": 74,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.8248,
+     "diem_thu_hai": 0.2288
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "mu_luoi_trai_01",
+   "anh_bao_cao": null,
+   "anh_luot": "luot_04_mu_luoi_trai",
+   "mau": "do",
+   "ket_qua": "KHONG_DAT",
+   "thieu": [
+    "thieu_mu"
+   ],
+   "hanh_dong": "khong_ghi",
+   "ly_do_ghi": null,
+   "thong_bao": "Nguyễn Văn An: thiếu mũ bảo hộ. Chưa ghi công",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.7965,
+   "cong_nhan": "CN001",
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 6,
+    "so_khung_co_mat": 6,
+    "rong_mat_px": 70,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.7965,
+     "diem_thu_hai": 0.3424
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "hai_nguoi_canhnhau_01",
+   "anh_bao_cao": "08_cong_nhieu_nguoi",
+   "anh_luot": null,
+   "mau": "vang",
+   "ket_qua": "NHIEU_NGUOI",
+   "thieu": [],
+   "hanh_dong": "khong_ghi",
+   "ly_do_ghi": null,
+   "thong_bao": "Mời từng người một",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.5797,
+   "cong_nhan": "CN001",
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 1.0,
+    "so_khung": 5,
+    "so_khung_co_mat": 5,
+    "rong_mat_px": 62,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.5797,
+     "diem_thu_hai": 0.5204
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "hai_nguoi_dungsau_01",
+   "anh_bao_cao": null,
+   "anh_luot": "luot_05_hai_nguoi_truoc_sau",
+   "mau": "vang",
+   "ket_qua": "NHIEU_NGUOI",
+   "thieu": [],
+   "hanh_dong": "khong_ghi",
+   "ly_do_ghi": null,
+   "thong_bao": "Mời từng người một",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.833,
+   "cong_nhan": "CN001",
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 1.0,
+    "so_khung": 7,
+    "so_khung_co_mat": 7,
+    "rong_mat_px": 67,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.833,
+     "diem_thu_hai": 0.2605
+    },
+    "ly_do": "nhieu_mat"
+   }
+  },
+  {
+   "video": "non_la_01",
+   "anh_bao_cao": null,
+   "anh_luot": "luot_03_non_la",
+   "mau": "xanh",
+   "ket_qua": "DAT",
+   "thieu": [],
+   "hanh_dong": "ghi_vao",
+   "ly_do_ghi": null,
+   "thong_bao": "Xin chào Trần Thị Bình. Đã ghi giờ vào 17:19",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.6802,
+   "cong_nhan": "CN002",
+   "gio": "17:19",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 7,
+    "so_khung_co_mat": 7,
+    "rong_mat_px": 63,
+    "nhan_dien": {
+     "gan_nhat_id": 2,
+     "gan_nhat_ma": "CN002",
+     "diem": 0.6802,
+     "diem_thu_hai": 0.1388
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "du_do_01",
+   "anh_bao_cao": "05_cong_dat_xanh",
+   "anh_luot": "luot_01_du_do",
+   "mau": "xanh",
+   "ket_qua": "DAT",
+   "thieu": [],
+   "hanh_dong": "ghi_vao",
+   "ly_do_ghi": null,
+   "thong_bao": "Xin chào Nguyễn Văn An. Đã ghi giờ vào 17:20",
+   "thong_bao_phu": null,
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.8877,
+   "cong_nhan": "CN001",
+   "gio": "17:20",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 8,
+    "so_khung_co_mat": 8,
+    "rong_mat_px": 71,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.8877,
+     "diem_thu_hai": 0.2897
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "du_do_03",
+   "anh_bao_cao": null,
+   "anh_luot": null,
+   "mau": "xanh",
+   "ket_qua": "DAT",
+   "thieu": [],
+   "hanh_dong": "ghi_ra",
+   "ly_do_ghi": null,
+   "thong_bao": "Tạm biệt Nguyễn Văn An. Đã ghi giờ ra 17:21",
+   "thong_bao_phu": "Về sớm chưa có phép, vui lòng báo tổ trưởng",
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.8425,
+   "cong_nhan": "CN001",
+   "gio": "17:21",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 8,
+    "so_khung_co_mat": 8,
+    "rong_mat_px": 70,
+    "nhan_dien": {
+     "gan_nhat_id": 1,
+     "gan_nhat_ma": "CN001",
+     "diem": 0.8425,
+     "diem_thu_hai": 0.2824
+    },
+    "ly_do": null
+   }
+  },
+  {
+   "video": "mu_trang_01",
+   "anh_bao_cao": null,
+   "anh_luot": null,
+   "mau": "xanh",
+   "ket_qua": "DAT",
+   "thieu": [],
+   "hanh_dong": "ghi_ra",
+   "ly_do_ghi": null,
+   "thong_bao": "Tạm biệt Trần Thị Bình. Đã ghi giờ ra 17:21",
+   "thong_bao_phu": "Về sớm chưa có phép, vui lòng báo tổ trưởng",
+   "trang_thai_mat": "DA_NHAN_RA",
+   "diem": 0.8836,
+   "cong_nhan": "CN002",
+   "gio": "17:21",
+   "chi_tiet": {
+    "ty_le_khung_nhieu_mat": 0.0,
+    "so_khung": 5,
+    "so_khung_co_mat": 5,
+    "rong_mat_px": 64,
+    "nhan_dien": {
+     "gan_nhat_id": 2,
+     "gan_nhat_ma": "CN002",
+     "diem": 0.8836,
+     "diem_thu_hai": 0.2531
+    },
+    "ly_do": null
+   }
+  }
+ ],
+ "dang_ky": {
+  "CN001": {
+   "so_anh": 5,
+   "so_mau": 5,
+   "ket_qua": [
+    {
+     "ten": "thieu_ca_hai_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "thieu_mu_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "thieu_ao_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "du_do_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "mu_luoi_trai_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    }
+   ]
+  },
+  "CN002": {
+   "so_anh": 5,
+   "so_mau": 5,
+   "ket_qua": [
+    {
+     "ten": "thieu_ca_hai_02_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "thieu_ao_03_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "ao_cam_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "mu_trang_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    },
+    {
+     "ten": "ao_xanh_01_khung0.jpg",
+     "ok": true,
+     "ly_do": null
+    }
+   ]
+  }
+ }
+}

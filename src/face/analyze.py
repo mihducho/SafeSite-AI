@@ -67,6 +67,22 @@ def main_face_index(rows, zone_persons, ppe_cfg: dict, min_face_px: float) -> in
     return int(idx[np.argmax(r[idx, 2])])
 
 
+def chon_mat_chinh_khong_yolo(faces, khoang_x_vung: tuple[float, float], min_face_px: float) -> int | None:
+    """Cong chi khuon mat (DE_TAI_DO_AN.md muc 6.1): mat chinh = mat RONG NHAT co tam trong khoang x cua vung cong va
+    rong >= min_face_px; None neu khong co. Khong co YOLO nen khong gan mat vao vung dau cua nguoi nhu main_face_index:
+    anh / dien thoai gio len (mat to hon) se thanh mat chinh -> chong gia mao chan."""
+    r = _rows(faces)
+    if len(r) == 0:
+        return None
+    xmin, xmax = khoang_x_vung
+    cx = face_centers(r)[:, 0]
+    ok = (cx >= xmin) & (cx <= xmax) & (r[:, 2] >= min_face_px)
+    if not ok.any():
+        return None
+    idx = np.flatnonzero(ok)
+    return int(idx[np.argmax(r[idx, 2])])
+
+
 def count_faces_in_zone(rows, zone_px: np.ndarray | None, frame_width: int, multi_min_px: float,
                         multi_min_ratio: float) -> int:
     """So mat tinh cho luat nhieu nguoi (xem dau file)."""

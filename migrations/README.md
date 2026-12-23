@@ -1,0 +1,85 @@
+# Migration CSDL (Alembic) — quy ước
+
+Từ giai đoạn đồ án (DA0, 22/12/2026), mọi thay đổi cấu trúc CSDL (thêm bảng, thêm cột, thêm chỉ mục…) đi qua
+Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** xoá dữ liệu để thêm cột.
+
+- Mốc gốc `0001_moc_goc`: 11 bảng đang có (`app/models.py`), giống hệt `SHOW CREATE TABLE` của CSDL thật ngày 22/12/2026.
+- CSDL thật `safegate` có dữ liệu từ trước nên đã được **đánh dấu** (`alembic stamp 0001_moc_goc`), không chạy `upgrade`.
+- Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
+  khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
+  (nhớ sao lưu trước)".
+- Test dùng SQLite trong bộ nhớ vẫn tạo bảng bằng `create_all` (nhanh). Test trên tệp SQLite / MariaDB tạo bảng rồi
+  đánh dấu head (`tests/app_helpers.py`). `tests/test_migrations.py` (M1–M4) kiểm tra migration tạo ra đúng cấu trúc
+  như `app/models.py`.
+
+## Lệnh thường dùng
+
+Chạy từ thư mục gốc dự án. URL CSDL lấy từ `DATABASE_URL` (tệp `.env`, biến môi trường cùng tên ghi đè `.env`),
+không ghi trong `alembic.ini`.
+
+```powershell
+.venv\Scripts\alembic.exe current          # CSDL đang ở phiên bản nào
+.venv\Scripts\alembic.exe heads            # bản mới nhất trong migrations/versions
+.venv\Scripts\alembic.exe history          # danh sách các bản
+.venv\Scripts\alembic.exe upgrade 0001_moc_goc:head --sql   # chỉ in lệnh SQL từ bản 0001 lên head, không đụng CSDL
+.venv\Scripts\python.exe scripts\sao_luu_csdl.py   # SAO LƯU trước khi nâng cấp
+.venv\Scripts\alembic.exe upgrade head     # nâng cấp
+```
+
+## Quy ước
+
+1. **Tên:** mỗi giai đoạn một hoặc vài migration, tên `00NN_<noi_dung>` (chữ thường, không dấu, gạch dưới), số
+   tăng dần, ví dụ `0002_phan_quyen`, `0003_vector_khuon_mat`. Mã phiên bản dài tối đa 32 ký tự (cột
+   `alembic_version.version_num`). Tạo tệp mới:
+
+   ```powershell
+   .venv\Scripts\alembic.exe revision --rev-id 0002_phan_quyen -m "phan quyen 6 vai tro"
+   ```
+
+   Tệp sinh ra là `migrations/versions/0002_phan_quyen.py`. Có thể thêm `--autogenerate` để Alembic so
+   `app/models.py` với CSDL đang trỏ tới và gợi ý lệnh, nhưng **luôn đọc và sửa tay** kết quả (nó không biết đổi tên
+   cột, không biết dữ liệu cũ cần điền gì).
+
+2. **Sửa `app/models.py` và viết migration trong cùng một lần thay đổi.** Hai bên phải khớp: M1 so bảng, cột,
+   nullable, chỉ mục, khoá ngoại sau `upgrade head` với `Base.metadata`.
+
+3. **Mỗi migration phải có `downgrade()`** chạy được (M2: `downgrade base` rồi `upgrade head` không lỗi).
+
+4. **Đối tượng chỉ có ở MariaDB** (cột `VECTOR`, `VECTOR INDEX`, hàm `VEC_*`): kiểm tra loại CSDL và bỏ qua trên
+   SQLite, vì test chạy trên SQLite:
+
+   ```python
+   def upgrade() -> None:
+       if op.get_bind().dialect.name in ("mysql", "mariadb"):
+           op.execute("ALTER TABLE face_samples ADD COLUMN ...")
+   ```
+
+   SQLAlchemy với PyMySQL thường báo tên `mysql` cả khi nối MariaDB, nên kiểm tra cả hai tên.
+
+5. **SQLite không sửa được cột / khoá ngoại tại chỗ.** `env.py` bật `render_as_batch` cho SQLite; khi sửa bảng đã
+   có, dùng `with op.batch_alter_table("ten_bang") as batch: ...` (Alembic chép bảng sang bảng mới). Cẩn thận với
+   khoá ngoại trỏ vào bảng đó.
+
+6. **Cột mới trên bảng đã có dữ liệu:** hoặc cho phép NULL, hoặc đặt `server_default` / điền giá trị trong
+   migration (`op.execute("UPDATE ...")`) rồi mới đặt NOT NULL. Không được để `upgrade` hỏng vì dòng cũ.
+
+7. **Không xoá cột, xoá bảng hay đổi tên** trên CSDL thật khi chưa được duyệt (ghi vào DE_TAI_DO_AN.md mục 13).
+
+## Trước khi chạy `upgrade` trên CSDL thật
+
+1. **Sao lưu:** `.venv\Scripts\python.exe scripts\sao_luu_csdl.py` → tệp `backups/safegate_<ngày_giờ>.sql`
+   (thư mục `backups/` không đưa vào git).
+2. **Thử trên CSDL test trước**, không thử trên `safegate`:
+   - chạy test: `$env:TEST_DATABASE_URL = "mysql+pymysql://.../test_safegate"` rồi
+     `.venv\Scripts\python.exe -m unittest discover -s tests -p "test_migrations.py"`;
+   - thử với dữ liệu thật: khôi phục bản sao lưu vào CSDL tên có `test` / `khoi_phuc`
+     (`scripts\khoi_phuc_csdl.py --tep backups\... --csdl test_khoi_phuc`), rồi đặt `$env:DATABASE_URL` trỏ tới
+     CSDL đó và chạy `alembic upgrade head`, mở ứng dụng xem dữ liệu cũ còn đúng không.
+3. Xem trước lệnh SQL: `alembic upgrade <bản đang có>:head --sql` (bản đang có lấy từ `alembic current`; chế độ
+   `--sql` không đọc CSDL nên phải ghi rõ bản bắt đầu).
+4. Mới chạy `alembic upgrade head` trên CSDL thật, rồi `alembic current` phải ra `(head)`.
+
+**Vì sao phải sao lưu:** MariaDB tự lưu (commit) từng lệnh đổi cấu trúc (`CREATE`, `ALTER`, `DROP`), không gói
+được cả migration vào một giao dịch. Migration hỏng giữa chừng sẽ để CSDL ở trạng thái nửa cũ nửa mới. Khi đó lấy
+lại từ bản sao lưu. `scripts\khoi_phuc_csdl.py` cố ý **không** cho ghi đè `safegate`; khôi phục CSDL thật phải làm
+tay bằng `mariadb.exe` sau khi đã kiểm tra bản sao lưu trên `test_khoi_phuc`.

@@ -58,7 +58,7 @@ GRANT ALL PRIVILEGES ON safegate.* TO 'safegate'@'localhost';
 
 ```
 copy .env.example .env                                   # 1. điền DATABASE_URL (mật khẩu MySQL), SECRET_KEY, ADMIN_PASSWORD
-.venv\Scripts\python.exe scripts\seed_demo.py --source 0 --zone ca_khung        # 2. tạo bảng, tài khoản admin, cổng (webcam), ca, tổ đội
+.venv\Scripts\python.exe scripts\seed_demo.py --source 0 --zone ca_khung        # 2. tạo bảng (alembic upgrade head), tài khoản admin, cổng (webcam), ca, tổ đội
 cd frontend; npm install; npm run build; cd ..                                   # 3. build giao diện React một lần (cần Node 18+)
 .\web                                                                            # 4. chạy (web.bat); mở http://127.0.0.1:8000 (Ctrl+C: dừng)
 ```
@@ -94,12 +94,22 @@ nền sáng, màn hình cổng nền tối; font Be Vietnam Pro 5.3.0 (`@fontsou
   cd frontend
   $env:SAFEGATE_PASSWORD = "<ADMIN_PASSWORD trong .env>"; npm run test:ui; Remove-Item Env:SAFEGATE_PASSWORD
   ```
-- **Trước buổi demo**: `seed_demo.py --reset` (xoá sạch CSDL, ảnh lượt, ảnh mẫu mặt rồi tạo lại dữ liệu ban đầu; hỏi xác nhận)
+- **Trước buổi demo**: `seed_demo.py --reset` (xoá sạch CSDL, ảnh lượt, ảnh mẫu mặt rồi tạo lại dữ liệu ban đầu; hỏi xác nhận).
+  Chỉ chạy được với CSDL có chữ `test` hoặc `demo` trong tên (SQLite: tên tệp). CSDL thật `safegate` bị chặn hẳn, không xoá gì.
+  Muốn demo trên CSDL sạch: tạo CSDL riêng, ví dụ `test_demo` (tài khoản `safegate` đã có quyền trên các CSDL `test_...`), rồi trỏ
+  `DATABASE_URL` tới đó.
   và chỉnh giờ ca cho hợp giờ thi: `seed_demo.py --ca 13:00-17:00` (hoặc trang Ca làm). Chống quét trùng mặc định 10 phút; khi
   demo nên đặt 1 phút ở trang Cấu hình ca (`PATCH /api/ca-lam` `phut_chong_trung`).
 - **Chấm công v2** (phiên vào-ra, phép, nhật ký, Việc cần xử lý): quy tắc trong `docs/LOGIC_CHAM_CONG.md`; thử bằng
-  `.venv\Scripts\python.exe scripts\kich_ban_cham_cong.py`. CSDL tạo từ bản trước v2 thiếu bảng / cột mới: ứng dụng báo lỗi khi
-  khởi động, chạy `seed_demo.py --reset` rồi đăng ký lại mẫu mặt.
+  `.venv\Scripts\python.exe scripts\kich_ban_cham_cong.py`.
+- **Cấu trúc CSDL đổi bằng Alembic** (từ DA0, 22/12/2026; quy ước trong `migrations/README.md`). CSDL ở phiên bản cũ thì ứng
+  dụng không khởi động, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head (nhớ sao lưu trước)". Cách làm: sao lưu,
+  rồi `.venv\Scripts\alembic.exe upgrade head`, không cần xoá dữ liệu. CSDL tạo trước 22/12/2026 (chưa có bảng
+  `alembic_version`): lời báo lỗi in kèm cách làm (sao lưu rồi `alembic stamp 0001_moc_goc`).
+- **Sao lưu / khôi phục CSDL** (MariaDB / MySQL): `.venv\Scripts\python.exe scripts\sao_luu_csdl.py` ghi
+  `backups\<tên CSDL>_<ngày_giờ>.sql` (thư mục `backups\` không đưa lên git vì có dữ liệu công nhân). Thử khôi phục:
+  `scripts\khoi_phuc_csdl.py --tep backups\<tệp>.sql --csdl test_khoi_phuc` (chỉ cho CSDL có chữ `test` hoặc `khoi_phuc`
+  trong tên, không bao giờ ghi đè `safegate`; in bảng so số dòng từng bảng với CSDL gốc).
 - Thử API ở `http://127.0.0.1:8000/docs` (đăng nhập trước). Luồng hình: `/stream/gate`. Sự kiện từng lượt: WebSocket `/ws/events`.
 - Đổi nguồn hình của cổng: `seed_demo.py --source <0 | URL điện thoại | file video> [--zone <tên vùng trong configs\gates.yaml>]`
   rồi gọi `POST /api/cong/khoi-dong-lai` (hoặc khởi động lại ứng dụng). Nhanh hơn: đặt `GATE_SOURCE=...` trong `.env`.

@@ -3,7 +3,8 @@
     .venv\\Scripts\\python.exe -m uvicorn app.main:app --port 8000     (hoac  .\\web)
     -> mo http://127.0.0.1:8000 (giao dien React da build, frontend/dist), thu API o /docs, giao dien cu o /cu/
 
-Khoi dong (lifespan): tao bang neu chua co (CSDL cu thieu cot -> bao loi, chay seed_demo.py --reset) -> lay event loop
+Khoi dong (lifespan): CSDL phai o phien ban Alembic moi nhat (head), khac thi KHONG khoi dong va bao "can chay alembic
+upgrade head (nho sao luu truoc)" (app/phien_ban_csdl.py; CSDL SQLite trong bo nho cua test: create_all nhu cu) -> lay event loop
 cho Broadcaster -> bat cong (GateService, thread nen) -> theo doi trang thai cong -> tac vu nen danh dau "thieu gio ra"
 (luc khoi dong roi moi attendance.quet_thieu_gio_ra_phut phut). Tat ung dung: dung vong lap cong va camera.
 create_app(start_gate=False): khong bat cong (test, hoac GATE_ENABLED=0 trong .env).
@@ -30,6 +31,7 @@ from app.db import Database
 from app.events import Broadcaster
 from app.gate_service import GateService
 from app.models import User
+from app.phien_ban_csdl import kiem_tra_phien_ban
 from app.routers import api, frontend, pages, stream, ws
 from app.services.cham_cong import ChamCongError, danh_dau_thieu_gio_ra
 from app.services.cong_nhan import CongNhanError
@@ -39,11 +41,15 @@ from app.services.nhan_dien import NhanDien
 log = logging.getLogger("uvicorn.error")  # in cung cho voi thong bao cua uvicorn
 
 
-def enroll_models(face_cfg: dict):
-    """Bo YuNet + SFace rieng cho dang ky khuon mat (vong lap cong dung bo khac)."""
+def enroll_models(face_cfg: dict, settings: dict | None = None):
+    """Bo YuNet + SFace (+ chong gia mao khi chong_gia_mao.bat) rieng cho dang ky khuon mat (vong lap cong dung bo khac)."""
     from src.face.face_detector import face_detector_from_settings
     from src.face.face_embedder import face_embedder_from_settings
-    return face_detector_from_settings(face_cfg), face_embedder_from_settings(face_cfg)
+    fd, emb = face_detector_from_settings(face_cfg), face_embedder_from_settings(face_cfg)
+    if settings is None:
+        return fd, emb
+    from src.face.anti_spoof import anti_spoof_from_settings
+    return fd, emb, anti_spoof_from_settings(settings)
 
 
 def install_exit_hook(loop: asyncio.AbstractEventLoop, on_exit):
@@ -82,7 +88,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     db = Database(cfg.database_url)
     nhan_dien = NhanDien(settings["face"])
     dang_ky = DangKyMat(settings, settings["paths"]["face_samples"], nhan_dien,
-                        face_models or (lambda: enroll_models(settings["face"])))
+                        face_models or (lambda: enroll_models(settings["face"], settings)))
     events = Broadcaster()
     gate = GateService(cfg, db, nhan_dien, events, settings["paths"]["check_images"], gate_models, reader_factory)
     run_gate = cfg.gate_enabled if start_gate is None else start_gate
@@ -107,15 +113,19 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        db.create_all()
+        if db.trong_bo_nho:
+            db.create_all()  # CSDL SQLite trong bo nho (test): moi lan la CSDL moi, tao bang nhu cu
+        else:
+            kiem_tra_phien_ban(db)  # Alembic (C11): CSDL khac head -> khong khoi dong, bao can chay upgrade
         missing = db.cot_con_thieu()
         if missing:
-            raise RuntimeError(f"CSDL tao tu phien ban cu, thieu cot {', '.join(missing[:6])}: chay "
-                               ".venv\\Scripts\\python.exe scripts\\seed_demo.py --reset (xoa du lieu thu, tao lai bang)")
+            raise RuntimeError(f"CSDL thieu cot {', '.join(missing[:6])} so voi app/models.py du da o phien ban Alembic "
+                               "moi nhat: CSDL bi danh dau (stamp) nham hoac bi sua tay. Sao luu roi kiem tra lai.")
         events.bind(asyncio.get_running_loop())
         log.info("SafeGate: CSDL %s", db.kind)
         await quet_mot_lan()
         with db.session() as s:
+            nhan_dien.dung_mariadb_vector(s)  # face.match_backend = mariadb_vector ma CSDL khac MariaDB: canh bao 1 lan
             if not s.scalar(select(func.count(User.id))):
                 log.warning("Chua co tai khoan quan tri: chay  .venv\\Scripts\\python.exe scripts\\seed_demo.py")
         if not cfg.secret_from_env:

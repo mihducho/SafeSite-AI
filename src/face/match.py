@@ -5,7 +5,9 @@ Ban demo dong lenh doc mau tu file .npz (load_gallery); sang F2, app/services/nh
 match() o day. Vi vay dich vu AI van khong "biet" cong nhan la ai.
 
 Diem cua 1 cong nhan = trung binh, qua cac vector cua luot, cua cosine lon nhat voi cac mau cua cong nhan do.
-Nhan ra khi diem cao nhat >= nguong VA hon nguoi thu hai it nhat `margin`.
+Nhan ra khi diem cao nhat >= nguong VA hon nguoi thu hai it nhat `margin` (ket_luan: dung chung cho cach so khop trong
+bo nho va cach so khop bang MariaDB Vector, app/services/nhan_dien.py).
+So chieu vector lay theo mau (SFace 128, AuraFace 512); vector cua luot va mau phai cung mo hinh.
 """
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,12 +32,16 @@ class MatchResult:
 
 
 def score_workers(vectors: np.ndarray, gallery: dict[str, np.ndarray]) -> dict[str, float]:
-    """{ma: diem}. vectors (k, 128) va mau (m, 128) deu da chuan hoa L2."""
-    vecs = l2_normalize(np.asarray(vectors, np.float32).reshape(-1, 128))
+    """{ma: diem}. vectors (k, d) va mau (m, d) deu da chuan hoa L2 (d = 128 voi SFace, 512 voi AuraFace)."""
     out = {}
     for code, samples in gallery.items():
-        samples = l2_normalize(np.asarray(samples, np.float32).reshape(-1, 128))
-        if len(samples) == 0 or len(vecs) == 0:
+        samples = np.asarray(samples, np.float32)
+        if samples.size == 0:
+            continue
+        dim = samples.shape[-1]
+        samples = l2_normalize(samples.reshape(-1, dim))
+        vecs = l2_normalize(np.asarray(vectors, np.float32).reshape(-1, dim))
+        if len(vecs) == 0:
             continue
         sims = vecs @ samples.T  # (k, m) cosine
         out[code] = float(sims.max(axis=1).mean())
@@ -44,6 +50,11 @@ def score_workers(vectors: np.ndarray, gallery: dict[str, np.ndarray]) -> dict[s
 
 def match(vectors: np.ndarray, gallery: dict[str, np.ndarray], threshold: float, margin: float) -> MatchResult:
     scores = score_workers(vectors, gallery) if len(np.asarray(vectors).reshape(-1)) else {}
+    return ket_luan(scores, threshold, margin)
+
+
+def ket_luan(scores: dict, threshold: float, margin: float) -> MatchResult:
+    """Diem theo cong nhan -> nhan ra ai (hoac khong ai)."""
     if not scores:
         return MatchResult(None, diem_theo_nguoi=scores)
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
@@ -54,7 +65,7 @@ def match(vectors: np.ndarray, gallery: dict[str, np.ndarray], threshold: float,
 
 
 def save_gallery(path: str | Path, gallery: dict[str, np.ndarray]) -> None:
-    """Luu {ma_nguoi: (m, 128)} ra file .npz (chi dung khi chua co CSDL; file khong dua vao git)."""
+    """Luu {ma_nguoi: (m, d)} ra file .npz (chi dung khi chua co CSDL; file khong dua vao git)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, **{code: np.asarray(v, np.float32) for code, v in gallery.items()})

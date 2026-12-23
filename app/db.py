@@ -5,7 +5,8 @@
   khong luu mui gio: ghi gio UTC "tron" (khong kem mui gio), khi doc ra gan lai mui gio UTC. MySQL dung DATETIME(6)
   de giu phan micro giay (DATETIME mac dinh lam tron toi giay). PostgreSQL dung kieu timestamptz.
   Ngay cong va gio hien thi tinh theo Asia/Ho_Chi_Minh o tang nghiep vu (services/cham_cong.py).
-- Tao bang tu dong khi khoi dong (create_all), giai doan nuoc rut chua dung Alembic.
+- Doi cau truc CSDL bang Alembic (tu 22/12/2026, migrations/README.md): ung dung chi khoi dong khi CSDL o phien ban
+  head (app/phien_ban_csdl.py). create_all chi con dung cho CSDL SQLite trong bo nho cua test va tao_bang_moi.
 """
 from datetime import datetime, timezone
 from pathlib import Path
@@ -79,6 +80,11 @@ class Database:
         self.url = url
         self.engine = make_engine(url)
         self.Session = sessionmaker(self.engine, expire_on_commit=False)
+
+    @property
+    def trong_bo_nho(self) -> bool:
+        """CSDL SQLite trong bo nho (test): tao bang bang create_all, khong kiem tra phien ban Alembic."""
+        return self.url in ("sqlite://", "sqlite:///:memory:")
 
     @property
     def kind(self) -> str:
