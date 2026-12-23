@@ -1,6 +1,6 @@
 """Nhan dien cong nhan tu vector khuon mat cua 1 luot (DE_TAI.md muc 6.2 "So khop"; DE_TAI_DO_AN.md muc 6.1, 7).
 
-Mo hinh dang dung = face.recognizer (sface / auraface) -> phien_ban (face_samples.model_version) va so chieu. CHI mau cung
+Mo hinh dang dung = face.recognizer (sface / auraface / w600k_r50) -> phien_ban (face_samples.model_version) va so chieu. CHI mau cung
 phien_ban duoc dung; cong nhan DANG LAM, DA GHI NHAN DONG Y, co >= face.min_samples mau CUA MO HINH DANG DUNG moi duoc
 so khop. Nguong lay tu face.nguong.<mo hinh> (thieu khoi face.nguong: face.match_threshold / match_margin cu).
 

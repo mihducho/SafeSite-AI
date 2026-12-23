@@ -1,7 +1,7 @@
 """Bo boc chung cho mo hinh nhan dang kieu ArcFace dang ONNX (dau vao anh mat 112x112 da can, dau ra vector).
 
-Dung cho AuraFace (auraface.py) va, CHI trong script danh gia, w600k_r50 cua InsightFace buffalo_l
-(scripts/mo_hinh_danh_gia.py; giay phep phi thuong mai, factory.py khong tao duoc).
+Dung cho w600k_r50 cua InsightFace buffalo_l (w600k.py; bo nhan dang mac dinh cua do an tu 23/12/2026, giay phep phi
+thuong mai) va AuraFace (auraface.py).
 
 Chay ONNX tren CPU:
   onnxruntime  InferenceSession, so luong = face.threads (face.opencv_threads van danh cho YuNet, SFace)

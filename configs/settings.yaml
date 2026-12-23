@@ -60,7 +60,7 @@ camera:
                                # moc_truoc_dai_tu_20261222.md muc 4). Thieu khoa nay = mac_dinh. Khong ap cho URL / file video
 
 face:
-  # Nhan dien khuon mat (DE_TAI.md muc 4, 6.2, 15): YuNet tim mat, SFace lay vector 128 chieu (OpenCV co san).
+  # Nhan dien khuon mat (DE_TAI.md muc 4, 6.2, 15): YuNet tim mat, bo nhan dang (face.recognizer) lay vector.
   # Tai mo hinh: scripts/download_face_models.py
   detector_model: weights/face/face_detection_yunet_2023mar.onnx
   recognizer_model: weights/face/face_recognition_sface_2021dec.onnx
@@ -81,16 +81,22 @@ face:
   enroll_long_side: 1280      # anh tai len de dang ky: thu nho canh dai ve gia tri nay truoc khi tim mat (anh dien thoai
                               # 4000 px: YuNet cham va de bo sot mat qua to); toa do va anh mat 112x112 van lay tu anh goc
   # --- Do an (DE_TAI_DO_AN.md muc 4, 8): chua dung o DA0; gia tri giu hanh vi cu ---
-  recognizer: sface           # sface | auraface; giu sface (quyet dinh sau DA1 C.5, DE_TAI_DO_AN.md muc 13)
-  engine: onnxruntime         # onnxruntime | openvino (cho AuraFace; neu chon AuraFace thi dung openvino)
+  recognizer: w600k_r50       # sface | auraface | w600k_r50. Tu 23/12/2026: w600k_r50 (DE_TAI_DO_AN.md muc 4, 13).
+                              # GIAY PHEP w600k_r50 (InsightFace buffalo_l): CHI nghien cuu phi thuong mai; do an la muc
+                              # dich hoc tap. Trien khai thuong mai: doi ve sface hoac mua giay phep (weights/NGUON_MO_HINH.md)
+  engine: openvino            # onnxruntime | openvino: chay mo hinh ONNX (w600k_r50, AuraFace); OpenVINO nhanh gap ~2 lan
   auraface_model: null        # tuy chon; scripts mac dinh weights/face/auraface/glintr100.onnx
+  w600k_r50_model: weights/face/buffalo_l/w600k_r50.onnx
   lat_ngang_cong: true        # cong chi khuon mat: vector = chuan hoa(v(anh) + v(anh lat)); mau dang ky giu nguyen (DA1)
-  threads: 4                  # so luong cho ONNX Runtime / OpenVINO (AuraFace, MiniFASNet); khac face.opencv_threads (YuNet, SFace)
+  threads: 4                  # so luong cho ONNX Runtime / OpenVINO (w600k_r50, AuraFace, MiniFASNet); khac face.opencv_threads (YuNet, SFace)
   match_backend: bo_nho       # bo_nho | mariadb_vector
   top_k_mau: 50
   nguong:                     # moi mo hinh mot bo nguong
     sface: {match_threshold: 0.40, match_margin: 0.05}
     auraface: {match_threshold: null, match_margin: null}   # hieu chinh o DA1; null thi khong cho chay auraface
+    # w600k_r50: TAM (23/12/2026, 4 nguoi, 24 mau, chua co nguoi la; docs/bao_cao/ket_qua_goc/
+    # hieu_chinh_nguong_w600k_r50_20261223.md). Hieu chinh chinh thuc khi co >= 8-10 nguoi du 5 mau (docs/VIEC_TREO.md)
+    w600k_r50: {match_threshold: 0.31, match_margin: 0.10}
 
 gate:
   # Vong lap cong (DE_TAI.md muc 5): CHO -> KIEM_TRA -> CHO_ROI_DI -> CHO

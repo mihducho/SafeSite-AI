@@ -494,6 +494,7 @@ class BoNhanDangTest(unittest.TestCase):
 
     def test_nguong_theo_mo_hinh_va_khoa_cu(self):
         face_cfg = copy.deepcopy(load_settings()["face"])
+        face_cfg["recognizer"] = "sface"  # settings.yaml mac dinh w600k_r50 tu 23/12/2026; test nay viet cho sface
         face_cfg["nguong"]["sface"] = {"match_threshold": 0.42, "match_margin": 0.06}
         self.assertEqual(nguong_nhan_dang(face_cfg), (0.42, 0.06))  # face.nguong.<mo hinh> la nguon chinh
         del face_cfg["nguong"]

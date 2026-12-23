@@ -123,6 +123,9 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
                                "moi nhat: CSDL bi danh dau (stamp) nham hoac bi sua tay. Sao luu roi kiem tra lai.")
         events.bind(asyncio.get_running_loop())
         log.info("SafeGate: CSDL %s", db.kind)
+        if nhan_dien.ten == "w600k_r50":  # giay phep InsightFace chi cho phi thuong mai: nhac moi lan khoi dong
+            from src.face.recognizers.w600k import GIAY_PHEP_LOG
+            log.warning(GIAY_PHEP_LOG)
         await quet_mot_lan()
         with db.session() as s:
             nhan_dien.dung_mariadb_vector(s)  # face.match_backend = mariadb_vector ma CSDL khac MariaDB: canh bao 1 lan

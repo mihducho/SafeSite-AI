@@ -1,6 +1,6 @@
 """AuraFace v1 (fal/AuraFace-v1, tep glintr100.onnx: ResNet100 kieu ArcFace, vector 512 chieu, Apache-2.0).
 
-Bo nhan dang TUY CHON (face.recognizer: auraface); mac dinh la SFace (quyet dinh sau DA1 C.5, DE_TAI_DO_AN.md muc 13).
+Bo nhan dang TUY CHON (face.recognizer: auraface); mac dinh la w600k_r50 tu 23/12/2026 (DE_TAI_DO_AN.md muc 13).
 Neu chon thi dung face.engine: openvino (nhanh hon ONNX Runtime khoang 30 %). Chay ONNX bang bo boc chung OnnxArcFace
 (onnx_arcface.py).
 

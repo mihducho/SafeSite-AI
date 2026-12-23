@@ -15,8 +15,8 @@ cv2.estimateAffinePartial2D (LMEDS, RANSAC mac dinh) - src/face/can_mat.py; kiem
 phuong nho nhat Umeyama (cach cua InsightFace / UniFace) khong, bang chenh lech diem anh. Danh gia lon: danh_gia_lfw.py.
 
 Them sau quyet dinh C.5 (23/12/2026): SFace lat ngang (lat ca hai phia; lat MOT phia = chi anh o cong lat, mau giu
-nguyen, nhu face.lat_ngang_cong) va thoi gian tang them; w600k_r50 cua InsightFace buffalo_l (CHI danh gia, giay phep phi
-thuong mai; co tep weights/face/buffalo_l/w600k_r50.onnx moi chay).
+nguyen, nhu face.lat_ngang_cong) va thoi gian tang them; w600k_r50 cua InsightFace buffalo_l (giay phep phi
+thuong mai; tu 23/12/2026 la bo nhan dang mac dinh cua do an; co tep weights/face/buffalo_l/w600k_r50.onnx moi chay).
 
 Chi so moi bo: so cap, trung binh / nho nhat diem cung nguoi, trung binh / lon nhat diem khac nguoi, khoang ho
 (nho nhat cung nguoi - lon nhat khac nguoi, duong = tach hoan toan), d' = (tb cung - tb khac) / sqrt((phuong sai cung +
@@ -269,7 +269,7 @@ def main():
     rows += ["", "## Thêm sau quyết định C.5: SFace lật ngang, w600k_r50", "",
              "Lật hai phía: cả hai ảnh của cặp đều lật (vector = chuẩn hoá(v(ảnh) + v(ảnh lật))). Lật một phía: chỉ ảnh ở cổng "
              "lật, mẫu đã đăng ký giữ vector cũ (`face.lat_ngang_cong`); điểm của cặp = trung bình hai chiều. w600k_r50 "
-             "(InsightFace buffalo_l): giấy phép phi thương mại, **chỉ để đánh giá**, ứng dụng không chọn được.", "",
+             "(InsightFace buffalo_l): giấy phép phi thương mại; đồ án dùng cho mục đích học tập.", "",
              "| Cách | " + " | ".join(f"d' {b}" for b in bo) + " | d' trung bình | AUC trung bình |", "|---|" + "---|" * (len(bo) + 2)]
     for ten in ["SFace (đối chiếu)"] + ten_them:
         src = ket_qua if ten == "SFace (đối chiếu)" else them

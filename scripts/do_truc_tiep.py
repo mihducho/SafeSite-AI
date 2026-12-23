@@ -174,7 +174,8 @@ def viet_bao_cao(path: Path, kq: dict) -> None:
         c = cpu.get(pha)
         rows.append(f"| {ten} | {c['giay']} | {c['tien_trinh_phan_tram_ca_may']} | {c['tien_trinh_phan_tram_1_nhan']} | "
                     f"{c['ca_may_phan_tram']} |" if c else f"| {ten} | 0 | CHƯA CÓ | | |")
-    rows += ["", "## Từng lượt", "", "| Lượt | Kết quả | Từ lúc thấy mặt (ms) | Lượt (ms) | Số khung | Rộng mặt (px) | YOLO | YuNet | SFace (ms) |",
+    rows += ["", "## Từng lượt", "", "| Lượt | Kết quả | Từ lúc thấy mặt (ms) | Lượt (ms) | Số khung | Rộng mặt (px) | YOLO | YuNet | "
+             + ("Nhận dạng (ms) |" if kq.get("che_do") == "chi_khuon_mat" else "SFace (ms) |"),
              "|---|---|---|---|---|---|---|---|---|"]
     for i, r in enumerate(kq["luot"], 1):
         rows.append(f"| {i} | {r['ket_qua']} | {r['tu_luc_thay_mat_ms']} | {r['thoi_gian_ms']} | {r['so_khung']} | {r['rong_mat_px']} | "
@@ -239,7 +240,7 @@ def main():
                          "p_that_tb": km["chong_gia_mao"]["p_that_tb"]} if "chong_gia_mao" in km else {})})
         x = luot[-1]
         print(f"[Luot {len(luot)}/{args.so_luot}] {x['ket_qua']} | tu luc thay mat {x['tu_luc_thay_mat_ms']} ms | {x['so_khung']} khung | "
-              f"rong mat {x['rong_mat_px']} px | YOLO {x['bao_ho_ms']}, YuNet {x['yunet_ms']}, SFace {x['sface_ms']} ms"
+              f"rong mat {x['rong_mat_px']} px | YOLO {x['bao_ho_ms']}, YuNet {x['yunet_ms']}, nhan dang {x['sface_ms']} ms"
               + ("" if args.thu else " -> buoc ra khoi khung hinh roi dung vao lai"), flush=True)
         if len(luot) >= args.so_luot:
             xong.set()

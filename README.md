@@ -132,6 +132,18 @@ Mọi tham số nằm trong [configs/settings.yaml](configs/settings.yaml): đư
 vùng đầu/thân, các ngưỡng của thuật toán kiểm tra tại cổng, thư mục lưu ảnh. Lớp của model được tra **theo tên**
 (`Person`, `Hardhat`, `Safety-Vest`). Model thiếu tên lớp nào thì chương trình báo lỗi và dừng.
 
+## Giấy phép mô hình nhận dạng khuôn mặt
+
+Giai đoạn đồ án (từ 23/12/2026) dùng **w600k_r50** của InsightFace `buffalo_l` làm bộ nhận dạng mặc định
+(`face.recognizer: w600k_r50`, chạy bằng OpenVINO). Mô hình này có **giấy phép chỉ cho nghiên cứu phi thương mại**.
+Đồ án là mục đích học tập nên được dùng.
+
+**Triển khai thương mại:** đổi `face.recognizer` về `sface` trong `configs/settings.yaml` (SFace của OpenCV,
+Apache-2.0), rồi tạo lại vector từ ảnh mẫu đã lưu
+(`.venv\Scripts\python.exe scripts\tao_lai_vector.py --mo-hinh sface`); hoặc mua giấy phép của InsightFace. Ứng
+dụng ghi một dòng log nhắc giấy phép mỗi lần khởi động với w600k_r50. Nguồn, SHA-256 và giấy phép của từng mô hình:
+[weights/NGUON_MO_HINH.md](weights/NGUON_MO_HINH.md).
+
 ## Chạy
 
 ```
@@ -150,7 +162,8 @@ vùng đầu/thân, các ngưỡng của thuật toán kiểm tra tại cổng, 
 .venv\Scripts\python.exe scripts\evaluate_videos.py --videos <thu_muc_video> --gate cong_video --imgsz 640   # 3. -> runs\eval\
 .venv\Scripts\python.exe scripts\evaluate_videos.py --videos <thu_muc_video> --gate cong_video --imgsz 960
 
-# Khuôn mặt + cổng (F1). Mô hình YuNet/SFace tải 1 lần vào weights\face\ (không commit)
+# Khuôn mặt + cổng (F1). Mô hình khuôn mặt (YuNet, SFace, w600k_r50, MiniFASNet...) tải 1 lần vào weights\face\
+# (không commit). w600k_r50: giấy phép phi thương mại, xem mục "Giấy phép mô hình nhận dạng khuôn mặt"
 .venv\Scripts\python.exe scripts\download_face_models.py
 .venv\Scripts\python.exe scripts\enroll_from_images.py --camera 0 --code ME --count 5     # đăng ký mặt từ webcam (hoặc --images <thu_muc>\<ma>\*.jpg)
 .venv\Scripts\python.exe scripts\run_gate.py --source 0                                   # vòng lặp cổng, cửa sổ OpenCV (q: thoát)

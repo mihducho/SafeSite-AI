@@ -18,7 +18,7 @@ nhan, vector hay anh. NGUOI DUYET quyet nguong; script KHONG sua settings.yaml.
 
 Chay:
   .venv\\Scripts\\python.exe scripts\\hieu_chinh_nguong.py --mo-hinh sface
-  .venv\\Scripts\\python.exe scripts\\hieu_chinh_nguong.py --mo-hinh auraface   (truoc do: scripts\\tao_lai_vector.py)
+  .venv\\Scripts\\python.exe scripts\\hieu_chinh_nguong.py --mo-hinh w600k_r50  (truoc do: scripts\\tao_lai_vector.py)
 """
 import argparse
 import json
@@ -98,15 +98,10 @@ def diem_anh_thu(thu_muc: Path, gallery: dict[int, np.ndarray], ma_sang_id: dict
     """Anh trong data/eval_mat: (luot cua cong nhan da dang ky, diem cao nhat cua nguoi la, thong ke)."""
     from src.face.face_detector import face_detector_from_settings
     from src.face.face_embedder import face_embedder_from_settings
+    from src.face.recognizers.factory import tao_khong_xet_nguong
     from src.face.recognizers.lat_ngang import LatNgang
-    from src.face.recognizers.sface import SFaceRecognizer
     fd, emb = face_detector_from_settings(face_cfg), face_embedder_from_settings(face_cfg)
-    if ten == "sface":
-        rec = SFaceRecognizer(emb)
-    else:
-        from src.face.recognizers.factory import tao_auraface
-        rec = tao_auraface({**face_cfg, "auraface_model": face_cfg.get("auraface_model")
-                            or project_path("weights/face/auraface/glintr100.onnx")})
+    rec = tao_khong_xet_nguong(face_cfg, ten, emb)  # chua co nguong van chay duoc (dang hieu chinh)
     if face_cfg.get("lat_ngang_cong"):
         rec = LatNgang(rec)
     norm = {w: l2_normalize(v) for w, v in gallery.items()}

@@ -65,7 +65,7 @@ CONG_BO = {  # so cong bo, doc ngay 22/12/2026
                             "đánh giá)"),
     "w600k_r50": ("99,83 %", "InsightFace model_zoo README, bảng \"Recognition accuracy of python library model packs\": "
                              "buffalo_l LFW 99.83 (bộ tìm mặt của gói là SCRFD-10GF); không ghi cách đo. Giấy phép phi "
-                             "thương mại: chỉ dùng để đánh giá"),
+                             "thương mại: đồ án dùng cho mục đích học tập"),
 }
 AURAFACE = "weights/face/auraface/glintr100.onnx"
 LUOI = np.arange(-1.0, 1.0, 0.0005)
@@ -319,7 +319,7 @@ def main():
     parser.add_argument("--lfw", default="data/lfw", help="Thu muc LFW: <lfw>/lfw/<ten>/*.jpg va <lfw>/_tai/pairs.txt")
     parser.add_argument("--tai", action="store_true", help="Tai va giai nen LFW neu chua co.")
     parser.add_argument("--recognizer", nargs="+", choices=["sface", "auraface", "w600k_r50"], default=["sface", "auraface"],
-                        help="w600k_r50: InsightFace buffalo_l, giay phep phi thuong mai, chi de danh gia.")
+                        help="w600k_r50: InsightFace buffalo_l, giay phep phi thuong mai (do an dung cho muc dich hoc tap).")
     parser.add_argument("--engine", choices=["onnxruntime", "openvino"], default="openvino", help="Cho AuraFace.")
     parser.add_argument("--auraface-kenh", choices=["rgb", "bgr"], default=KENH,
                         help="Thu tu kenh dua vao AuraFace (thu nghiem; mac dinh = cach dang dung).")
@@ -367,7 +367,7 @@ def main():
             rec, ten = SFaceRecognizer(emb), "SFace"
         elif ma == "w600k_r50":
             rec = tao_w600k(args.engine, face.get("threads", 4))
-            ten = f"w600k_r50 (buffalo_l, chỉ đánh giá; {'OpenVINO' if args.engine == 'openvino' else 'ONNX Runtime'})"
+            ten = f"w600k_r50 (buffalo_l; {'OpenVINO' if args.engine == 'openvino' else 'ONNX Runtime'})"
         else:
             rec = AuraFaceRecognizer(face.get("auraface_model") or project_path(AURAFACE), args.engine, face.get("threads", 4),
                                      kenh=args.auraface_kenh)

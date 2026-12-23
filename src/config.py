@@ -43,10 +43,13 @@ MAC_DINH_DO_AN = {
     "cong_nhanh": {"trigger_frames": 2, "thoi_gian_toi_da_s": 0.8, "so_khung_toi_da": 6, "so_khung_nhan_dang": 3,
                    "dung_som": True, "cooldown_seconds": 3},
     "camera": {"backend": "mac_dinh"},
-    "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None, "threads": 4, "lat_ngang_cong": True,
+    # face.w600k_r50_model: noi scripts/download_face_models.py tai ve; chi dung khi chon recognizer w600k_r50
+    "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None,
+             "w600k_r50_model": "weights/face/buffalo_l/w600k_r50.onnx", "threads": 4, "lat_ngang_cong": True,
              "match_backend": "bo_nho", "top_k_mau": 50,
              "nguong": {"sface": {"match_threshold": 0.40, "match_margin": 0.05},
-                        "auraface": {"match_threshold": None, "match_margin": None}}},
+                        "auraface": {"match_threshold": None, "match_margin": None},
+                        "w600k_r50": {"match_threshold": None, "match_margin": None}}},
     # duong dan mac dinh = noi scripts/download_face_models.py tai ve; bat = false nen chua tai cung khong sao
     "chong_gia_mao": {"bat": False, "model": "weights/face/minifasnet/minifasnet_v2.onnx",
                       "model_v1se": "weights/face/minifasnet/minifasnet_v1se.onnx", "ty_le_cat": 2.7, "ty_le_cat_v1se": 4.0,
@@ -68,7 +71,7 @@ MAC_DINH_DO_AN = {
 GIA_TRI_HOP_LE = {
     ("gate", "che_do"): ("chi_khuon_mat", "khuon_mat_bao_ho"),
     ("camera", "backend"): ("mac_dinh", "dshow", "msmf"),
-    ("face", "recognizer"): ("sface", "auraface"),
+    ("face", "recognizer"): ("sface", "auraface", "w600k_r50"),
     ("face", "engine"): ("onnxruntime", "openvino"),
     ("face", "match_backend"): ("bo_nho", "mariadb_vector"),
     ("dieu_kien", "che_do"): ("canh_bao", "chan"),
@@ -109,13 +112,15 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
         if not isinstance(value, bool):
             raise ValueError(f"Cấu hình sai ({path}): {'.'.join(keys)} = {value!r}. Giá trị hợp lệ: true, false")
     face = settings["face"]
-    if face["recognizer"] == "auraface":
-        nguong = face["nguong"].get("auraface") or {}
+    ten = face["recognizer"]
+    if ten in ("auraface", "w600k_r50"):  # mo hinh ONNX: phai co nguong da hieu chinh va tep mo hinh
+        nguong = face["nguong"].get(ten) or {}
         if nguong.get("match_threshold") is None or nguong.get("match_margin") is None:
-            raise ValueError(f"Cấu hình sai ({path}): face.recognizer = 'auraface' nhưng face.nguong.auraface chưa hiệu chỉnh "
-                             "(match_threshold / match_margin = null). Đo ngưỡng ở DA1 trước, hoặc dùng recognizer: sface")
-        if not face.get("auraface_model"):
-            raise ValueError(f"Cấu hình sai ({path}): face.recognizer = 'auraface' nhưng chưa đặt face.auraface_model")
+            raise ValueError(f"Cấu hình sai ({path}): face.recognizer = '{ten}' nhưng face.nguong.{ten} chưa hiệu chỉnh "
+                             "(match_threshold / match_margin = null). Chạy scripts\\hieu_chinh_nguong.py trước, hoặc "
+                             "dùng recognizer: sface")
+        if not face.get(f"{ten}_model"):
+            raise ValueError(f"Cấu hình sai ({path}): face.recognizer = '{ten}' nhưng chưa đặt face.{ten}_model")
     if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
         raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
                          "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")
@@ -151,8 +156,8 @@ def load_settings(path: str | Path = DEFAULT_SETTINGS) -> dict:
     settings["model"]["weights"] = project_path(settings["model"]["weights"])
     for key in ("detector_model", "recognizer_model"):
         settings["face"][key] = project_path(settings["face"][key])
-    for section, key in (("face", "auraface_model"), ("chong_gia_mao", "model"), ("chong_gia_mao", "model_v1se"),
-                         ("giam_sat", "model")):
+    for section, key in (("face", "auraface_model"), ("face", "w600k_r50_model"), ("chong_gia_mao", "model"),
+                         ("chong_gia_mao", "model_v1se"), ("giam_sat", "model")):
         if settings[section][key]:
             settings[section][key] = project_path(settings[section][key])
     settings["paths"] = {k: project_path(v) for k, v in settings["paths"].items()}

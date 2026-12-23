@@ -1,6 +1,6 @@
-"""Do w600k_r50 (InsightFace buffalo_l, CHI danh gia) tren du lieu du an: d' va ms moi mat, ONNX Runtime va OpenVINO,
-co lat va khong lat ngang (quyet dinh duyet DA1, 23/12/2026; bo sung bao cao C.5 muc 9). Khong dua vao ung dung:
-giay phep phi thuong mai, face.recognizer khong chon duoc w600k_r50.
+"""Do w600k_r50 (InsightFace buffalo_l) tren du lieu du an: d' va ms moi mat, ONNX Runtime va OpenVINO, co lat va
+khong lat ngang (quyet dinh duyet DA1, 23/12/2026; bo sung bao cao C.5 muc 9). Sau lan do nay w600k_r50 thanh bo nhan
+dang mac dinh cua do an (face.recognizer: w600k_r50); giay phep InsightFace chi cho nghien cuu phi thuong mai.
 
 Du lieu giong scripts/kiem_tra_auraface.py (dung lai ham doc du lieu va chi so cua script do):
   - Anh mau da luu: anh mat 112x112 cua cong nhan (paths.face_samples);
@@ -55,7 +55,7 @@ def main():
     parser.add_argument("--out", default="docs/bao_cao/ket_qua_goc")
     args = parser.parse_args()
     if not co_w600k():
-        sys.exit(f"Chua co {W600K}. Chay: .venv\\Scripts\\python.exe scripts\\download_face_models.py --buffalo-l")
+        sys.exit(f"Chua co {W600K}. Chay: .venv\\Scripts\\python.exe scripts\\download_face_models.py")
     quiet_opencv_logs()
 
     s = load_settings()
@@ -102,7 +102,7 @@ def main():
             "- Lệnh: `python scripts\\do_w600k.py" + (f" --so-khung {args.so_khung}" if args.so_khung != 3 else "") + "`",
             f"- Máy: {may['cpu']}, {may['so_nhan_logic']} nhân logic, RAM {may.get('ram_gb', '?')} GB, "
             f"{may['he_dieu_hanh']}; `face.threads` = {threads}.",
-            f"- {GIAY_PHEP}. **Không đưa vào ứng dụng** (`face.recognizer` chỉ nhận `sface` hoặc `auraface`).",
+            f"- {GIAY_PHEP}.",
             f"- Dữ liệu: ảnh mẫu đã lưu {len(anh)} ảnh của {len(set(nhan))} công nhân; video `cong_gia_v1` "
             f"{len(va_can['alignCrop'])} ảnh cắt ({args.so_khung} khung mỗi video), {len(set(vn))} người. Cặp cùng người "
             "của bộ video chỉ lấy hai video khác nhau. Không lưu ảnh, không lưu vector.",

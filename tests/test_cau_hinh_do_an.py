@@ -21,12 +21,14 @@ from src.config import DEFAULT_SETTINGS, GIA_TRI_HOP_LE, MAC_DINH_DO_AN, load_se
 
 KHOI_MOI = ["cong_nhanh", "chong_gia_mao", "dang_ky_mat", "dieu_kien", "tang_ca", "lam_dem", "giam_sat", "vi_pham"]
 KHOA_MOI_TRONG_KHOI_CU = {"gate": ["che_do"], "camera": ["backend"],
-                          "face": ["recognizer", "engine", "auraface_model", "threads", "match_backend", "top_k_mau",
-                                   "nguong"]}
+                          "face": ["recognizer", "engine", "auraface_model", "w600k_r50_model", "threads", "match_backend",
+                                   "top_k_mau", "nguong"]}
 # Khoa ma settings.yaml dat khac mac dinh "thieu khoa": camera.backend chot msmf sau DA0; thieu khoa van mac_dinh nhu cu
 # settings.yaml dat khac mac dinh trong code (thieu khoa thi giu hanh vi cu): camera.backend (sau DA0),
-# gate.che_do (sau DA1: settings.yaml chi_khuon_mat, thieu khoa -> khuon_mat_bao_ho)
-KHAC_SETTINGS_YAML = {("camera", "backend"), ("gate", "che_do")}
+# gate.che_do (sau DA1: settings.yaml chi_khuon_mat, thieu khoa -> khuon_mat_bao_ho),
+# face.recognizer / engine / nguong (23/12/2026: settings.yaml w600k_r50 + openvino + nguong tam; thieu khoa -> sface)
+KHAC_SETTINGS_YAML = {("camera", "backend"), ("gate", "che_do"), ("face", "recognizer"), ("face", "engine"),
+                      ("face", "nguong")}
 
 
 def goc() -> dict:
@@ -44,7 +46,7 @@ class DocCauHinhMoiTest(unittest.TestCase):
     def test_doc_duoc_cau_hinh_moi_gia_tri_giu_hanh_vi_cu(self):
         s = load_settings()
         self.assertEqual(s["gate"]["che_do"], "chi_khuon_mat")  # 23/12/2026: mac dinh moi sau khi DA1 duoc duyet
-        self.assertEqual(s["face"]["recognizer"], "sface")
+        self.assertEqual(s["face"]["recognizer"], "w600k_r50")  # 23/12/2026: mac dinh moi (DE_TAI_DO_AN.md muc 13)
         self.assertEqual(s["face"]["match_backend"], "bo_nho")
         self.assertEqual(s["camera"]["backend"], "msmf")  # chot sau DA0 (DE_TAI_DO_AN.md muc 8, 13)
         self.assertFalse(s["giam_sat"]["bat"])

@@ -3,7 +3,8 @@
 Doi face.recognizer (vd sface -> auraface): mau cu (model_version khac) khong dung de so khop duoc nua. Ham nay doc
 anh mat 112x112 cua moi mau cu, lay vector bang bo nhan dang moi va tao mau MOI (giu nguyen mau cu):
   - anh mau moi la BAN CHEP anh cu, ten <ten goc>__<phien_ban>.jpg (xoa mau nay khong lam mat anh cua mau kia);
-  - da co mau ten do (cung phien ban) -> bo qua: chay lai khong nhan doi;
+  - mo hinh dich da co mau tu CUNG ANH GOC (ten anh bo phan "__<phien_ban>"; ke ca mau goc khong co duoi, vd mau SFace
+    dang ky ban dau khi doi nguoc ve sface) -> bo qua: chay lai khong nhan doi;
   - nhieu mau cu cung 1 anh goc (vd anh da tao lai cho 2 mo hinh) -> chi tao 1 mau;
   - chep diem chat luong, diem chong gia mao, do net tu mau cu (thuoc ve anh, khong thuoc mo hinh);
   - ghi dong mau_mat_vector (MariaDB) trong cung giao dich, roi moi coi la xong.
@@ -31,9 +32,14 @@ class KetQuaTaoLai:
     loi: list[str] = field(default_factory=list)  # mau khong tao duoc (khong doc duoc anh...)
 
 
+def anh_goc(thumb_path: str) -> str:
+    """Khoa cua anh goc: <thu muc>/<ten anh truoc "__">. Mau goc va moi ban tao lai tu no co cung khoa."""
+    p = Path(thumb_path)
+    return (p.parent / p.stem.split("__")[0]).as_posix()
+
+
 def ten_anh_moi(thumb_path: str, phien_ban: str) -> str:
-    goc = Path(thumb_path)
-    return (goc.parent / f"{goc.stem.split('__')[0]}__{phien_ban}.jpg").as_posix()
+    return f"{anh_goc(thumb_path)}__{phien_ban}.jpg"
 
 
 def tao_lai(db: Session, recognizer, sample_dir: str | Path, *, worker_id: int | None = None,
@@ -44,11 +50,11 @@ def tao_lai(db: Session, recognizer, sample_dir: str | Path, *, worker_id: int |
     if worker_id is not None:
         q = q.where(FaceSample.worker_id == worker_id)
     nguon = db.scalars(q.order_by(FaceSample.id)).all()
-    co_san = set(db.scalars(select(FaceSample.thumb_path).where(FaceSample.model_version == pb)).all())
+    co_san = {anh_goc(t) for t in db.scalars(select(FaceSample.thumb_path).where(FaceSample.model_version == pb))}
     kq = KetQuaTaoLai()
     for s in nguon:
         rel = ten_anh_moi(s.thumb_path, pb)
-        if rel in co_san:
+        if anh_goc(s.thumb_path) in co_san:
             kq.da_co += 1
             continue
         src = sample_dir / s.thumb_path
@@ -56,7 +62,7 @@ def tao_lai(db: Session, recognizer, sample_dir: str | Path, *, worker_id: int |
         if anh is None or anh.shape[:2] != (112, 112):
             kq.loi.append(f"Mẫu số {s.id}: không đọc được ảnh mặt 112×112")
             continue
-        co_san.add(rel)
+        co_san.add(anh_goc(s.thumb_path))
         if thu:
             kq.tao += 1
             continue

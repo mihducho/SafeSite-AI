@@ -28,24 +28,34 @@ Ghi chú:
   thật" (`src/face/anti_spoof.py`, `chong_gia_mao.model_v1se`). Chưa tải V1SE thì chỉ chạy V2.
 - Thông tin giấy phép là căn cứ để chọn mô hình, không phải tư vấn pháp lý; cần đối chiếu văn bản gốc của từng repo.
 
-## InsightFace `buffalo_l`: chỉ để so sánh
+## InsightFace `buffalo_l`: bộ nhận dạng mặc định của đồ án (giấy phép phi thương mại)
 
 | Mô hình | Tệp | Nguồn | Giấy phép | SHA-256 | Ngày tải |
 |---|---|---|---|---|---|
 | **w600k_r50** (nhận dạng ResNet50 huấn luyện trên WebFace600K, vector 512 chiều; mô hình nhận dạng của gói `buffalo_l`) | `face/buffalo_l/w600k_r50.onnx` (174,4 MB) | Tệp `w600k_r50.onnx` trong `buffalo_l.zip`, bản phát hành [`deepinsight/insightface` v0.7](https://github.com/deepinsight/insightface/releases/tag/v0.7) | **Chỉ dùng cho nghiên cứu phi thương mại** (InsightFace: "ALL models are available for non-commercial research purposes only") | `4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43` (đo khi tải lần đầu; bản phát hành không công bố SHA-256) | 23/12/2026 |
 
-Cách dùng (quyết định sau báo cáo C.5 của DA1, 23/12/2026):
+> **Giấy phép:** InsightFace ghi "ALL models are available for non-commercial research purposes only". Đồ án dùng
+> `w600k_r50` cho **mục đích học tập** (phi thương mại). **Triển khai thương mại thì đổi `face.recognizer` về `sface`
+> (Apache-2.0) hoặc mua giấy phép của InsightFace.** Ứng dụng ghi một dòng log nhắc điều này mỗi lần khởi động với
+> `face.recognizer: w600k_r50`.
 
-- **Chỉ dùng trong script đánh giá** (`scripts/danh_gia_lfw.py`, `scripts/kiem_tra_auraface.py`, qua
-  `scripts/mo_hinh_danh_gia.py`). Cấu hình ứng dụng không cho chọn: `face.recognizer` chỉ nhận `sface` hoặc `auraface`
-  (`src/face/recognizers/factory.py`). Không đưa vào ứng dụng, không đưa vào `requirements.txt`.
-- **Không cài gói `insightface`.** Chỉ lấy một tệp mô hình nhận dạng và chạy bằng bộ bọc ONNX dùng chung với AuraFace
-  (`src/face/recognizers/onnx_arcface.py`, ONNX Runtime hoặc OpenVINO đã có sẵn trong dự án). Các tệp khác của gói
-  (`det_10g.onnx`, `1k3d68.onnx`, `2d106det.onnx`, `genderage.onnx`) không tải; tìm mặt và căn mặt vẫn bằng YuNet.
-- Tải bằng `scripts\download_face_models.py --buffalo-l`: script đọc mục lục của tệp zip (288,6 MB) rồi chỉ tải phần
-  dữ liệu của `w600k_r50.onnx` (khoảng 160 MB) bằng yêu cầu HTTP Range, giải nén, kiểm CRC32 và kích thước ghi trong zip,
-  rồi kiểm SHA-256 ở bảng trên.
-- Kế hoạch cũ chạy `buffalo_l` trong một môi trường Python riêng có cài `insightface` (PROMPT DA8); cách mới không cần.
+Cách dùng (quyết định ngày 23/12/2026, `DE_TAI_DO_AN.md` mục 4 và 13):
+
+- **Bộ nhận dạng mặc định của đồ án:** `face.recognizer: w600k_r50`, `face.engine: openvino`, tệp ở
+  `face.w600k_r50_model` (`src/face/recognizers/w600k.py`). Lý do: trên dữ liệu dự án d' 8,48 so với 5,90 của SFace,
+  LFW 99,85 %; mỗi lượt chậm hơn SFace khoảng 0,2 giây. Ngưỡng 0,31 / 0,10 là **tạm** (4 người), hiệu chỉnh chính thức
+  khi có ≥ 8–10 người đăng ký (`docs/VIEC_TREO.md`).
+- Trước ngày 23/12/2026 chỉ dùng trong script đánh giá (`scripts/danh_gia_lfw.py`, `scripts/kiem_tra_auraface.py`,
+  `scripts/do_w600k.py`); các script này vẫn chạy được.
+- **Không cài gói `insightface`**, không đưa vào `requirements.txt`. Chỉ lấy một tệp mô hình nhận dạng và chạy bằng bộ
+  bọc ONNX dùng chung với AuraFace (`src/face/recognizers/onnx_arcface.py`, ONNX Runtime hoặc OpenVINO đã có sẵn trong
+  dự án). Các tệp khác của gói (`det_10g.onnx`, `1k3d68.onnx`, `2d106det.onnx`, `genderage.onnx`) không tải; tìm mặt và
+  căn mặt vẫn bằng YuNet.
+- `scripts\download_face_models.py` tải tệp này cùng các mô hình khác: script đọc mục lục của tệp zip (288,6 MB) rồi chỉ
+  tải phần dữ liệu của `w600k_r50.onnx` (khoảng 160 MB) bằng yêu cầu HTTP Range, giải nén, kiểm CRC32 và kích thước ghi
+  trong zip, rồi kiểm SHA-256 ở bảng trên.
+- Đổi mô hình thì mẫu cũ không so khớp được nữa: tạo lại vector từ ảnh mẫu đã lưu bằng
+  `scripts\tao_lai_vector.py --mo-hinh <tên>` (giữ mẫu của mô hình cũ), hoặc nút "Tạo lại từ ảnh mẫu" ở tab Khuôn mặt.
 
 ## Phát hiện bảo hộ
 

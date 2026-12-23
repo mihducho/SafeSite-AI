@@ -26,7 +26,7 @@ Ba trụ cột của bản đại tu:
 ## 2. Phạm vi
 
 ### 2.1. Bắt buộc
-- Cổng chế độ **chỉ khuôn mặt** (mục 6.1), chống giả mạo bằng MiniFASNet, nhận dạng SFace (AuraFace là bộ nhận dạng tuỳ chọn; chọn theo số đo DA1, mục 13 ngày 2026-12-23), so khớp có ngưỡng và khoảng cách với người thứ hai, đo được thời gian từ lúc thấy mặt đến lúc có kết quả.
+- Cổng chế độ **chỉ khuôn mặt** (mục 6.1), chống giả mạo bằng MiniFASNet, nhận dạng w600k_r50 của InsightFace `buffalo_l` (SFace, AuraFace là bộ nhận dạng tuỳ chọn; chọn theo số đo DA1, mục 13 ngày 2026-12-23), so khớp có ngưỡng và khoảng cách với người thứ hai, đo được thời gian từ lúc thấy mặt đến lúc có kết quả.
 - Phân quyền 6 vai trò (mục 5), quản lý tài khoản, **duyệt phép**.
 - Hồ sơ an toàn: nhà thầu, chứng chỉ / huấn luyện, khám sức khoẻ, hợp đồng; **điều kiện vào làm** xanh / vàng / đỏ dùng ở cổng.
 - Nhiều ca, phân ca theo tổ và cá nhân, ca qua đêm, ngày lễ, **đăng ký và duyệt tăng ca** có kiểm tra giới hạn luật.
@@ -61,8 +61,8 @@ chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ c
 |---|---|---|---|
 | Cổng | YOLO11s + YuNet + SFace mỗi lượt 1,5 giây | `gate.che_do: chi_khuon_mat`: **không chạy YOLO ở cổng** | Chế độ cũ `khuon_mat_bao_ho` giữ nguyên để so sánh, test cũ vẫn chạy |
 | Tìm mặt | YuNet | **Giữ YuNet** | MIT, nhanh trên CPU |
-| Nhận dạng | SFace 128 chiều | **Giữ SFace 128 chiều** làm mặc định; ở cổng lật ngang ảnh của lượt (`face.lat_ngang_cong`). **AuraFace v1** (ResNet100, 512 chiều, Apache-2.0) là bộ nhận dạng tuỳ chọn (`face.recognizer: auraface`), chạy bằng **OpenVINO** nếu được chọn | Chọn theo số đo DA1 (mục 13, 2026-12-23): trên LFW và dữ liệu dự án AuraFace không hơn SFace mà tốn gấp 5–6 lần thời gian nhận dạng. Đầu vào là ảnh 112×112 đã căn bằng `alignCrop` hiện có |
-| So sánh thêm | — | InsightFace `buffalo_l` **chỉ chạy trong script thực nghiệm** | Giấy phép phi thương mại: không đưa vào ứng dụng, không đưa vào `requirements.txt` |
+| Nhận dạng | SFace 128 chiều | **w600k_r50** (InsightFace `buffalo_l`: ResNet50 huấn luyện trên WebFace600K, 512 chiều) làm mặc định (`face.recognizer: w600k_r50`), chạy bằng **OpenVINO** (`face.engine: openvino`); ở cổng lật ngang ảnh của lượt (`face.lat_ngang_cong`). **SFace 128 chiều** (Apache-2.0) và **AuraFace v1** (ResNet100, 512 chiều, Apache-2.0) là bộ nhận dạng tuỳ chọn | Chọn theo số đo DA1 (mục 13, 2026-12-23): d' trên dữ liệu dự án 8,48 so với 5,90 của SFace, LFW 99,85 %; mỗi lượt chậm hơn SFace khoảng 0,2 giây, vẫn dưới 1 giây. **Giấy phép `buffalo_l` chỉ cho nghiên cứu phi thương mại:** đồ án là mục đích học tập nên được dùng; **triển khai thương mại thì đổi `face.recognizer` về `sface` hoặc mua giấy phép** của InsightFace. Ứng dụng ghi một dòng log nhắc giấy phép mỗi lần khởi động với mô hình này. Đầu vào là ảnh 112×112 đã căn bằng `alignCrop` hiện có |
+| InsightFace `buffalo_l` | — | Chỉ lấy tệp nhận dạng `w600k_r50.onnx` (dòng trên); **không cài gói `insightface`**, không dùng các mô hình khác của gói (tìm mặt, mốc mặt, tuổi / giới tính) | Tải bằng `scripts/download_face_models.py`; nguồn, SHA-256, giấy phép ở `weights/NGUON_MO_HINH.md` |
 | Chống giả mạo | Không có | **MiniFASNet V2 + V1SE** (Apache-2.0), ONNX: cộng xác suất hai mô hình rồi chia 2, như repo gốc. **Xử lý hai bước** (mục 6.1 điểm 4) | Bắt ảnh in, màn hình, video phát lại; mặt nạ 3D cao cấp có thể lọt (ghi là hạn chế). `chong_gia_mao.bat` **chỉ bật mặc định khi người thật bị chặn nhầm ≤ 5 % sau lần thử lại** (đo ở DA1 phần E) |
 | Lưu vector | `face_samples.embedding` BLOB | Giữ BLOB làm **nguồn chính**, thêm cột phiên bản mô hình; **trên MariaDB** thêm bảng `mau_mat_vector` cột `VECTOR(512)` + `VECTOR INDEX` (cosine) | Hai cách so khớp `bo_nho` / `mariadb_vector`, test chứng minh cho cùng kết quả |
 | Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s** huấn luyện lại cùng dataset; chọn YOLO26s hay YOLO11s theo số đo | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
@@ -225,7 +225,8 @@ Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi đ
 
 ## 8. Tham số cấu hình mới (`configs/settings.yaml`, giá trị ban đầu)
 
-Giá trị có ghi "hiệu chỉnh" phải đo rồi mới chốt; ghi kết quả đo vào nhật ký quyết định.
+Giá trị có ghi "hiệu chỉnh" phải đo rồi mới chốt; ghi kết quả đo vào nhật ký quyết định. Số khung (`cong_nhanh`,
+`chong_gia_mao.so_khung_toi_thieu`) và khối `face` đã sửa theo giá trị hiện tại ngày 2026-12-23 (mục 13).
 
 ```yaml
 camera:
@@ -235,26 +236,28 @@ gate:
 cong_nhanh:                        # chỉ dùng khi che_do = chi_khuon_mat
   trigger_frames: 2
   thoi_gian_toi_da_s: 0.8
-  so_khung_toi_da: 5
-  so_khung_nhan_dang: 2
+  so_khung_toi_da: 6                # 2026-12-23 (mục 13): ban đầu 5
+  so_khung_nhan_dang: 3             # 2026-12-23 (mục 13): ban đầu 2
   dung_som: true
   cooldown_seconds: 3
 face:
-  recognizer: sface                # sface | auraface; chuyển sang auraface sau khi DA1 đo xong
-  engine: onnxruntime              # onnxruntime | openvino (cho AuraFace)
-  auraface_model: null              # DA1 điền đường dẫn tệp sau khi tải
-  threads: 4                       # số luồng cho ONNX Runtime / OpenVINO (AuraFace, MiniFASNet); khác face.opencv_threads (YuNet, SFace)
+  recognizer: w600k_r50            # sface | auraface | w600k_r50 (2026-12-23, mục 13); triển khai thương mại: sface
+  engine: openvino                 # onnxruntime | openvino (cho mô hình ONNX: w600k_r50, AuraFace)
+  auraface_model: null              # tuỳ chọn
+  w600k_r50_model: weights/face/buffalo_l/w600k_r50.onnx
+  threads: 4                       # số luồng cho ONNX Runtime / OpenVINO (w600k_r50, AuraFace, MiniFASNet); khác face.opencv_threads (YuNet, SFace)
   match_backend: bo_nho            # bo_nho | mariadb_vector
   top_k_mau: 50
   nguong:                          # mỗi mô hình một bộ ngưỡng
     sface: {match_threshold: 0.40, match_margin: 0.05}
     auraface: {match_threshold: null, match_margin: null}   # hiệu chỉnh ở DA1; null thì không cho chạy auraface
+    w600k_r50: {match_threshold: 0.31, match_margin: 0.10}  # tạm (4 người); hiệu chỉnh chính thức khi ≥ 8–10 người
 chong_gia_mao:
   bat: false                       # DA1 bật sau khi cài xong và được duyệt
   model: null                      # DA1 điền đường dẫn tệp sau khi tải
   ty_le_cat: 2.7
   nguong_that: 0.7                 # hiệu chỉnh
-  so_khung_toi_thieu: 2
+  so_khung_toi_thieu: 4            # 2026-12-23 (mục 13): ban đầu 2
 dang_ky_mat:
   so_mau_toi_thieu: 5              # chỉ áp cho đăng ký ("đủ mẫu"); nhận diện vẫn cần tối thiểu face.min_samples = 3
   rong_mat_toi_thieu_px: 80        # hiệu chỉnh theo camera laptop
@@ -402,3 +405,11 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 2. Ngưỡng SFace giữ 0,40 / 0,05. Đề xuất 0,43 / 0,10 / độ nét 282 (`hieu_chinh_nguong_sface_20261223.md`, 4 người, 24 mẫu) **chưa áp dụng**; hiệu chỉnh lại khi có ≥ 8–10 người đăng ký đủ 5 mẫu.
 3. w600k_r50: đo thêm trên dữ liệu dự án (bổ sung báo cáo C.5), **chưa đưa vào ứng dụng**.
 4. Việc còn treo của DA1 ghi ở `docs/VIEC_TREO.md`.
+
+**2026-12-23 (DA1, chọn bộ nhận dạng w600k_r50):**
+1. **Nhận dạng: w600k_r50 + OpenVINO là mặc định** (`face.recognizer: w600k_r50`, `face.engine: openvino`). Thay điểm 1–2 của mục "DA1, quyết định sau báo cáo C.5" và điểm 3 của mục "DA1 được duyệt"; SFace và AuraFace là bộ nhận dạng tuỳ chọn. Lý do: d' trên dữ liệu dự án 8,48 so với 5,90 của SFace (lật một phía như ở cổng), LFW 99,85 %; mỗi lượt chậm hơn SFace khoảng 0,2 giây, vẫn dưới 1 giây (`do_w600k_20261223.md`, báo cáo C.5 mục 9.6).
+2. **Giấy phép:** InsightFace `buffalo_l` chỉ cho nghiên cứu phi thương mại. Đồ án là mục đích học tập nên được dùng. **Triển khai thương mại: đổi `face.recognizer` về `sface` hoặc mua giấy phép.** Ghi ở `weights/NGUON_MO_HINH.md`, `README.md`, `configs/settings.yaml`. Ứng dụng ghi một dòng log nhắc giấy phép mỗi lần khởi động với mô hình này.
+3. `scripts/download_face_models.py` tải cả `w600k_r50.onnx` (không cần cờ `--buffalo-l` nữa); vẫn không cài gói `insightface`. Test cũ cố định `sface` trong `tests/fakes.py`, giống cách đã làm với chế độ cổng.
+4. CSDL thật: sao lưu (`backups/safegate_20261223_175446.sql`) rồi tạo vector w600k_r50 từ 24 ảnh mẫu đã lưu của 4 công nhân (`scripts/tao_lai_vector.py --mo-hinh w600k_r50`); mẫu SFace giữ nguyên.
+5. **Ngưỡng w600k_r50 tạm: 0,31 / 0,10** (`hieu_chinh_nguong_w600k_r50_20261223.md`: 4 người, 24 mẫu, chưa có ảnh người lạ; cặp khác người cao nhất 0,279; trên LFW, ngưỡng để không cặp khác người nào lọt là 0,25–0,27). Hiệu chỉnh chính thức khi có ≥ 8–10 người đăng ký đủ 5 mẫu (`docs/VIEC_TREO.md`).
+6. Mục 8 sửa số khung theo giá trị hiện tại (3 / 4 / 6) và khối `face`. Đo 20 lượt thật với số khung mới (SFace, chống giả mạo bật, webcam laptop): từ lúc thấy mặt tới lúc có kết quả trung bình 660 ms, riêng lượt kiểm tra 527 ms (`../do_truc_tiep/20261223_173957_do_truc_tiep.md`).

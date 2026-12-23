@@ -30,6 +30,8 @@ SETTINGS["ppe"].update(contain_thresh=0.8, group_max_x_overlap=0.5)
 # Test cu viet cho cong khuon mat + bao ho: giu che do nay du settings.yaml mac dinh chi_khuon_mat tu DA1 (23/12/2026).
 # Test che do moi tu dat chi_khuon_mat (tests/test_cong_nhanh.py).
 SETTINGS["gate"]["che_do"] = "khuon_mat_bao_ho"
+# Test cu viet cho SFace (vector 128 chieu): giu sface du settings.yaml mac dinh w600k_r50 tu 23/12/2026.
+SETTINGS["face"]["recognizer"] = "sface"
 REQUIRED = ["hardhat", "vest"]
 
 FRAME_H, FRAME_W = 720, 1280

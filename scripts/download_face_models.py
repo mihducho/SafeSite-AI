@@ -6,15 +6,15 @@
     weights/face/auraface/
   - MiniFASNet V2 va V1SE (chong gia mao, Apache-2.0 theo minivision-ai/Silent-Face-Anti-Spoofing; ghep 2 mo hinh nhu
     test.py cua repo goc), tu ban sao trong so Hugging Face yakhyo/uniface-weights: weights/face/minifasnet/
-  - CHI KHI CO --buffalo-l: w600k_r50.onnx (nhan dang ResNet50 @ WebFace600K) trong goi buffalo_l cua InsightFace.
-    Giay phep: "non-commercial research purposes only" -> CHI dung trong script danh gia (danh_gia_lfw.py,
-    kiem_tra_auraface.py); cau hinh ung dung khong cho chon. Khong cai goi insightface; chi lay DUNG 1 tep trong
-    buffalo_l.zip (GitHub release v0.7): doc muc luc cuoi tep zip roi tai rieng doan du lieu cua tep do (HTTP Range),
-    giai nen, kiem CRC32 theo muc luc zip. InsightFace khong cong bo SHA-256: ghi SHA-256 do luc tai lan dau.
+  - w600k_r50.onnx (nhan dang ResNet50 @ WebFace600K, vector 512 chieu) trong goi buffalo_l cua InsightFace: bo nhan
+    dang MAC DINH cua do an tu 23/12/2026 (face.recognizer: w600k_r50). Giay phep: "non-commercial research purposes
+    only" -> do an dung cho muc dich hoc tap; trien khai thuong mai doi face.recognizer ve sface hoac mua giay phep.
+    Khong cai goi insightface; chi lay DUNG 1 tep trong buffalo_l.zip (GitHub release v0.7): doc muc luc cuoi tep zip
+    roi tai rieng doan du lieu cua tep do (HTTP Range), giai nen, kiem CRC32 theo muc luc zip. InsightFace khong cong bo
+    SHA-256: ghi SHA-256 do luc tai lan dau.
 
 Chay:  .venv\\Scripts\\python.exe scripts\\download_face_models.py              (bo qua tep da co va dung SHA-256)
        .venv\\Scripts\\python.exe scripts\\download_face_models.py --force      (tai lai)
-       .venv\\Scripts\\python.exe scripts\\download_face_models.py --buffalo-l  (them w600k_r50, chi de danh gia)
 
 Tep Hugging Face tai theo commit co dinh (REV) va kiem SHA-256 (lay tu API cua Hugging Face ngay 22/12/2026): sai thi
 xoa tep vua tai, bao loi. Tep da co ma sai SHA-256 thi tai lai. Tai xong thu nap (OpenCV / ONNX Runtime) de chac tep
@@ -52,7 +52,6 @@ class MoHinh:
     nap: str                  # cach thu nap: yunet | sface | onnx
     tuy_chon: bool = False    # khong co cung khong sao
     trong_zip: str | None = None   # url la tep zip: chi lay tep nay trong zip
-    chi_danh_gia: bool = False     # chi tai khi co --buffalo-l (giay phep phi thuong mai, chi script danh gia)
 
 
 MO_HINH = [
@@ -71,9 +70,9 @@ MO_HINH = [
            f"{HF}/yakhyo/uniface-weights/resolve/{UNIFACE_REV}/minifasnet_v1se.onnx",
            "ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676", "onnx"),
     # SHA-256 w600k_r50: InsightFace khong cong bo; day la SHA-256 do luc tai lan dau 23/12/2026 (CRC32 khop muc luc zip).
+    # Giay phep phi thuong mai: weights/NGUON_MO_HINH.md
     MoHinh("weights/face/buffalo_l/w600k_r50.onnx", BUFFALO_L_ZIP,
-           "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43", "onnx", trong_zip="w600k_r50.onnx",
-           chi_danh_gia=True),
+           "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43", "onnx", trong_zip="w600k_r50.onnx"),
 ]
 
 
@@ -184,10 +183,11 @@ def download(m: MoHinh, dest: Path, force: bool) -> str:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Tai mo hinh khuon mat (YuNet, SFace, AuraFace, MiniFASNet) vao weights/face/.")
+    parser = argparse.ArgumentParser(
+        description="Tai mo hinh khuon mat (YuNet, SFace, w600k_r50, AuraFace, MiniFASNet) vao weights/face/.")
     parser.add_argument("--force", action="store_true", help="Tai lai ca tep da co.")
-    parser.add_argument("--buffalo-l", action="store_true",
-                        help="Them w600k_r50.onnx cua InsightFace buffalo_l (phi thuong mai, CHI de danh gia).")
+    # lenh cu (truoc 23/12/2026 w600k_r50 chi tai khi co co nay); nay luon tai, giu co de lenh cu van chay
+    parser.add_argument("--buffalo-l", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--settings", default=str(DEFAULT_SETTINGS))
     args = parser.parse_args()
     quiet_opencv_logs()
@@ -195,15 +195,13 @@ def main():
     s = load_settings(args.settings)
     face, cgm = s["face"], s["chong_gia_mao"]
     dang_dung = {Path(face["detector_model"]).resolve(), Path(face["recognizer_model"]).resolve()}
-    for p in (face.get("auraface_model") if face["recognizer"] == "auraface" else None,
+    for p in (face.get(f"{face['recognizer']}_model") if face["recognizer"] != "sface" else None,
               cgm.get("model") if cgm["bat"] else None):
         if p:
             dang_dung.add(Path(p).resolve())
 
     failed = []
     for m in MO_HINH:
-        if m.chi_danh_gia and not args.buffalo_l:
-            continue
         dest = (ROOT / m.dich).resolve()
         status = download(m, dest, args.force)
         if dest.exists():
@@ -214,8 +212,7 @@ def main():
             status += f" | sha256 {sha256_tep(dest)[:16]}..."
         elif not m.tuy_chon:
             failed.append(m.dich)
-        mark = ("(dang dung)" if dest in dang_dung else "(danh gia)" if m.chi_danh_gia else "(tuy chon)" if m.tuy_chon
-                else "")
+        mark = "(dang dung)" if dest in dang_dung else "(tuy chon)" if m.tuy_chon else ""
         print(f"{m.dich:50s} {mark:12s} {status}", flush=True)
     unknown = {str(p) for p in dang_dung} - {str((ROOT / m.dich).resolve()) for m in MO_HINH}
     if unknown:
