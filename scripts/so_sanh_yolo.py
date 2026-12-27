@@ -2,8 +2,9 @@
 
   .venv\\Scripts\\python.exe scripts\\so_sanh_yolo.py --tap data\\lab_test data\\lab_test_phong_hoc
 
-Doi so lop cua nhan sang so lop cua tung mo hinh THEO TEN (thu muc tam) roi model.val(). YOLO26 cham bang dau ra khong
-NMS, dung nhu luc chay that. Ghi docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngay>.md va .csv. Chi de xuat, khong sua cau hinh.
+Doi so lop cua nhan sang so lop cua tung mo hinh THEO TEN (thu muc tam) roi model.val().
+YOLO26 co hai dau ra, cham ca hai. CHINH THUC = dau ra ma YoloDetector dung luc chay that (hien la khong NMS): chi dau ra nay vao
+bang hieu Recall va bang nguong de xuat. Dau ra kia ghi "(co NMS)", chi de so o bang 6. Ghi docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngay>.md va .csv. Chi de xuat, khong sua cau hinh.
 """
 import argparse
 import csv
@@ -27,6 +28,7 @@ from src.evaluation.tap_lab import LOP, canh_cua_anh, doc_tap, doi_sang_mo_hinh,
 MO_HINH = ["ppe_s", "ppe_26s", "ppe_26s_sh17"]
 UNG_VIEN = "ppe_26s_sh17"
 CONF, CONF_THAP = 0.35, 0.10
+CO_NMS = " (có NMS)"  # hau to ten cua dau ra thu hai cua YOLO26
 QUET = [round(0.10 + 0.05 * i, 2) for i in range(13)]  # 0,10 -> 0,70
 
 
@@ -36,6 +38,50 @@ def so(x, n=3) -> str:
 
 def khoang(k) -> str:
     return "–" if k is None else f"[{so(k[0])}; {so(k[1])}]"
+
+
+def them_dau_ra_nms(dets: dict, tao_lai) -> dict:
+    """Sau moi YOLO26 (predict_kw co nms=False), them ban thu hai chay dau ra thuong + NMS. YOLO11 chi co mot dau ra: giu nguyen.
+    tao_lai(ten) -> YoloDetector moi: khong dung chung mo hinh, vi Ultralytics nho dau ra da chon o lan chay dau."""
+    kq = {}
+    for ten, det in dets.items():
+        kq[ten] = det
+        if "nms" in det.predict_kw:
+            kq[ten + CO_NMS] = tao_lai(ten)
+            del kq[ten + CO_NMS].predict_kw["nms"]
+    return kq
+
+
+def f1(d) -> float | None:
+    tp, fp, fn = d
+    return 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else None
+
+
+def nguong_tot(quet: dict, lop: str) -> float | None:
+    """conf co F1 lon nhat (bang nhau thi lay nguong thap). quet: {conf: ket qua dem()}."""
+    ds = [(f1(quet[c][lop].sum(0)), -c) for c in quet]
+    ds = [x for x in ds if x[0] is not None]
+    return -max(ds)[1] if ds else None
+
+
+def bang_hai_dau_ra(ten: str, m: dict, quet: dict, n: int) -> list[str]:
+    """Dong bang 6 cho mot YOLO26. F1 o nguong tot nhat RIENG cua tung dau ra: diem tin cay hai dau ra khac thang do."""
+    md = []
+    for t in LOP:
+        a, b = quet[ten], quet[ten + CO_NMS]
+        ca, cb = nguong_tot(a, t), nguong_tot(b, t)
+        if ca is None or cb is None:
+            md.append(f"| {ten} | {t} |" + " – |" * 6)
+            continue
+        x, y = a[ca][t], b[cb][t]
+
+        def hieu(w, x=x, y=y):
+            p, q = f1(w @ y), f1(w @ x)
+            return None if p is None or q is None else p - q
+        k = bootstrap(hieu, n)
+        md.append(f"| {ten} | {t} | {so(m[ten][t] and m[ten][t][0])} | {so(m[ten + CO_NMS][t] and m[ten + CO_NMS][t][0])} | "
+                  f"{so(f1(x.sum(0)))} ({so(ca, 2)}) | {so(f1(y.sum(0)))} ({so(cb, 2)}) | {so(hieu(np.ones(n)))} | {khoang(k)} |")
+    return md
 
 
 def cham_map(det, tap: list, tam: Path) -> dict:
@@ -73,11 +119,12 @@ def cham_tap(ten_tap: str, tap: list, dets: dict, thu_muc_tam: Path) -> tuple[li
               for k, (_, nhan) in zip(khung, tap)]
     so_box = {t: sum(len(g[t]) for g in dap_an) for t in LOP}
     md = [f"## Tập `{ten_tap}`", "", f"{n} ảnh; số box đáp án: " + ", ".join(f"{t} {so_box[t]}" for t in LOP) + ".", ""]
-    ghi, dems, thap = [], {}, {}
+    ghi, dems, thap, maps = [], {}, {}, {}
     md += ["### Bảng 1. mAP (model.val, 3 lớp dùng)", "", "| Mô hình | " + " | ".join(f"{t} mAP50 | {t} mAP50-95" for t in LOP)
            + " | TB mAP50 | TB mAP50-95 |", "|---" * 9 + "|"]
     for ten, det in dets.items():
-        m = cham_map(det, tap, thu_muc_tam / f"{ten_tap}_{ten}")
+        m = cham_map(det, tap, thu_muc_tam / f"{ten_tap}_{len(maps)}")
+        maps[ten] = m
         co = [v for v in m.values() if v]
         tb = [float(np.mean([v[i] for v in co])) if co else None for i in (0, 1)]
         md.append(f"| {ten} | " + " | ".join(f"{so(v[0] if v else None)} | {so(v[1] if v else None)}" for v in (m[t] for t in LOP))
@@ -106,7 +153,7 @@ def cham_tap(ten_tap: str, tap: list, dets: dict, thu_muc_tam: Path) -> tuple[li
     md += ["", "| Hiệu Recall Hardhat | Giá trị | KTC 95% | Chứa 0? |", "|---|---|---|---|"]
     if UNG_VIEN in dems:
         for ten in dems:
-            if ten == UNG_VIEN:
+            if ten == UNG_VIEN or ten.endswith(CO_NMS):  # chi so cac dau ra chinh thuc
                 continue
             x, y = dems[UNG_VIEN]["Hardhat"], dems[ten]["Hardhat"]
 
@@ -134,19 +181,28 @@ def cham_tap(ten_tap: str, tap: list, dets: dict, thu_muc_tam: Path) -> tuple[li
     if thieu:
         md += ["", f"**Thiếu cảnh bắt buộc:** {', '.join(thieu)}."]
 
+    quet = {ten: {c: dem(d, dap_an, c) for c in QUET} for ten, d in thap.items()}
     if UNG_VIEN in thap:
         md += ["", f"### Bảng 4. Ngưỡng đề xuất cho `{UNG_VIEN}` (F1 lớn nhất, quét 0,10–0,70 bước 0,05; chỉ đề xuất)", "",
                "| Lớp | conf | F1 | P | R |", "|---|---|---|---|---|"]
-        quet = {c: dem(thap[UNG_VIEN], dap_an, c) for c in QUET}
         for t in LOP:
-            tot = None
-            for c in QUET:
-                tp, fp, fn = quet[c][t].sum(0)
-                f1 = 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else None
-                if f1 is not None and (tot is None or f1 > tot[1]):
-                    tot = (c, f1, *p_r(tp, fp, fn))
+            c = nguong_tot(quet[UNG_VIEN], t)
+            d = None if c is None else quet[UNG_VIEN][c][t].sum(0)
+            tot = None if c is None else (c, f1(d), *p_r(*d))
             md.append(f"| {t} | " + (" | ".join([so(tot[0], 2), *(so(x) for x in tot[1:])]) if tot else "– | – | – | –") + " |")
-        md.append("\nNgưỡng này chọn trên chính tập chấm điểm nên lạc quan; không dùng để báo cáo độ chính xác.")
+        md.append("\nNgưỡng này chọn trên chính tập chấm điểm nên lạc quan; không dùng để báo cáo độ chính xác. Chỉ tính trên đầu ra "
+                  "chính thức (cùng đầu ra lúc chạy thật): không dùng ngưỡng này cho đầu ra kia.")
+    hai = [ten for ten in dets if ten + CO_NMS in dets]
+    if hai:
+        md += ["", "### Bảng 6. Hai đầu ra của YOLO26", "",
+               "| Mô hình | Lớp | mAP50 không NMS | mAP50 có NMS | F1 lớn nhất không NMS (conf) | F1 lớn nhất có NMS (conf) | "
+               "Hiệu F1 (có − không) | KTC 95% |", "|---" * 8 + "|"]
+        for ten in hai:
+            md += bang_hai_dau_ra(ten, maps, quet, n)
+        md += ["", "Đầu ra **chính thức là không NMS**: chấm, chọn ngưỡng và chạy thật đều dùng nó. Chỉ đề xuất đổi khi có NMS hơn rõ: "
+               "KTC của hiệu F1 nằm hẳn trên 0 ở `Hardhat` hoặc `Safety-Vest`, và không lớp nào kém rõ. Đổi thì phải đổi cả ba chỗ: "
+               "`YoloDetector`, bản xuất OpenVINO, và chọn lại ngưỡng. Không so hai đầu ra tại cùng conf 0,35 (bảng 2, 3) để kết luận, "
+               "vì điểm tin cậy của chúng khác thang đo."]
     return md + [""], ghi
 
 
@@ -177,8 +233,9 @@ def main() -> None:
         cac_tap = {t.name: doc_tap(t) for t in a.tap}
     except (FileNotFoundError, ValueError) as e:
         sys.exit(f"Lỗi: {e}")
-    dets = {m: tao(s, m, "pytorch") for m in a.mo_hinh}
-    md = [f"# So sánh mô hình bảo hộ trên tập ảnh phòng lab ({datetime.now():%d/%m/%Y %H:%M})", ""]
+    dets = them_dau_ra_nms({m: tao(s, m, "pytorch") for m in a.mo_hinh}, lambda m: tao(s, m, "pytorch"))
+    md = [f"# So sánh mô hình bảo hộ trên tập ảnh phòng lab ({datetime.now():%d/%m/%Y %H:%M})", "",
+          f"Tên mô hình không ghi gì thêm = đầu ra **chính thức** (đang chạy thật). `{CO_NMS.strip()}` = đầu ra thứ hai của YOLO26, chỉ để so.", ""]
     if a.chay_thu:
         md += ["**CHẠY THỬ SCRIPT: nhãn không do người gán. Không dùng các số dưới đây.**", ""]
     ghi = []

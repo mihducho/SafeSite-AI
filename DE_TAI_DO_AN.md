@@ -456,3 +456,5 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 2. **`giam_sat.backend: openvino`**, ghim CPU.
 3. torch 1 luồng chỉ đặt khi giám sát chạy backend openvino. Tác dụng cả tiến trình: cổng chế độ cũ `khuon_mat_bao_ho` (YOLO PyTorch) chạy cùng lúc sẽ chậm hơn; cổng `chi_khuon_mat` không dùng torch.
 4. **Nhãn tập phòng lab gán theo vật:** mũ bảo hộ, áo phản quang nhìn thấy được thì gán `Hardhat` / `Safety-Vest`, dù đang đội, mặc, cầm tay, vắt vai hay để trên bàn. Có đội, có mặc hay không do DA5 xét theo vị trí trên người. Mũ bảo hiểm xe máy, mũ lưỡi trai, nón, áo thường màu cam hoặc vàng không gán. Bảng 3 của `so_sanh_yolo.py`: báo sai là box không khớp nhãn nào.
+5. **Đầu ra YOLO26: không NMS** cho cả chấm chính thức, chỉnh ngưỡng và chạy thật (chốt mục 1). `so_sanh_yolo.py` vẫn chấm cả hai để đối chiếu; chỉ xem lại nếu tập phòng lab cho thấy đầu ra có NMS tốt hơn rõ.
+6. **Đăng nhập camera RTSP qua cầu nối trong tiến trình** (`src/checkpoint/cau_noi_rtsp.py`): camera Imou đưa ra MD5 và SHA-256, FFmpeg của OpenCV không trả lời được nên luôn báo 401. Cầu nối chỉ nghe `127.0.0.1`, dùng thư viện chuẩn. Chi tiết: `docs/camera_rtsp.md`.

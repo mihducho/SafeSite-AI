@@ -153,11 +153,13 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Cần quay và gán nhãn (`docs/huong_dan_gan_nhan_lab.md`), rồi chạy `scripts/so_sanh_yolo.py`.
 - Đo lại tốc độ bằng video phòng lab: `scripts/do_toc_do_yolo.py` (lần đầu dùng video cổng,
   `docs/bao_cao/ket_qua_goc/toc_do_yolo_20261227.md`).
-- Quay thử thật với camera Imou: `quay_video.py`, `xem_thu_yolo.py` mới thử bằng tệp video và máy chủ RTSP giả.
+- Quay thử thật với camera Imou: `quay_video.py`, `xem_thu_yolo.py` mới thử bằng tệp video và máy chủ RTSP giả. Lỗi đăng nhập (camera
+  đưa ra MD5 và SHA-256) đã sửa 28/12/2026 bằng cầu nối, xem `docs/camera_rtsp.md`; bản thử của cầu nối đã lấy được hình từ camera thật.
 
-### 11. Chọn đầu ra của YOLO26 (có NMS hay không NMS)
+### 11. Chọn đầu ra của YOLO26: **đã quyết 28/12/2026, dùng không NMS**
 
-- Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Cần quyết trước khi chấm tập phòng lab và chọn ngưỡng.
+- Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Chấm chính thức,
+  chỉnh ngưỡng và chạy thật đều dùng đầu ra không NMS. `so_sanh_yolo.py` chấm cả hai (bảng 6); chỉ xem lại nếu có NMS hơn rõ trên tập lab.
 
 ### 12. Đo lại tốc độ với ultralytics 8.4.262 khi máy rảnh
 

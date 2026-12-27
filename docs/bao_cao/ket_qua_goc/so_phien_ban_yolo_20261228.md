@@ -103,3 +103,23 @@
 | (c) | 45 | Person 0.90, Safety-Vest 0.92 | Person 0.95, Safety-Vest 0.95 |
 | (c) | 46 | Person 0.93, Safety-Vest 0.65 | Person 0.95, Safety-Vest 0.66 |
 | (c) | 48 | Person 0.32 | Person 0.35 |
+
+## Sau khi nâng lên 8.4.262
+
+**Y5, YOLO11s (`ppe_s`) trước và sau khi nâng**, 20 khung cố định từ `data/raw/cong_gia_v1` (mẫu lưu bằng 8.4.152: `tests/du_lieu/y5_yolo11s_20_khung.json`):
+
+| | 8.4.152 | 8.4.262 |
+|---|---|---|
+| Box Person | 31 | 31 |
+| Box Hardhat | 10 | 10 |
+| Box Safety-Vest | 14 | 14 |
+
+20/20 khung đạt. IoU nhỏ nhất 0,996; điểm lệch lớn nhất 0,000005 (ngưỡng: IoU ≥ 0,95, lệch ≤ 0,02).
+
+**Đã xuất lại OpenVINO sau khi nâng**, cả ba mô hình (`metadata.yaml` trong từng thư mục xuất):
+
+| Mô hình | Lúc xuất | ultralytics | Đầu ra | Khớp PyTorch (CPU) |
+|---|---|---|---|---|
+| ppe_26s_sh17 | 28/12/2026 00:20:40 | 8.4.262 | không NMS | 50/50 |
+| ppe_s | 28/12/2026 00:20:55 | 8.4.262 | thường (YOLO11 chỉ có một đầu ra) | 50/50 |
+| ppe_26s | 28/12/2026 00:21:11 | 8.4.262 | không NMS | 50/50 |

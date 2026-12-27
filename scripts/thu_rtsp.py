@@ -6,20 +6,26 @@ Cách chạy (laptop phải cùng mạng Wi-Fi với camera):
 
 Mật khẩu thiết bị được hỏi lúc chạy (không hiện khi gõ), không lưu vào file nào.
 Thêm --hien-mat-khau để thấy chữ khi gõ (nhớ chạy cls sau khi thử xong).
+Đăng nhập qua cầu nối src/checkpoint/cau_noi_rtsp.py (docs/camera_rtsp.md): camera đòi MD5 hay SHA-256 đều được.
 Phím: s = chụp ảnh vào thư mục anh_rtsp/, q hoặc Esc = thoát.
 """
 import argparse
 import getpass
 import os
-import socket
+import sys
 import threading
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 # Bắt FFmpeg đọc RTSP qua TCP: Wi-Fi điện thoại hay rớt gói UDP, ảnh sẽ bị nhòe xám.
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 
 import cv2  # noqa: E402  (phải nhập sau khi đặt biến môi trường)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.checkpoint.camera import CameraError, open_capture, parse_source  # noqa: E402
+from src.checkpoint.cau_noi_rtsp import KHONG_TOI, KIEU_LA, SAI_MAT_KHAU  # noqa: E402
 
 
 def tao_url(ip, port, user, mat_khau, luong_phu, duong_dan):
@@ -64,23 +70,22 @@ def mo_ta_mat_khau(mk):
     return dong
 
 
-def chan_doan(ip, port):
-    """Khi không mở được luồng: xem camera có trả lời RTSP không."""
-    try:
-        with socket.create_connection((ip, port), timeout=3) as s:
-            s.sendall(f"DESCRIBE rtsp://{ip}:{port}/cam/realmonitor?channel=1&subtype=0 RTSP/1.0\r\n"
-                      "CSeq: 1\r\nAccept: application/sdp\r\n\r\n".encode())
-            s.settimeout(3)
-            tra_loi = s.recv(1024).decode(errors="replace").splitlines()
-            dong_dau = tra_loi[0] if tra_loi else "(trả lời rỗng)"
-    except OSError as e:
-        print(f"  -> Không kết nối được {ip}:{port} ({e}).")
-        print("     Laptop và camera chưa cùng mạng, sai IP, hoặc điểm phát của điện thoại chặn các máy nhìn thấy nhau.")
-        return
-    print(f"  -> Camera có trả lời: {dong_dau}")
-    if "401" in dong_dau:
-        print("     Camera đòi mật khẩu (bình thường). Nếu vẫn không mở được thì nhiều khả năng sai mật khẩu thiết bị,")
-        print("     hoặc chưa bật 'Ủy quyền ứng dụng khách bên thứ ba' / cần khởi động lại camera sau khi bật.")
+def chan_doan(loi: CameraError, ip, port, co_mat_khau=True):
+    """Nói đúng nguyên nhân, theo những gì cầu nối thấy khi đăng nhập thật."""
+    kieu = ", ".join(loi.kieu) or "không rõ"
+    if loi.ly_do == KHONG_TOI:
+        print(f"  -> Không kết nối được {ip}:{port}.")
+        print("     Laptop và camera chưa cùng mạng, sai IP (chạy tim_camera_rtsp.py), hoặc điểm phát chặn các máy nhìn thấy nhau.")
+    elif loi.ly_do == SAI_MAT_KHAU:
+        print(f"  -> Camera có trả lời (kiểu xác thực: {kieu}), script đã gửi mật khẩu đúng cách nhưng camera từ chối.")
+        print("     Kiểm tra mật khẩu thiết bị (mã an toàn trên tem). Đừng thử liên tục: sai nhiều lần camera sẽ tạm khóa.")
+    elif loi.ly_do == KIEU_LA:
+        print(f"  -> Camera đòi kiểu xác thực script chưa hỗ trợ: {kieu}. Chưa gửi mật khẩu, nên chưa biết mật khẩu đúng hay không.")
+    elif not co_mat_khau:
+        print("  -> Bạn chưa gõ mật khẩu (để trống). Chạy lại và nhập mật khẩu thiết bị.")
+    else:
+        print("  -> Không lấy được hình, nhưng camera không từ chối mật khẩu. Thử --luong-phu, hoặc tắt bật lại camera;")
+        print("     kiểm tra đã bật 'Ủy quyền ứng dụng khách bên thứ ba' trong ứng dụng Imou.")
 
 
 class DocMoiNhat:
@@ -142,13 +147,12 @@ def main():
     print("Đang mở:", url_de_in(url))
 
     t0 = time.time()
-    cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG,
-                           [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 10000])
-    if not cap.isOpened():
+    try:
+        cap = open_capture(parse_source(url), {"url_open_timeout_s": 10, "url_read_timeout_s": 10})
+    except CameraError as e:
         print(f"KHÔNG mở được luồng sau {time.time() - t0:.1f} s.")
-        chan_doan(a.ip, a.port)
+        chan_doan(e, a.ip, a.port, bool(mat_khau))
         return 1
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     print(f"Đã mở luồng sau {time.time() - t0:.1f} s.")
 
     doc = DocMoiNhat(cap)

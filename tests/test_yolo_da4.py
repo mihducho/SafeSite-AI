@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from scripts.nhan_goi_y import lop_goi_y, nhiem_vu  # noqa: E402
 from scripts.quay_video import tep_tiep_theo  # noqa: E402
-from scripts.so_sanh_yolo import dem  # noqa: E402
+from scripts.so_sanh_yolo import CO_NMS, bang_hai_dau_ra, dem, nguong_tot, them_dau_ra_nms  # noqa: E402
 from scripts.trich_anh_lab import chon_deu  # noqa: E402
 from src.checkpoint.detector import (THIET_BI_OPENVINO, YoloDetector, cau_hinh_giam_sat, chon_tep_mo_hinh,  # noqa: E402
                                      tao_detector_giam_sat, thu_muc_openvino)
@@ -338,6 +338,42 @@ class ScriptLabTest(unittest.TestCase):
             self.assertEqual(tep_tiep_theo(Path(t), "den_du", "du_do").name, "den_du_du_do_08.mp4")
         self.assertEqual(chon_deu(list(range(15)), 8), [0, 2, 4, 6, 8, 10, 12, 14])
         self.assertEqual(chon_deu([1, 2], 8), [1, 2])
+
+
+class HaiDauRaTest(unittest.TestCase):
+    """28/12/2026: so_sanh_yolo.py cham ca hai dau ra cua YOLO26; dau ra chinh thuc phai la dau ra dang chay that."""
+
+    def test_chi_yolo26_co_ban_thu_hai_va_ban_chinh_thuc_giu_nguyen(self):
+        tao = lambda ten: SimpleNamespace(predict_kw={"conf": .1, **({"nms": False} if "26" in ten else {})})  # noqa: E731
+        goc = {t: tao(t) for t in ("ppe_s", "ppe_26s_sh17")}
+        kq = them_dau_ra_nms(goc, tao)
+        self.assertEqual(list(kq), ["ppe_s", "ppe_26s_sh17", "ppe_26s_sh17" + CO_NMS])
+        self.assertIs(kq["ppe_26s_sh17"], goc["ppe_26s_sh17"])
+        self.assertIs(kq["ppe_26s_sh17"].predict_kw["nms"], False)
+        self.assertNotIn("nms", kq["ppe_26s_sh17" + CO_NMS].predict_kw)
+
+    def test_chay_that_va_ban_openvino_cung_dau_ra_chinh_thuc(self):
+        """Ban .pt chay nms=False; ban OpenVINO xuat bang ultralytics dang cai, cung dau ra khong NMS."""
+        import ultralytics
+        import yaml
+        for ten in ("ppe_26s_sh17", "ppe_26s"):
+            tep = thu_muc_openvino(pt(ten)) / "metadata.yaml"
+            if not pt(ten).is_file() or not tep.is_file():
+                self.skipTest(f"thieu weights/{ten} hoac ban OpenVINO cua no")
+            self.assertIs(tao_detector_giam_sat(giam_sat(model=pt(ten), backend="pytorch")).predict_kw["nms"], False)
+            m = yaml.safe_load(tep.read_text(encoding="utf-8"))
+            self.assertIs(m["end2end"], True)
+            self.assertEqual(m["version"], ultralytics.__version__)
+
+    def test_nguong_tot_va_bang_hai_dau_ra(self):
+        n = 20
+        k = lambda tp, fp, fn: {t: np.tile([tp, fp, fn], (n, 1)).astype(float) for t in LOP}  # noqa: E731
+        quet = {"a": {.1: k(1, 1, 0), .3: k(1, 0, 0), .5: k(1, 0, 0)}, "a" + CO_NMS: {.1: k(1, 1, 0), .3: k(1, 1, 0), .5: k(0, 0, 1)}}
+        self.assertEqual(nguong_tot(quet["a"], "Hardhat"), .3)  # bang nhau: lay nguong thap
+        self.assertIsNone(nguong_tot({.1: k(0, 0, 0)}, "Hardhat"))
+        m = {x: {t: (.5, .4) for t in LOP} for x in quet}
+        dong = bang_hai_dau_ra("a", m, quet, n)[LOP.index("Hardhat")]
+        self.assertIn("| 1,000 (0,30) | 0,667 (0,10) | -0,333 | [-0,333; -0,333] |", dong)
 
 
 if __name__ == "__main__":

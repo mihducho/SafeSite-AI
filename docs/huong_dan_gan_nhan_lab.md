@@ -20,6 +20,8 @@ Thêm vào `.env` (thay phần trong ngoặc nhọn; ký tự đặc biệt tron
 GIAM_SAT_SOURCE=rtsp://admin:<mật khẩu>@<IP camera>:554/cam/realmonitor?channel=1&subtype=0
 ```
 
+Không kết nối được thì xem `docs/camera_rtsp.md`.
+
 Xem thử mô hình để chỉnh vị trí camera (`s` chụp ảnh, `q` thoát):
 
 ```powershell

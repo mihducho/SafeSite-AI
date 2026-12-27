@@ -21,11 +21,17 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.checkpoint.cau_noi_rtsp import CAU_LOI, CaptureQuaCauNoi, CauNoiRtsp, can_cau_noi
 from src.checkpoint.nguon_rtsp import an_url, dat_rtsp_tcp
 
 
 class CameraError(RuntimeError):
-    """Khong mo duoc nguon hinh, hoac khong nhan duoc khung hinh nao."""
+    """Khong mo duoc nguon hinh, hoac khong nhan duoc khung hinh nao.
+    ly_do, kieu: chi co khi mo RTSP qua cau noi dang nhap (cau_noi_rtsp.py)."""
+
+    def __init__(self, thong_bao: str = "", ly_do: str | None = None, kieu=()):
+        super().__init__(thong_bao)
+        self.ly_do, self.kieu = ly_do, list(kieu)
 
 
 # Goc xoay theo chieu kim dong ho (do) -> ma cv2.rotate. Vd dien thoai dung doc ma app
@@ -80,15 +86,26 @@ def open_capture(src: Source, cam_cfg: dict) -> cv2.VideoCapture:
     """Mo nguon hinh; khong mo duoc thi bao CameraError.
     URL (camera dien thoai): dat thoi gian cho khi mo / doc (camera.url_open_timeout_s, url_read_timeout_s). Khong dat thi
     FFmpeg cho mac dinh ~30 giay moi bao loi khi dien thoai khoa man hinh hoac mat wifi -> tu ket noi lai rat cham.
+    RTSP co mat khau: mo qua cau noi dang nhap (cau_noi_rtsp.py), vi FFmpeg khong tra loi duoc camera doi SHA-256.
     Webcam: camera.backend (mac_dinh / dshow / msmf; thieu khoa = mac_dinh)."""
     if src.kind == "file" and not Path(src.value).exists():
         raise CameraError(f"Khong tim thay file video: {src.value}")
+    cau_noi = None
     if src.kind == "url":
         if src.value.lower().startswith("rtsp"):
             dat_rtsp_tcp()
         ms = lambda key: int(cam_cfg.get(key, 5) * 1000)  # noqa: E731
-        cap = cv2.VideoCapture(src.value, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, ms("url_open_timeout_s"),
-                                                           cv2.CAP_PROP_READ_TIMEOUT_MSEC, ms("url_read_timeout_s")])
+        dia_chi = src.value
+        if can_cau_noi(src.value):
+            try:
+                cau_noi = CauNoiRtsp(src.value, cam_cfg.get("url_open_timeout_s", 5))
+            except (ValueError, OSError) as e:
+                raise CameraError(f"Khong mo duoc nguon hinh: {an_url(src.value)} ({e})") from None
+            dia_chi = cau_noi.url
+        cap = cv2.VideoCapture(dia_chi, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, ms("url_open_timeout_s"),
+                                                         cv2.CAP_PROP_READ_TIMEOUT_MSEC, ms("url_read_timeout_s")])
+        if cau_noi is not None:
+            cap = CaptureQuaCauNoi(cap, cau_noi)
     elif src.kind == "webcam":
         backend = cam_cfg.get("backend") or "mac_dinh"
         if backend not in WEBCAM_BACKENDS:
@@ -104,7 +121,9 @@ def open_capture(src: Source, cam_cfg: dict) -> cv2.VideoCapture:
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # it bo dem nhat co the (khong phai backend nao cung ho tro)
     if not cap.isOpened():
         cap.release()
-        raise CameraError(f"Khong mo duoc nguon hinh: {an_url(src.value)}")
+        ly_do = cau_noi.ly_do if cau_noi is not None else None
+        raise CameraError(f"Khong mo duoc nguon hinh: {an_url(src.value)}" + (f": {CAU_LOI[ly_do]}" if ly_do else ""),
+                          ly_do, cau_noi.kieu if cau_noi is not None else ())
     return cap
 
 
