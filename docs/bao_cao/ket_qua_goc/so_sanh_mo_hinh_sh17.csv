@@ -1,0 +1,49 @@
+mo_hinh,tap_test,lop,map50,map50_95,recall
+YOLO11s (bộ cũ),test_css,Person,0.9061,0.7049,0.8441
+YOLO11s (bộ cũ),test_css,Hardhat,0.8067,0.527,0.7652
+YOLO11s (bộ cũ),test_css,Safety-Vest,0.8489,0.6209,0.7781
+YOLO11s (bộ cũ),test_css,TB_3_LOP,0.8539,0.6176,
+YOLO11s (bộ cũ),test_css_sach,Person,0.8199,0.6179,0.7593
+YOLO11s (bộ cũ),test_css_sach,Hardhat,0.8841,0.6128,0.8571
+YOLO11s (bộ cũ),test_css_sach,Safety-Vest,0.8787,0.6651,0.8466
+YOLO11s (bộ cũ),test_css_sach,TB_3_LOP,0.8609,0.6319,
+YOLO11s (bộ cũ),test_cppe,Person,0.7497,0.388,0.7263
+YOLO11s (bộ cũ),test_cppe,Hardhat,0.7939,0.5774,0.7246
+YOLO11s (bộ cũ),test_cppe,Safety-Vest,0.7329,0.4169,0.6168
+YOLO11s (bộ cũ),test_cppe,TB_3_LOP,0.7588,0.4607,
+YOLO11s (bộ cũ),test_sh17,Person,0.6377,0.3295,0.579
+YOLO11s (bộ cũ),test_sh17,Hardhat,0.4371,0.2852,0.6145
+YOLO11s (bộ cũ),test_sh17,Safety-Vest,0.3946,0.2311,0.5263
+YOLO11s (bộ cũ),test_sh17,TB_3_LOP,0.4898,0.2819,
+YOLO26s (bộ cũ),test_css,Person,0.917,0.7168,0.8685
+YOLO26s (bộ cũ),test_css,Hardhat,0.8383,0.5501,0.7827
+YOLO26s (bộ cũ),test_css,Safety-Vest,0.855,0.6355,0.7901
+YOLO26s (bộ cũ),test_css,TB_3_LOP,0.8701,0.6341,
+YOLO26s (bộ cũ),test_css_sach,Person,0.8848,0.6817,0.821
+YOLO26s (bộ cũ),test_css_sach,Hardhat,0.9189,0.6268,0.8711
+YOLO26s (bộ cũ),test_css_sach,Safety-Vest,0.9008,0.6762,0.8923
+YOLO26s (bộ cũ),test_css_sach,TB_3_LOP,0.9015,0.6615,
+YOLO26s (bộ cũ),test_cppe,Person,0.82,0.4952,0.8269
+YOLO26s (bộ cũ),test_cppe,Hardhat,0.8617,0.6224,0.7863
+YOLO26s (bộ cũ),test_cppe,Safety-Vest,0.771,0.4732,0.6611
+YOLO26s (bộ cũ),test_cppe,TB_3_LOP,0.8176,0.5303,
+YOLO26s (bộ cũ),test_sh17,Person,0.692,0.3887,0.5417
+YOLO26s (bộ cũ),test_sh17,Hardhat,0.4411,0.2767,0.6627
+YOLO26s (bộ cũ),test_sh17,Safety-Vest,0.4276,0.2658,0.4191
+YOLO26s (bộ cũ),test_sh17,TB_3_LOP,0.5202,0.3104,
+YOLO26s (cũ + Ultralytics + SH17),test_css,Person,0.9195,0.7216,0.8545
+YOLO26s (cũ + Ultralytics + SH17),test_css,Hardhat,0.8393,0.5561,0.7652
+YOLO26s (cũ + Ultralytics + SH17),test_css,Safety-Vest,0.8618,0.6335,0.7885
+YOLO26s (cũ + Ultralytics + SH17),test_css,TB_3_LOP,0.8735,0.637,
+YOLO26s (cũ + Ultralytics + SH17),test_css_sach,Person,0.8684,0.6927,0.8086
+YOLO26s (cũ + Ultralytics + SH17),test_css_sach,Hardhat,0.9299,0.6277,0.8652
+YOLO26s (cũ + Ultralytics + SH17),test_css_sach,Safety-Vest,0.89,0.6593,0.8736
+YOLO26s (cũ + Ultralytics + SH17),test_css_sach,TB_3_LOP,0.8961,0.6599,
+YOLO26s (cũ + Ultralytics + SH17),test_cppe,Person,0.9593,0.8309,0.9231
+YOLO26s (cũ + Ultralytics + SH17),test_cppe,Hardhat,0.9153,0.7597,0.8478
+YOLO26s (cũ + Ultralytics + SH17),test_cppe,Safety-Vest,0.927,0.7504,0.8462
+YOLO26s (cũ + Ultralytics + SH17),test_cppe,TB_3_LOP,0.9338,0.7803,
+YOLO26s (cũ + Ultralytics + SH17),test_sh17,Person,0.8993,0.738,0.8756
+YOLO26s (cũ + Ultralytics + SH17),test_sh17,Hardhat,0.7519,0.5359,0.7229
+YOLO26s (cũ + Ultralytics + SH17),test_sh17,Safety-Vest,0.7161,0.4977,0.6726
+YOLO26s (cũ + Ultralytics + SH17),test_sh17,TB_3_LOP,0.7891,0.5905,

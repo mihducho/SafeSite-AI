@@ -43,7 +43,7 @@ class YoloDetector:
         if str(mcfg.get("device") or "").startswith("intel:"):
             # OpenVINO tu quan ly luong; torch chi con thu nho anh. Ultralytics dat torch 7 luong luc nap, cac luong do quay
             # cho sau moi buoc, tranh CPU voi OpenVINO (do 27/12/2026: ~130 -> ~70 ms/khung). Dat SAU lan chay dau vi luc
-            # do Ultralytics moi dat lai. Tac dung ca tien trinh: cong che do cu (YOLO PyTorch) chay cung se cham di.
+            # do Ultralytics moi dat lai. Chi khi backend openvino (cau_hinh_giam_sat). Tac dung ca tien trinh: cong che do cu (YOLO PyTorch) chay cung se cham di.
             import torch
             self.warmup()
             torch.set_num_threads(1)

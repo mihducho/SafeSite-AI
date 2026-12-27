@@ -1,6 +1,8 @@
-"""Test DA4 (prompt_dai_tu/PROMPT_DA4_YOLO26.md muc F): Y1-Y4, Y6, Y7. Y5 khong can: ultralytics giu nguyen 8.4.152.
-Y1 can tep mo hinh that trong weights/ (khong vao git): thieu thi bo qua co thong bao.
+"""Test DA4 (prompt_dai_tu/PROMPT_DA4_YOLO26.md muc F): Y1-Y7.
+Y5: tests/du_lieu/y5_yolo11s_20_khung.json luu bang ultralytics 8.4.152 truoc khi nang (28/12/2026).
+Y1, Y5 can tep mo hinh that trong weights/ (khong vao git): thieu thi bo qua co thong bao.
 Chay: .venv\\Scripts\\python.exe -m unittest discover -s tests -v"""
+import json
 import os
 import socket
 import subprocess
@@ -144,6 +146,21 @@ class Y3NhanLabTest(unittest.TestCase):
         self.assertEqual([v[k] for k in ("x", "y", "width", "height")], [10, 10, 20, 50])
 
 
+class Torch1LuongTest(unittest.TestCase):
+    """torch 1 luong CHI khi giam sat chay backend openvino (28/12/2026 muc 3)."""
+
+    def test_chi_dat_khi_openvino(self):
+        s = load_settings()
+        for backend, so_lan in (("pytorch", 0), ("openvino", 1)):
+            with mock.patch("src.checkpoint.detector.chon_tep_mo_hinh", return_value=Path("x")), \
+                    mock.patch.object(YoloDetector, "warmup"), mock.patch("torch.set_num_threads") as dat:
+                YoloDetector(cau_hinh_giam_sat(giam_sat(backend=backend)), model=SimpleNamespace(names=TEN_3))
+                self.assertEqual(dat.call_count, so_lan, backend)
+                YoloDetector(s, model=SimpleNamespace(names=TEN_10))  # cong che do cu: khong bao gio dat
+                self.assertEqual(dat.call_count, so_lan)
+        self.assertEqual(s["giam_sat"]["backend"], "openvino")
+
+
 class Y4CongCuTest(unittest.TestCase):
     def test_y4_cong_che_do_cu_van_dung_yolo11s(self):
         from src.checkpoint import detector
@@ -155,6 +172,22 @@ class Y4CongCuTest(unittest.TestCase):
             det = detector.get_detector(s)
         nap.assert_called_once_with(pt("ppe_s"))
         self.assertEqual(det.predict_kw, {"conf": .35, "iou": .7, "imgsz": 640, "verbose": False})  # dung tham so nhu truoc DA4
+
+
+class Y5NangUltralyticsTest(unittest.TestCase):
+    def test_y5_yolo11s_giong_truoc_khi_nang(self):
+        from scripts.so_khop_openvino import lay_khung
+        from src.checkpoint.detector import Detections
+        mau = json.loads((ROOT / "tests" / "du_lieu" / "y5_yolo11s_20_khung.json").read_text(encoding="utf-8"))
+        if not pt("ppe_s").is_file() or not (ROOT / mau["video"]).is_dir():
+            self.skipTest(f"thieu weights/ppe_s hoac {mau['video']}")
+        det = YoloDetector(load_settings())
+        khung = lay_khung(ROOT / mau["video"], len(mau["khung"]))
+        self.assertEqual(len(khung), 20)
+        for i, (f, m) in enumerate(zip(khung, mau["khung"])):
+            cu = Detections(np.array(m["xyxy"]).reshape(-1, 4), np.array(m["cls"], int), np.array(m["conf"]))
+            kq = so_khop_hai_ban(cu, det(f), iou_min=0.95, lech_max=0.02)
+            self.assertTrue(kq["dat"], (i, kq))
 
 
 class Y6MatKhauTest(unittest.TestCase):
@@ -232,10 +265,18 @@ class Y6MatKhauTest(unittest.TestCase):
         self.chay("xem_thu_yolo.py", "--backend", "pytorch", cong=cong)
 
     @unittest.skipUnless((ROOT / "scripts" / "thu_rtsp.py").is_file(), "chua co scripts/thu_rtsp.py trong du an")
-    def test_y6_thu_rtsp_khong_in_url_tho(self):
-        ma = (ROOT / "scripts" / "thu_rtsp.py").read_text(encoding="utf-8")
-        self.assertIn("getpass", ma)
-        self.assertIn("****", ma)
+    def test_y6_thu_rtsp_khong_in_mat_khau(self):
+        with socket.create_server(("127.0.0.1", 0)) as s:
+            cong = str(s.getsockname()[1])
+        env = dict(os.environ, MK_THU="Mat@Khau/BiMat", PYTHONIOENCODING="utf-8", OPENCV_LOG_LEVEL="DEBUG", OPENCV_FFMPEG_DEBUG="1")
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "thu_rtsp.py"), "--ip", "127.0.0.1", "--port", cong,
+                            "--khong-hien", "1", "--mat-khau-env", "MK_THU"], env=env, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=90)
+        ra = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, ra)
+        self.assertIn("admin:****@127.0.0.1", ra)
+        for lo in ("Mat@Khau", "BiMat"):
+            self.assertNotIn(lo, ra)
 
 
 class Y7GhepBoxTest(unittest.TestCase):
@@ -258,6 +299,15 @@ class Y7GhepBoxTest(unittest.TestCase):
         self.assertEqual(p_r(*k["Hardhat"].sum(0)), (None, 0.0))  # box mu 0,20 duoi nguong
         self.assertEqual(p_r(*dem(doan, dap, .1)["Hardhat"].sum(0)), (1.0, 1.0))
         self.assertEqual(p_r(*k["Safety-Vest"].sum(0)), (None, None))
+
+    def test_y7_canh_de_nham_mu_cam_tay_la_dung_mu_xe_may_la_bao_sai(self):
+        """Nhan theo vat (28/12/2026): mu bao ho cam tay co nhan -> dung; mu bao hiem xe may khong co nhan -> bao sai."""
+        r = lambda *b: np.array(b, float).reshape(-1, 4)  # noqa: E731
+        rong = (r(), np.array([]))
+        cam_tay, xe_may = [50, 80, 60, 90], [10, 0, 20, 10]
+        dap = [{"Person": r(), "Hardhat": r(cam_tay), "Safety-Vest": r()}]
+        doan = [{"Person": rong, "Hardhat": (r(cam_tay, xe_may), np.array([.8, .7])), "Safety-Vest": rong}]
+        self.assertEqual(dem(doan, dap, .35)["Hardhat"].tolist(), [[1, 1, 0]])
 
     def test_y7_bootstrap_cung_hat_giong_cung_khoang(self):
         m = np.array([[1, 0, 1], [2, 1, 0], [0, 0, 2], [3, 0, 0], [1, 1, 1]])

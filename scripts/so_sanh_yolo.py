@@ -127,6 +127,9 @@ def cham_tap(ten_tap: str, tap: list, dets: dict, thu_muc_tam: Path) -> tuple[li
         for ten, d in dems.items():
             h, v = w @ d["Hardhat"], w @ d["Safety-Vest"]
             md.append(f"| {c} | {w.sum()} | {nguoi} | {ten} | {so(p_r(*h)[1])} | {so(p_r(*v)[1])} | {int(h[1])} | {int(v[1])} |")
+    md += ["", "Báo sai = box không khớp nhãn nào cùng lớp (IoU ≥ 0,5). Nhãn gán theo vật: mũ bảo hộ cầm tay, áo phản quang vắt vai "
+           "hay để trên bàn đều có nhãn, nên phát hiện chúng là đúng; mũ bảo hiểm xe máy, mũ lưỡi trai, nón, áo cam / vàng thường "
+           "không có nhãn, nên nhận nhầm chúng là báo sai. Quan trọng nhất ở cảnh `de_nham` và `trong`."]
     thieu = [c for c in ("de_nham", "trong") if c not in canh]
     if thieu:
         md += ["", f"**Thiếu cảnh bắt buộc:** {', '.join(thieu)}."]

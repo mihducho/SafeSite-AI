@@ -18,7 +18,7 @@ def load_model(weights: str | Path | None = None) -> YOLO:
 
 
 def co_dau_khong_nms(model) -> bool:
-    """YOLO26 (.pt) co them dau ra 1-1 da loc san, khong can NMS. Ultralytics 8.4.152 mac dinh van dung dau ra thuong +
+    """YOLO26 (.pt) co them dau ra 1-1 da loc san, khong can NMS. Ultralytics (8.4.152 va 8.4.262) mac dinh van dung dau ra thuong +
     NMS, phai truyen nms=False moi dung dau ra nay. YOLO11 khong co -> False. Ban OpenVINO: chon luc xuat -> False."""
     lop = getattr(getattr(model, "model", None), "model", None)
     return lop is not None and getattr(lop[-1], "one2one_cv2", None) is not None

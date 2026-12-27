@@ -281,7 +281,8 @@ giam_sat:
   bat: false
   nguon: "1"                      # số webcam hoặc tệp video; camera IP: URL RTSP có mật khẩu đặt GIAM_SAT_SOURCE trong .env
   model: weights/ppe_26s_sh17/weights/best.pt   # tạm chọn; DA4 chốt bằng tập ảnh phòng lab
-  backend: pytorch                 # pytorch | openvino; DA4 đo, dùng openvino nếu nhanh hơn
+  backend: openvino                # pytorch | openvino (2026-12-28, mục 13); openvino ghim CPU, đặt torch 1 luồng cho cả
+                                   # tiến trình: cổng chế độ cũ khuon_mat_bao_ho (YOLO PyTorch) chạy cùng lúc sẽ chậm hơn
   imgsz: 640
   conf: 0.35
   conf_theo_lop: {}                # ghi đè theo tên lớp, ví dụ {Hardhat: 0.30}; DA4 đề xuất
@@ -449,3 +450,9 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 - Kiểm tra 3 thư mục kết quả (27/12, 22:20): cả 3 hội tụ, không quá khớp; tên lớp trong cả 3 `best.pt` đúng; đã bỏ optimizer (khoảng 20 MB). `ppe_26s_sh17`: best = epoch 93, tổng 7,36 giờ T4 qua 3 phiên (1–40, 41–93, 94–100), chỗ nối khi chạy tiếp không bị tụt; 10 epoch tắt mosaic gần như không thêm điểm. Ma trận nhầm lẫn: các lớp hầu như không nhầm với nhau (≤3%), lỗi chủ yếu là sót (mũ 12%, áo 10%, người 4%); 66% báo nhầm là Person. F1 trung bình cao nhất 0,869 ở ngưỡng 0,355, phẳng trong khoảng 0,2–0,6 → ngưỡng khởi điểm 0,35. Lưu ý: 66% mũ và 64% áo trong tập val đến từ val bộ cũ (rò rỉ); test_sh17 chỉ có 83 mũ, 57 áo nên số từng lớp ở đó dao động lớn. SHA-256 `ppe_26s_sh17/weights/best.pt`: cdb33073e0195e0846ca66f2a2cfbaf91a354510e95baa43496fa70d170ca14c. **Chốt dùng mô hình này cho hệ thống**; `ppe_26s` giữ làm đối chứng. Tập phòng lab phải có ca âm: mũ bảo hiểm xe máy, mũ lưỡi trai, áo cam/vàng thường.
 - Camera giám sát đổi sang camera IP **Imou IPC-C32SP** (mua 26/12), lấy hình qua RTSP trong mạng nội bộ (luồng chính `subtype=0` 2304×1296, luồng phụ `subtype=1`), đọc bằng FFmpeg qua TCP (`OPENCV_FFMPEG_CAPTURE_OPTIONS=rtsp_transport;tcp`). Mật khẩu chỉ ở `.env` (`GIAM_SAT_SOURCE`). Webcam laptop vẫn dùng cho cổng; Rapoo C260 làm dự phòng.
 - DA4 viết lại thành bản 2: chấm 3 mô hình trên tập ảnh phòng lab; nhãn gợi ý cho tập chấm điểm chỉ có `Person` (mũ, áo vẽ tay để không thiên vị mô hình nào); tập lab có cảnh `de_nham` (mũ bảo hiểm xe máy, mũ lưỡi trai, áo cam thường, cầm mũ trên tay). Bộ Ultralytics Construction-PPE bản 11/2026 gồm cả ảnh do máy tạo, thêm một lý do để lấy tập lab làm trọng tài.
+
+**2026-12-28 (duyệt giữa kỳ DA4):**
+1. **Nâng ultralytics 8.4.152 → 8.4.262** (bản đã train `ppe_26s_sh17`). So 50 khung, conf 0,25 (`so_phien_ban_yolo_20261228.md`): 8.4.262 mặc định **vẫn dùng NMS**, và 8.4.152 mặc định khớp nó 50/50; hai bản chạy `nms=False` cũng khớp nhau 50/50. Vậy phiên bản không làm đổi kết quả. Bản dự án (`nms=False`, PyTorch và OpenVINO) chỉ khớp mặc định 5/50 vì dùng **đầu ra khác** của YOLO26. Sau khi nâng: Y5 đạt 20/20 khung, B4 đạt 50/50 cả ba mô hình. Chọn đầu ra có NMS hay không NMS: **chờ quyết định**.
+2. **`giam_sat.backend: openvino`**, ghim CPU.
+3. torch 1 luồng chỉ đặt khi giám sát chạy backend openvino. Tác dụng cả tiến trình: cổng chế độ cũ `khuon_mat_bao_ho` (YOLO PyTorch) chạy cùng lúc sẽ chậm hơn; cổng `chi_khuon_mat` không dùng torch.
+4. **Nhãn tập phòng lab gán theo vật:** mũ bảo hộ, áo phản quang nhìn thấy được thì gán `Hardhat` / `Safety-Vest`, dù đang đội, mặc, cầm tay, vắt vai hay để trên bàn. Có đội, có mặc hay không do DA5 xét theo vị trí trên người. Mũ bảo hiểm xe máy, mũ lưỡi trai, nón, áo thường màu cam hoặc vàng không gán. Bảng 3 của `so_sanh_yolo.py`: báo sai là box không khớp nhãn nào.

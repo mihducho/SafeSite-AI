@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from importlib import metadata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -113,9 +114,11 @@ def main() -> None:
     nen, may = psutil.cpu_percent(interval=3), thong_tin_may()
     dong = [f"# Tốc độ suy luận YOLO ({datetime.now():%d/%m/%Y %H:%M})", "",
             f"- **Máy:** {may.get('cpu')}, RAM {may.get('ram_gb', '?')} GB. CPU cả máy lúc chưa đo: {nen:.0f}% (ứng dụng khác đang mở).",
+            f"- **Phiên bản:** ultralytics {metadata.version('ultralytics')}, openvino {metadata.version('openvino')}.",
             f"- **Video:** `{Path(a.video).as_posix()}`, {a.so_khung} khung mỗi tổ hợp (2 vòng, vòng 2 đảo thứ tự), "
             f"bỏ {BO_DAU} khung đầu mỗi vòng, imgsz 640.",
             "- **ms/khung** gồm thu nhỏ ảnh, suy luận, lọc kết quả; không gồm đọc video. CPU: trung bình lúc đo.",
+            "- **Ứng dụng khác** = CPU cả máy trừ tiến trình đo. Cao hơn hẳn giữa các dòng thì dòng đó bị nhiễu, cần đo lại.",
             "- GPU Iris Xe chỉ để tham khảo: hệ thống ghim OpenVINO ở CPU."] + ([f"- {a.ghi_chu}"] if a.ghi_chu else [])
     fps = load_settings()["giam_sat"]["fps"]
     phan = [(None, 0)] + ([(a.kem_cong, 0), (a.kem_cong, fps)] if a.kem_cong else [])
@@ -130,15 +133,17 @@ def main() -> None:
                  + (f", YOLO giữ nhịp {nhip} khung/giây (`giam_sat.fps`)" if nhip else ", YOLO chạy liên tục hết sức"), ""]
         if cong:
             dong += [f"Cổng chạy cùng tiến trình với video `{Path(cong).as_posix()}` phát lặp lại (luôn có người: nặng hơn thực tế).", ""]
-        dong += ["| Mô hình | Backend | Trung bình (ms) | Trung vị (ms) | Phân vị 95 (ms) | Trung vị từng vòng | Tiến trình (nhân) | CPU cả máy |"
-                 + (" Lượt cổng | Lượt cổng, trung vị (ms) |" if cong else ""), "|---" * (10 if cong else 8) + "|"]
+        dong += ["| Mô hình | Backend | Trung bình (ms) | Trung vị (ms) | Phân vị 95 (ms) | Trung vị từng vòng | Tiến trình (nhân) | CPU cả máy | Ứng dụng khác |"
+                 + (" Lượt cổng | Lượt cổng, trung vị (ms) |" if cong else ""), "|---" * (11 if cong else 9) + "|"]
         for (ten, be, dev), v in kq.items():
             ms, giay = np.concatenate([x["ms"] for x in v]), [x["giay"] for x in v]
             l = [y for x in v for y in x["luot_cong"] if y]
             nhan = "PyTorch" if be == "pytorch" else "OpenVINO " + ("GPU Iris Xe" if "gpu" in dev else "CPU")
             dong.append((f"| {ten} | {nhan} | {ms.mean():.1f} | {np.median(ms):.1f} | {np.percentile(ms, 95):.1f} | "
                          + " / ".join(f"{np.median(x['ms']):.1f}" for x in v)
-                         + f" | {np.average([x['nhan'] for x in v], weights=giay):.1f} | {np.average([x['ca_may'] for x in v], weights=giay):.0f}% |"
+                         + f" | {(rieng := np.average([x['nhan'] for x in v], weights=giay)):.1f} | "
+                         + f"{(tong := np.average([x['ca_may'] for x in v], weights=giay)):.0f}% | "
+                         + f"{max(tong - 100 * rieng / psutil.cpu_count(), 0):.0f}% |"
                          + (f" {len(l)} | {np.median(l) if l else float('nan'):.0f} |" if cong else "")).replace(".", ","))
     ra = ROOT / "docs/bao_cao/ket_qua_goc" / f"toc_do_yolo_{datetime.now():%Y%m%d}.md"
     ra.write_text("\n".join(dong) + "\n", encoding="utf-8")

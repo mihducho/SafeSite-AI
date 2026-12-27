@@ -60,7 +60,7 @@ MAC_DINH_DO_AN = {
     "tang_ca": {"ty_le_toi_da_ngay": 0.5, "gio_toi_da_ngay_gom_ca": 12, "gio_toi_da_thang": 40, "gio_toi_da_nam": 200,
                 "gio_toi_da_nam_dac_biet": 300, "cho_phep_300_gio": False, "canh_bao_ty_le": 0.8},
     "lam_dem": {"tu": "22:00", "den": "06:00"},
-    "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_26s_sh17/weights/best.pt", "backend": "pytorch",
+    "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_26s_sh17/weights/best.pt", "backend": "openvino",
                  "imgsz": 640, "conf": 0.35, "conf_theo_lop": {}, "fps": 5, "tracker": "bytetrack.yaml", "cua_so_giay": 3.0, "ty_le_thieu_bat": 0.7,
                  "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "iou_cat_nhau": 0.3,
                  "chong_lap_phut": 5, "clip_truoc_giay": 5, "clip_sau_giay": 5, "luu_anh_ngay": 90, "so_nguoi_toi_da": 5},

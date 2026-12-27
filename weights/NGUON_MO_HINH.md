@@ -116,6 +116,20 @@ Thứ tự 10 lớp của `ppe_s`, `ppe_26s` (đọc từ `best.pt`): `0 Mask, 1
   industry", *Journal of Safety Science and Resilience*, 6(2), 175–185, 2025, doi:10.1016/j.jnlssr.2024.09.002.
 - Ảnh test gần trùng ảnh train (dHash 256 bit, ngưỡng 25) đã bị loại khỏi các tập test của bộ ghép.
 
+### Phiên bản ultralytics và hai đầu ra của YOLO26
+
+Dự án dùng ultralytics **8.4.262** từ 28/12/2026 (trước đó 8.4.152). Kiểm trên 50 khung với `ppe_26s_sh17`, imgsz 640, conf
+0,25, tiêu chí khớp như B4 (`docs/bao_cao/ket_qua_goc/so_phien_ban_yolo_20261228.md`):
+
+| So với 8.4.262 mặc định (có NMS) | Khung khớp |
+|---|---|
+| 8.4.152 mặc định (có NMS) | 50/50 |
+| 8.4.152 PyTorch, `nms=False` | 5/50 |
+| OpenVINO CPU của dự án (xuất với `nms=False`) | 5/50 |
+
+Hai phiên bản cho kết quả như nhau trên cùng một đầu ra. Khác biệt là do YOLO26 có hai đầu ra (có NMS và không NMS) cho điểm
+tin cậy khác nhau. Mặc định của ultralytics là đầu ra có NMS; dự án đang dùng đầu ra không NMS.
+
 ### Bản OpenVINO
 
 `<mô hình>/weights/best_openvino_model/` tạo từ `best.pt` bằng `scripts\xuat_openvino.py` (FP32, kích thước vào động;

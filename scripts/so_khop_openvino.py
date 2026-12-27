@@ -7,6 +7,7 @@ Ghi docs/bao_cao/ket_qua_goc/khop_openvino_<ngay>.md
 import argparse
 import sys
 from datetime import datetime
+from importlib import metadata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -56,6 +57,7 @@ def main() -> None:
     a = ap.parse_args()
     settings, khung = load_settings(), lay_khung(a.video, a.so_khung)
     dong = [f"# Đối chiếu OpenVINO với PyTorch ({datetime.now():%d/%m/%Y %H:%M})", "",
+            f"- **Phiên bản:** ultralytics {metadata.version('ultralytics')}, openvino {metadata.version('openvino')}.",
             f"- **Khung:** {len(khung)} khung lấy đều từ `{a.video.as_posix()}` (video sẵn có của cổng, chưa phải phòng lab).",
             f"- **Đạt** = cùng số box mỗi lớp (3 lớp dùng), IoU ≥ 0,95, điểm lệch ≤ 0,02; conf {settings['giam_sat']['conf']}, "
             "imgsz 640, OpenVINO FP32, kích thước vào động.",

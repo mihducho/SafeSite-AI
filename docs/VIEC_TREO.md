@@ -146,12 +146,7 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 
 ## DA4: mô hình bảo hộ cho phòng lab (giữa kỳ, 28/12/2026)
 
-### 9. Tệp còn thiếu trong dự án
-
-- `notebooks/train_yolo26s_ghep_sh17_colab.ipynb` (chưa kiểm được khoá, token trong notebook này);
-  `scripts/tim_camera_rtsp.py`, `scripts/thu_rtsp.py` (test Y6 cho `thu_rtsp.py` tự bỏ qua tới khi có tệp);
-  `so_sanh_yolo11s_yolo26s.csv`, `so_sanh_tap_sach.csv`, `so_sanh_mo_hinh_sh17.csv` vào `docs/bao_cao/ket_qua_goc/`
-  (tệp cuối cần cho bảng 5 của `scripts/so_sanh_yolo.py`).
+### 9. Tệp còn thiếu trong dự án: **đã đủ 28/12/2026**
 
 ### 10. Chấm 3 mô hình trên tập ảnh phòng lab (D3, E)
 
@@ -159,3 +154,12 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Đo lại tốc độ bằng video phòng lab: `scripts/do_toc_do_yolo.py` (lần đầu dùng video cổng,
   `docs/bao_cao/ket_qua_goc/toc_do_yolo_20261227.md`).
 - Quay thử thật với camera Imou: `quay_video.py`, `xem_thu_yolo.py` mới thử bằng tệp video và máy chủ RTSP giả.
+
+### 11. Chọn đầu ra của YOLO26 (có NMS hay không NMS)
+
+- Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Cần quyết trước khi chấm tập phòng lab và chọn ngưỡng.
+
+### 12. Đo lại tốc độ với ultralytics 8.4.262 khi máy rảnh
+
+- `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy). Đóng ứng dụng Imou, chờ phần mềm diệt virus quét xong,
+  rồi chạy `scripts/do_toc_do_yolo.py`; cột "Ứng dụng khác" phải thấp và đều giữa các dòng.

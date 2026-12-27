@@ -39,6 +39,8 @@ data/eval/*
 data/lfw/
 # DA4: video, anh, nhan phong lab (co nguoi that)
 data/lab_*/
+# scripts/thu_rtsp.py: anh chup tu camera
+anh_rtsp/
 *.pt
 *.pth
 *.onnx

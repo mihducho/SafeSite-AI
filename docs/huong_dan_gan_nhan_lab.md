@@ -83,12 +83,19 @@ C:\label_studio\Scripts\label-studio start
 6. **Export → YOLO**, giải nén: chép thư mục `labels` và tệp `classes.txt` vào `data\lab_test\`. Thứ tự lớp trong
    `classes.txt` khác mô hình cũng không sao, script tra theo tên.
 
-## 5. Quy ước nhãn
+## 5. Quy ước nhãn (chốt 28/12/2026: gán theo VẬT)
 
-- `Person`: cả người phần nhìn thấy được, kể cả bị che một phần hoặc quay lưng.
-- `Hardhat`: mũ bảo hộ, box ôm sát mũ. Mũ bảo hiểm xe máy, mũ lưỡi trai, nón **không** gán. Mũ bảo hộ **cầm trên tay**:
-  theo tài liệu hướng dẫn quay (bộ 4), chốt một cách trước khi gán vì nó đổi số "báo sai" ở cảnh `de_nham`.
-- `Safety-Vest`: áo phản quang, box ôm phần áo. Áo thường màu cam, vàng **không** gán.
+Thấy vật thì gán, **không xét có đang đội, đang mặc hay không**. Người có đủ bảo hộ hay không do phần giám sát (DA5) xét
+theo vị trí của mũ, áo trên người.
+
+| Nhãn | Gán | Không gán |
+|---|---|---|
+| `Person` | Mọi người nhìn thấy được, kể cả bị che một phần hoặc quay lưng; box ôm phần thấy được | |
+| `Hardhat` | Mọi mũ bảo hộ nhìn thấy được: đang đội, cầm tay, để trên bàn; box ôm sát mũ | Mũ bảo hiểm xe máy, mũ lưỡi trai, nón |
+| `Safety-Vest` | Mọi áo phản quang nhìn thấy được: đang mặc, cầm tay, vắt vai, để trên bàn; box ôm phần áo thấy được | Áo thường màu cam hoặc vàng |
+
+- Ví dụ cảnh `de_nham`: cầm mũ bảo hộ trên tay thì **có** gán `Hardhat`; đội mũ bảo hiểm xe máy thì **không**.
+- Cảnh `trong` (không có người) mà có mũ bảo hộ, áo phản quang để trên bàn thì vẫn gán.
 - Món đồ mà mắt người không chắc chắn nhận ra: không gán, và làm giống nhau ở mọi ảnh.
 
 ## 6. Chấm điểm
