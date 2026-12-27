@@ -55,3 +55,7 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Cong cu chinh webcam (scripts/chinh_camera.py): ghi vao thu muc dang dung luc chay
+camera_thong_so.json
+anh_thu_*.jpg
