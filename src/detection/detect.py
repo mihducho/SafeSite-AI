@@ -12,7 +12,16 @@ def load_model(weights: str | Path | None = None) -> YOLO:
         weights = load_settings()["model"]["weights"]
     if not Path(weights).exists():
         raise FileNotFoundError(f"Khong tim thay file model: {weights}")
+    if Path(weights).is_dir():  # thu muc OpenVINO (scripts/xuat_openvino.py): khong tu doan duoc loai bai toan
+        return YOLO(str(weights), task="detect")
     return YOLO(str(weights))
+
+
+def co_dau_khong_nms(model) -> bool:
+    """YOLO26 (.pt) co them dau ra 1-1 da loc san, khong can NMS. Ultralytics 8.4.152 mac dinh van dung dau ra thuong +
+    NMS, phai truyen nms=False moi dung dau ra nay. YOLO11 khong co -> False. Ban OpenVINO: chon luc xuat -> False."""
+    lop = getattr(getattr(model, "model", None), "model", None)
+    return lop is not None and getattr(lop[-1], "one2one_cv2", None) is not None
 
 
 def find_class_ids(model_names: dict[int, str], class_names: list[str]) -> dict[str, int]:

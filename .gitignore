@@ -37,6 +37,8 @@ data/eval/*
 !data/eval/dap_an.csv
 # Bo LFW (scripts/danh_gia_lfw.py): anh khuon mat, tai ve may, khong commit
 data/lfw/
+# DA4: video, anh, nhan phong lab (co nguoi that)
+data/lab_*/
 *.pt
 *.pth
 *.onnx

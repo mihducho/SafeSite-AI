@@ -57,7 +57,7 @@ class DocCauHinhMoiTest(unittest.TestCase):
         self.assertIsNone(s["face"]["nguong"]["auraface"]["match_threshold"])
         self.assertEqual(s["cong_nhanh"]["so_khung_nhan_dang"], 3)  # 23/12/2026: doi theo quyet dinh sau DA1 C.5
         self.assertEqual(s["lam_dem"], {"tu": "22:00", "den": "06:00"})
-        self.assertEqual(s["giam_sat"]["model"], ROOT / "weights" / "ppe_s" / "weights" / "best.pt")  # duong dan tuyet doi
+        self.assertEqual(s["giam_sat"]["model"], ROOT / "weights" / "ppe_26s_sh17" / "weights" / "best.pt")  # 27/12/2026: doi theo Phu luc A cua DA4
         # khoa cu van y nguyen (code dang chay doc cac khoa nay)
         self.assertEqual((s["face"]["match_threshold"], s["face"]["match_margin"]), (0.40, 0.05))
 

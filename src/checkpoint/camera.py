@@ -21,6 +21,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from src.checkpoint.nguon_rtsp import an_url, dat_rtsp_tcp
+
 
 class CameraError(RuntimeError):
     """Khong mo duoc nguon hinh, hoac khong nhan duoc khung hinh nao."""
@@ -82,6 +84,8 @@ def open_capture(src: Source, cam_cfg: dict) -> cv2.VideoCapture:
     if src.kind == "file" and not Path(src.value).exists():
         raise CameraError(f"Khong tim thay file video: {src.value}")
     if src.kind == "url":
+        if src.value.lower().startswith("rtsp"):
+            dat_rtsp_tcp()
         ms = lambda key: int(cam_cfg.get(key, 5) * 1000)  # noqa: E731
         cap = cv2.VideoCapture(src.value, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, ms("url_open_timeout_s"),
                                                            cv2.CAP_PROP_READ_TIMEOUT_MSEC, ms("url_read_timeout_s")])
@@ -100,7 +104,7 @@ def open_capture(src: Source, cam_cfg: dict) -> cv2.VideoCapture:
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # it bo dem nhat co the (khong phai backend nao cung ho tro)
     if not cap.isOpened():
         cap.release()
-        raise CameraError(f"Khong mo duoc nguon hinh: {src.value}")
+        raise CameraError(f"Khong mo duoc nguon hinh: {an_url(src.value)}")
     return cap
 
 
@@ -138,7 +142,7 @@ class CameraReader:
         self._thread.start()
         if self.wait_new(0, self.cfg["first_frame_timeout_s"]) is None:
             self.stop()
-            raise CameraError(f"Khong nhan duoc khung hinh nao tu {self.source.value} "
+            raise CameraError(f"Khong nhan duoc khung hinh nao tu {an_url(self.source.value)} "
                               f"trong {self.cfg['first_frame_timeout_s']} giay")
         return self
 

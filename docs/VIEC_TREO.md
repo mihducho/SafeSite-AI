@@ -106,8 +106,9 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   đạt: điểm người gần thứ hai, kết luận "đủ khoảng cách", hoặc người gần nhất (khi là người lạ) khác với cách so khớp
   trong bộ nhớ. Đo 24/12/2026: bản `aaa5171` 2/10 lần, bản đóng DA3 1/6 lần.
 - **Nguyên nhân** (chạy lại đúng luồng và dữ liệu của K15 30 lần, mỗi lần dựng lại CSDL test):
-  - SFace lệch 5/30 lần (6 lượt), AuraFace 0/30. Cả 6 lượt đều là người lạ (vector ngẫu nhiên).
-  - Ở cả 6 lượt, người đúng (gần nhất hoặc gần thứ hai) **không có trong tập ứng viên** do chỉ mục trả về; điểm không
+  - SFace: 5 trong 30 **lần chạy** có lệch, cộng lại 6 **lượt** so khớp lệch (một lần chạy có 40 lượt, có lần lệch 2
+    lượt); AuraFace 0/30 lần chạy. Cả 6 lượt lệch đều là người lạ (vector ngẫu nhiên).
+  - Ở cả 6 lượt lệch đó, người đúng (gần nhất hoặc gần thứ hai) **không có trong tập ứng viên** do chỉ mục trả về; điểm không
     bằng nhau (vd người đúng 0,1274, người bị nhận thay 0,1204), nên không phải do dữ liệu test.
   - Truy vấn có dùng chỉ mục (EXPLAIN: `key = vec`, `type = index`). MariaDB 12.2 mặc định `mhnsw_ef_search = 20`,
     `mhnsw_default_m = 6`: chỉ mục xét max(20, LIMIT 50) = 50 ứng viên. Lần tìm đầu tiên trên chỉ mục mới dựng tìm được
@@ -142,3 +143,19 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   ở 00:00:20, 00:01:00, 00:02:30, 12:00:00, 23:59:30, 23:59:59; Q5 đạt ở 00:00:20, 12:00:00, 23:59:59.
 - **Cho DA7 (ca qua đêm):** ngày công hiện tính theo ngày của giờ VÀO (lượt 23:59 thuộc hôm trước). Ca qua đêm cần quy
   tắc riêng; `co_dinh_gio(test, ngay, gio)` dùng được để viết test ca đêm ở 00:01, 23:59.
+
+## DA4: mô hình bảo hộ cho phòng lab (giữa kỳ, 28/12/2026)
+
+### 9. Tệp còn thiếu trong dự án
+
+- `notebooks/train_yolo26s_ghep_sh17_colab.ipynb` (chưa kiểm được khoá, token trong notebook này);
+  `scripts/tim_camera_rtsp.py`, `scripts/thu_rtsp.py` (test Y6 cho `thu_rtsp.py` tự bỏ qua tới khi có tệp);
+  `so_sanh_yolo11s_yolo26s.csv`, `so_sanh_tap_sach.csv`, `so_sanh_mo_hinh_sh17.csv` vào `docs/bao_cao/ket_qua_goc/`
+  (tệp cuối cần cho bảng 5 của `scripts/so_sanh_yolo.py`).
+
+### 10. Chấm 3 mô hình trên tập ảnh phòng lab (D3, E)
+
+- Cần quay và gán nhãn (`docs/huong_dan_gan_nhan_lab.md`), rồi chạy `scripts/so_sanh_yolo.py`.
+- Đo lại tốc độ bằng video phòng lab: `scripts/do_toc_do_yolo.py` (lần đầu dùng video cổng,
+  `docs/bao_cao/ket_qua_goc/toc_do_yolo_20261227.md`).
+- Quay thử thật với camera Imou: `quay_video.py`, `xem_thu_yolo.py` mới thử bằng tệp video và máy chủ RTSP giả.

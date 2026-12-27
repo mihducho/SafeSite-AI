@@ -60,8 +60,8 @@ MAC_DINH_DO_AN = {
     "tang_ca": {"ty_le_toi_da_ngay": 0.5, "gio_toi_da_ngay_gom_ca": 12, "gio_toi_da_thang": 40, "gio_toi_da_nam": 200,
                 "gio_toi_da_nam_dac_biet": 300, "cho_phep_300_gio": False, "canh_bao_ty_le": 0.8},
     "lam_dem": {"tu": "22:00", "den": "06:00"},
-    "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_s/weights/best.pt", "backend": "pytorch", "imgsz": 640,
-                 "conf": 0.35, "fps": 5, "tracker": "bytetrack.yaml", "cua_so_giay": 3.0, "ty_le_thieu_bat": 0.7,
+    "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_26s_sh17/weights/best.pt", "backend": "pytorch",
+                 "imgsz": 640, "conf": 0.35, "conf_theo_lop": {}, "fps": 5, "tracker": "bytetrack.yaml", "cua_so_giay": 3.0, "ty_le_thieu_bat": 0.7,
                  "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "iou_cat_nhau": 0.3,
                  "chong_lap_phut": 5, "clip_truoc_giay": 5, "clip_sau_giay": 5, "luu_anh_ngay": 90, "so_nguoi_toi_da": 5},
     "vi_pham": {"cua_so_ngay": 30, "dia_diem": "Phòng lab", "don_vi": "Ban chỉ huy công trường",
@@ -130,6 +130,11 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
     if ef is not None and (isinstance(ef, bool) or not isinstance(ef, int) or not 1 <= ef <= 10000):
         raise ValueError(f"Cấu hình sai ({path}): face.ef_search = {ef!r}. Giá trị hợp lệ: số nguyên 1-10000 "
                          "(mhnsw_ef_search của MariaDB), hoặc null (để mặc định của MariaDB)")
+    theo_lop = settings["giam_sat"]["conf_theo_lop"]
+    if not isinstance(theo_lop, dict) or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v < 1
+                                             for v in theo_lop.values()):
+        raise ValueError(f"Cấu hình sai ({path}): giam_sat.conf_theo_lop = {theo_lop!r}. Giá trị hợp lệ: "
+                         "{tên lớp: số trong khoảng (0; 1)}, ví dụ {Hardhat: 0.30}, hoặc {} (dùng chung giam_sat.conf)")
     if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
         raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
                          "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")

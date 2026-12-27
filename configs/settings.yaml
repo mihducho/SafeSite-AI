@@ -179,11 +179,12 @@ tang_ca:
 lam_dem: {tu: "22:00", den: "06:00"}
 giam_sat:
   bat: false
-  nguon: "1"                  # webcam USB; URL co mat khau dat GIAM_SAT_SOURCE trong .env
-  model: weights/ppe_s/weights/best.pt   # doi sang YOLO26s neu DA4 cho ket qua tot hon
-  backend: pytorch            # pytorch | openvino
+  nguon: "1"                  # so webcam hoac tep video; camera IP: URL RTSP co mat khau dat GIAM_SAT_SOURCE trong .env
+  model: weights/ppe_26s_sh17/weights/best.pt   # tam chon (27/12/2026); DA4 chot bang tap anh phong lab
+  backend: pytorch            # pytorch | openvino (xuat truoc: scripts/xuat_openvino.py); dung openvino neu DA4 do nhanh hon
   imgsz: 640
   conf: 0.35
+  conf_theo_lop: {}           # ghi de theo ten lop, vi du {Hardhat: 0.30}; DA4 de xuat
   fps: 5
   tracker: bytetrack.yaml     # bytetrack.yaml | botsort.yaml
   cua_so_giay: 3.0

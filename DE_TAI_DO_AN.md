@@ -48,8 +48,8 @@ camera IP qua Internet; lưu video liên tục.
 |---|---|
 | Máy | Laptop Intel Core i5-1135G7, Iris Xe, **không có CUDA**, Windows. Python 3.13.7, MariaDB 12.2.2 cổng 3307. |
 | Camera cổng | **Webcam của laptop** (chấm công khuôn mặt). Đăng ký mẫu mặt bằng chính camera này. |
-| Camera giám sát | **Webcam USB** (ví dụ Rapoo C260) gắn trên gậy cao khoảng 2–2,5 m, đặt cạnh laptop, nhìn về khu "phòng lab" (khoảng trống trước bục khi bảo vệ). |
-| Mạng | **Không phụ thuộc mạng.** Mọi thứ chạy trên laptop. Telegram chỉ là kênh phụ, mất mạng thì xếp hàng gửi sau, không làm treo hệ thống. |
+| Camera giám sát | **Camera IP Imou IPC-C32SP** (Cue 2E): 3MP 2304×1296, ống kính 2,8 mm (góc 112°), lấy nét cố định, Wi-Fi 2,4 GHz. Lấy hình qua **RTSP trong mạng nội bộ** (đã bật "Ủy quyền ứng dụng khách bên thứ ba" trong app Imou cho riêng camera này). Gắn cao khoảng 2–2,5 m, nhìn về khu "phòng lab" (khoảng trống trước bục khi bảo vệ). Dự phòng: webcam USB Rapoo C260 hoặc video quay sẵn. |
+| Mạng | **Không cần Internet.** Camera giám sát và laptop cùng một mạng Wi-Fi 2,4 GHz (ví dụ điểm phát của điện thoại) để lấy hình RTSP; mọi xử lý chạy trên laptop. Telegram chỉ là kênh phụ, mất mạng thì xếp hàng gửi sau, không làm treo hệ thống. |
 | Dự phòng | Cả hai nguồn hình đều chạy được từ **file video quay sẵn**. |
 
 ## 4. Quyết định kỹ thuật (thay mục 4 của `DE_TAI.md` cho giai đoạn đồ án)
@@ -65,7 +65,7 @@ chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ c
 | InsightFace `buffalo_l` | — | Chỉ lấy tệp nhận dạng `w600k_r50.onnx` (dòng trên); **không cài gói `insightface`**, không dùng các mô hình khác của gói (tìm mặt, mốc mặt, tuổi / giới tính) | Tải bằng `scripts/download_face_models.py`; nguồn, SHA-256, giấy phép ở `weights/NGUON_MO_HINH.md` |
 | Chống giả mạo | Không có | **MiniFASNet V2 + V1SE** (Apache-2.0), ONNX: cộng xác suất hai mô hình rồi chia 2, như repo gốc. **Xử lý hai bước** (mục 6.1 điểm 4) | Bắt ảnh in, màn hình, video phát lại; mặt nạ 3D cao cấp có thể lọt (ghi là hạn chế). `chong_gia_mao.bat` **chỉ bật mặc định khi người thật bị chặn nhầm ≤ 5 % sau lần thử lại** (đo ở DA1 phần E) |
 | Lưu vector | `face_samples.embedding` BLOB | Giữ BLOB làm **nguồn chính**, thêm cột phiên bản mô hình; **trên MariaDB** thêm bảng `mau_mat_vector` cột `VECTOR(512)` + `VECTOR INDEX` (cosine) | Hai cách so khớp `bo_nho` / `mariadb_vector`, test chứng minh cho cùng kết quả |
-| Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s** huấn luyện lại cùng dataset; chọn YOLO26s hay YOLO11s theo số đo | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
+| Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s 3 lớp** (`Person`, `Hardhat`, `Safety-Vest`) train trên bộ ghép: bộ cũ + Ultralytics Construction-PPE + SH17 (`weights/ppe_26s_sh17`). Đối chứng: YOLO26s và YOLO11s 10 lớp train trên bộ cũ. Chốt bằng số đo trên tập ảnh phòng lab | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
 | Theo dõi người | Không (cổng) | **ByteTrack / BoT-SORT** của Ultralytics, chỉ theo dõi lớp người | Khác `DE_TAI.md` cũ vì phòng lab có nhiều người đi lại |
 | Thông báo | WebSocket | WebSocket (kênh chính) + **Telegram Bot API** (kênh phụ, gọi bằng `httpx`) | Token trong `.env` |
 | Biên bản | — | **ReportLab** + font TTF Be Vietnam Pro (giấy phép OFL) để có tiếng Việt | Font đặt ở `assets/fonts/` kèm tệp giấy phép |
@@ -279,11 +279,12 @@ tang_ca:
 lam_dem: {tu: "22:00", den: "06:00"}
 giam_sat:
   bat: false
-  nguon: "1"                      # webcam USB; URL có mật khẩu đặt GIAM_SAT_SOURCE trong .env
-  model: weights/ppe_s/weights/best.pt   # đổi sang YOLO26s nếu DA4 cho kết quả tốt hơn
-  backend: pytorch                 # pytorch | openvino
+  nguon: "1"                      # số webcam hoặc tệp video; camera IP: URL RTSP có mật khẩu đặt GIAM_SAT_SOURCE trong .env
+  model: weights/ppe_26s_sh17/weights/best.pt   # tạm chọn; DA4 chốt bằng tập ảnh phòng lab
+  backend: pytorch                 # pytorch | openvino; DA4 đo, dùng openvino nếu nhanh hơn
   imgsz: 640
   conf: 0.35
+  conf_theo_lop: {}                # ghi đè theo tên lớp, ví dụ {Hardhat: 0.30}; DA4 đề xuất
   fps: 5
   tracker: bytetrack.yaml          # bytetrack.yaml | botsort.yaml
   cua_so_giay: 3.0
@@ -314,7 +315,7 @@ Làm lần lượt. **Hết mỗi giai đoạn: chạy toàn bộ test, báo cá
 | DA1 | Lõi khuôn mặt mới, cổng chỉ khuôn mặt, chống giả mạo, MariaDB Vector | `PROMPT_DA1_KHUON_MAT.md` |
 | DA2 | Phân quyền 6 vai trò, tài khoản, duyệt phép, nhật ký hệ thống | `PROMPT_DA2_PHAN_QUYEN.md` |
 | DA3 | Nhà thầu, hồ sơ an toàn, sức khoẻ, hợp đồng, điều kiện vào làm | `PROMPT_DA3_HO_SO_DIEU_KIEN.md` |
-| DA4 | YOLO26s: huấn luyện trên Colab, OpenVINO, so sánh với YOLO11s | `PROMPT_DA4_YOLO26.md` + `train_yolo26s_colab.ipynb` |
+| DA4 | Mô hình phát hiện bảo hộ cho phòng lab: nguồn gốc 3 mô hình, OpenVINO, tốc độ, tập ảnh phòng lab, chọn mô hình | `PROMPT_DA4_YOLO26.md` (bản 2) + `train_yolo26s_colab.ipynb` + `train_yolo26s_ghep_sh17_colab.ipynb` |
 | DA5 | Giám sát phòng lab: camera, tracking, bảo hộ theo người, danh tính | `PROMPT_DA5_GIAM_SAT_LAB.md` |
 | DA6 | Vi phạm, thông báo, xác minh, biên bản PDF, mức tái phạm | `PROMPT_DA6_VI_PHAM_BIEN_BAN.md` |
 | DA7 | Nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca | `PROMPT_DA7_CA_TANG_CA.md` |
@@ -330,7 +331,7 @@ Không bịa số. Mọi con số trong báo cáo phải có tệp kết quả g
 | Kiểm tra cài đặt mô hình | LFW (cặp ảnh công khai) | Độ chính xác xác minh, đối chiếu số công bố |
 | Chống giả mạo | ≥ 50 lần tấn công (ảnh in, ảnh trên điện thoại, video phát lại) + ≥ 50 lượt người thật | Tỷ lệ tấn công lọt, tỷ lệ người thật bị từ chối |
 | Tốc độ cổng | 100 lượt trên laptop | Thời gian thấy mặt → kết quả (trung bình, trung vị, lớn nhất), CPU |
-| Phát hiện bảo hộ | Tập test Construction Site Safety + tập test ảnh phòng lab (không dùng khi huấn luyện) | mAP50 theo lớp YOLO11s / YOLO26s; ms/khung PyTorch / OpenVINO |
+| Phát hiện bảo hộ | **Tập ảnh phòng lab (trọng tài chính, không dùng khi huấn luyện)**; phụ: test bộ cũ (trùng ảnh gốc với train, chỉ để so), phần sạch của bộ cũ, test Ultralytics, test SH17 | mAP50, mAP50-95, recall 3 lớp `Person`/`Hardhat`/`Safety-Vest`; ms/khung PyTorch / OpenVINO |
 | Giám sát vi phạm | Video kịch bản 30–60 phút, 3–5 người, có đáp án từng lần vi phạm | Tỷ lệ bắt được, giây đến khi cảnh báo, % gắn đúng tên / chưa rõ / **gắn sai (mục tiêu 0)**, báo nhầm mỗi giờ, FPS, CPU khi chạy cùng cổng |
 | Nghiệp vụ | Test tự động | Điều kiện vào làm, tăng ca, phân quyền, biên bản; **350 test cũ vẫn qua** trên SQLite và MariaDB |
 
@@ -437,3 +438,14 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 5. `scripts/khoi_phuc_csdl.py` in được tiếng Việt khi cửa sổ lệnh hoặc ống dẫn không dùng UTF-8 (đổi luồng ra sang UTF-8, `scripts/mariadb_cli.in_duoc_tieng_viet`). Test `tests/test_sao_luu_csdl.py`.
 6. **Cấp phát đồ bảo hộ** (mục 5 của prompt DA3) làm trong DA3: bảng `cap_phat_bao_ho` (migration `0004b_cap_phat_bao_ho`, thêm `nguoi_tao`, `tao_luc` như các bảng hồ sơ khác), tab Đồ bảo hộ, loại việc `bao_ho_den_han_thay`, cờ `cap_phat_bao_ho.bat` (mặc định bật). Lần cấp mới nhất của cùng món thay cho các lần trước; ngưỡng sắp đến hạn dùng `dieu_kien.bao_truoc_ngay`; không ảnh hưởng màu điều kiện vào làm. Quyền tạm dùng `chung_chi.xem` / `chung_chi.sua` vì mục 5 chưa có dòng riêng (**chờ xác nhận**). Test B1–B7.
 7. CSDL thật: nâng lên `0004_ho_so_an_toan` ngày 23/12/2026 (sao lưu `backups/safegate_20261223_232033.sql`), chạy `scripts/khoi_tao_danh_muc.py` (2 loại chứng chỉ); nâng lên `0004b_cap_phat_bao_ho` ngày 24/12/2026 (sao lưu `backups/safegate_20261224_000353.sql`). Mỗi lần đều thử nâng, hạ, nâng lại trên bản khôi phục `test_khoi_phuc` rồi xoá bản đó. 4 công nhân đang làm hiện đỏ vì chưa nhập chứng chỉ, hồ sơ khám; chế độ `canh_bao` nên vẫn ghi công, màn hình cổng có dải nhắc.
+
+**2026-12-27 (train lại mô hình bảo hộ trên Colab):**
+- Bản 3 của bộ Construction Site Safety trên Roboflow lưu **tên lớp sai** (các dòng README), số lớp vẫn đúng. Thứ tự đúng `Mask, Safety-Vest, NO-Safety-Vest, Person, machinery, Safety-Cone, vehicle, Hardhat, NO-Mask, NO-Hardhat` đã xác minh bằng YOLO11s cũ (khớp 96–100% từng lớp) và lưới ảnh cắt.
+- YOLO26s bộ cũ (`ppe_26s`, 100 epoch, AdamW lr 0,000714 tự chọn, 3,04 giờ T4). Trên test bộ cũ: mAP50 10 lớp 0,852 so với 0,829 của YOLO11s; TB 3 lớp dùng 0,870 so với 0,854; YOLO26s hơn ở cả 10 lớp, chủ yếu nhờ recall.
+- **Rò rỉ dữ liệu:** 5.518 ảnh train chỉ từ 632 ảnh gốc (ảnh ghép 4 ô, tăng cường trước khi chia); 92% ảnh valid và 94% ảnh test trùng ảnh gốc với train. Trên 62 ảnh không trùng: mAP50 10 lớp YOLO26s 0,765, YOLO11s 0,746; TB 3 lớp 0,902 so với 0,864. Báo cáo không được dùng mAP test bộ cũ làm độ chính xác thực tế.
+- Quyết định: thêm hai nguồn ảnh khác bộ cũ, train YOLO26s trên **bộ cũ + Ultralytics Construction-PPE (CC BY 4.0) + SH17 (CC BY-NC-SA 4.0, chỉ dùng học thuật, phải trích dẫn)**, giữ 3 lớp, notebook `train_yolo26s_ghep_sh17_colab.ipynb`, kết quả `ppe_26s_sh17`. Bỏ qua lần train chỉ ghép Ultralytics. Chọn mô hình cuối bằng tập ảnh phòng lab.
+- Kết quả `ppe_26s_sh17` (100 epoch, MuSGD lr 0,01 tự chọn, T4; bị ngắt ở epoch 41 và giữa epoch 94, chạy tiếp bằng `resume`; tắt mosaic 10 epoch cuối). Val ghép 1.565 ảnh, `best.pt`: tất cả P 0,930 / R 0,816 / mAP50 0,867 / mAP50-95 0,656; Person 0,928 / 0,867 / 0,913 / 0,734; Hardhat 0,924 / 0,790 / 0,838 / 0,600; Safety-Vest 0,939 / 0,791 / 0,850 / 0,635. Recall tối đa khi hạ ngưỡng gần 0 (IoU 0,5): Person 0,955, Hardhat 0,882, Safety-Vest 0,893. Suy luận 3,1 ms/ảnh trên T4 (9,47 triệu tham số, 20,8 GFLOPs, file 20,3 MB). Không so trực tiếp với `ppe_26s` vì khác tập val; so sánh công bằng ở Bước 13 và tập phòng lab.
+- Bước 13 (`so_sanh_mo_hinh_sh17.csv`, mAP50 / mAP50-95 trung bình 3 lớp): test_css (278 ảnh, rò rỉ với bộ cũ) YOLO11s 0,854/0,618, YOLO26s bộ cũ 0,870/0,634, YOLO26s SH17 0,874/0,637; test_css_sach (60 ảnh) 0,861/0,632, 0,902/0,662, 0,896/0,660; test_cppe (100 ảnh) 0,759/0,461, 0,818/0,530, 0,934/0,780; test_sh17 (810 ảnh) 0,490/0,282, 0,520/0,310, 0,789/0,591. Recall Hardhat trên test_sh17: 0,61 / 0,66 / 0,72. Kết luận: chọn `ppe_26s_sh17` làm mô hình ứng viên — ngang bộ cũ trên ảnh bộ cũ (chênh trên tập sạch nằm trong sai số của 60 ảnh), vượt xa trên hai nguồn ảnh mà mô hình bộ cũ chưa từng thấy. Lưu ý: test_cppe và test_sh17 cùng nguồn với dữ liệu train của mô hình SH17, nên phần thắng này thiên vị nó; trọng tài cuối là tập phòng lab.
+- Kiểm tra 3 thư mục kết quả (27/12, 22:20): cả 3 hội tụ, không quá khớp; tên lớp trong cả 3 `best.pt` đúng; đã bỏ optimizer (khoảng 20 MB). `ppe_26s_sh17`: best = epoch 93, tổng 7,36 giờ T4 qua 3 phiên (1–40, 41–93, 94–100), chỗ nối khi chạy tiếp không bị tụt; 10 epoch tắt mosaic gần như không thêm điểm. Ma trận nhầm lẫn: các lớp hầu như không nhầm với nhau (≤3%), lỗi chủ yếu là sót (mũ 12%, áo 10%, người 4%); 66% báo nhầm là Person. F1 trung bình cao nhất 0,869 ở ngưỡng 0,355, phẳng trong khoảng 0,2–0,6 → ngưỡng khởi điểm 0,35. Lưu ý: 66% mũ và 64% áo trong tập val đến từ val bộ cũ (rò rỉ); test_sh17 chỉ có 83 mũ, 57 áo nên số từng lớp ở đó dao động lớn. SHA-256 `ppe_26s_sh17/weights/best.pt`: cdb33073e0195e0846ca66f2a2cfbaf91a354510e95baa43496fa70d170ca14c. **Chốt dùng mô hình này cho hệ thống**; `ppe_26s` giữ làm đối chứng. Tập phòng lab phải có ca âm: mũ bảo hiểm xe máy, mũ lưỡi trai, áo cam/vàng thường.
+- Camera giám sát đổi sang camera IP **Imou IPC-C32SP** (mua 26/12), lấy hình qua RTSP trong mạng nội bộ (luồng chính `subtype=0` 2304×1296, luồng phụ `subtype=1`), đọc bằng FFmpeg qua TCP (`OPENCV_FFMPEG_CAPTURE_OPTIONS=rtsp_transport;tcp`). Mật khẩu chỉ ở `.env` (`GIAM_SAT_SOURCE`). Webcam laptop vẫn dùng cho cổng; Rapoo C260 làm dự phòng.
+- DA4 viết lại thành bản 2: chấm 3 mô hình trên tập ảnh phòng lab; nhãn gợi ý cho tập chấm điểm chỉ có `Person` (mũ, áo vẽ tay để không thiên vị mô hình nào); tập lab có cảnh `de_nham` (mũ bảo hiểm xe máy, mũ lưỡi trai, áo cam thường, cầm mũ trên tay). Bộ Ultralytics Construction-PPE bản 11/2026 gồm cả ảnh do máy tạo, thêm một lý do để lấy tập lab làm trọng tài.

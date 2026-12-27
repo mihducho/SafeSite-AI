@@ -1,0 +1,11 @@
+tap,nguon,so_anh,Person,Hardhat,Safety-Vest
+train,css,5518,19316,6493,6034
+train,cppe,700,1754,1144,1320
+train,sh17,6479,11068,773,433
+val,css,555,2005,704,681
+val,cppe,200,481,294,340
+val,sh17,810,1392,71,40
+test_css,css,278,1065,345,343
+test_css_sach,css,60,162,77,65
+test_cppe,cppe,100,208,138,156
+test_sh17,sh17,810,1342,83,57

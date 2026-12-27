@@ -59,8 +59,65 @@ Cách dùng (quyết định ngày 23/12/2026, `DE_TAI_DO_AN.md` mục 4 và 13)
 
 ## Phát hiện bảo hộ
 
-| Mô hình | Tệp | Nguồn | Giấy phép |
-|---|---|---|---|
-| YOLO11s tự huấn luyện | `ppe_s/weights/best.pt` | Huấn luyện trên Colab (Giai đoạn 1), dataset Roboflow `007-kd2zw/construction-site-safety-rmep1` phiên bản 3 (CC BY 4.0, theo `ppe_s/data.yaml`) | Ultralytics AGPL-3.0 |
+Ba mô hình do chủ dự án huấn luyện trên Google Colab (GPU T4). `ppe_s` dùng ở cổng chế độ cũ (`model.weights`);
+`ppe_26s_sh17` đang **tạm chọn** cho giám sát phòng lab (`giam_sat.model`), chốt bằng tập ảnh phòng lab (DA4);
+`ppe_26s` làm đối chứng. Số lấy từ `args.yaml`, `results.csv`, `so_luong_du_lieu.csv` trong thư mục từng mô hình.
 
-YOLO26s (DA4) sẽ được ghi thêm vào đây khi huấn luyện xong.
+| | `ppe_s` | `ppe_26s` | `ppe_26s_sh17` |
+|---|---|---|---|
+| Tệp | `ppe_s/weights/best.pt` | `ppe_26s/weights/best.pt` | `ppe_26s_sh17/weights/best.pt` |
+| Mô hình gốc | `yolo11s.pt` | `yolo26s.pt` | `yolo26s.pt` |
+| Ultralytics khi train | 8.4.177 | 8.4.260 | 8.4.262 |
+| Lớp | 10 lớp (thứ tự bên dưới) | 10 lớp, giống `ppe_s` | `0 Person, 1 Hardhat, 2 Safety-Vest` |
+| Dữ liệu | Construction Site Safety v3: train 5.518, valid 555, test 278 ảnh | như `ppe_s` | Bộ ghép: train 12.697, val 1.565 ảnh |
+| Tham số train | 100 epoch, imgsz 640, batch 16, patience 20, seed 0, `close_mosaic` 10, `optimizer=auto` | như `ppe_s` | như `ppe_s` |
+| Thuật toán tối ưu thật sự | AdamW(lr=0,000714, momentum=0,9), **suy ra** từ quy tắc của Ultralytics vì không còn log: 8.700 bước ≤ 10.000 | AdamW(lr=0,000714, momentum=0,9), theo log | MuSGD(lr=0,01, momentum=0,9), theo log (19.900 bước > 10.000) |
+| Epoch tốt nhất | 99 | 89 | 93 |
+| Thời gian train | 2,48 giờ | 3,04 giờ | 7,36 giờ, 3 phiên: epoch 1–40, 41–93, 94–100 (chạy tiếp bằng `resume`) |
+| Val tại `best.pt` (tập val khác nhau, **không so chéo**) | mAP50 0,828, mAP50-95 0,591 | 0,844, 0,605 | 0,867, 0,656 |
+| Giấy phép mô hình | AGPL-3.0 | AGPL-3.0 | AGPL-3.0; dữ liệu SH17: **chỉ học tập, nghiên cứu** |
+| SHA-256 (kiểm lại 27/12/2026, khớp) | `4af80ade15d827ca51a36f0102ef6a0a1708bf253b8b8e011ec97056f5cc7633` | `7f4f0002b1629c73cdd9f02fd795dd0143abd67b6266287cc43936f8b551e6e4` | `cdb33073e0195e0846ca66f2a2cfbaf91a354510e95baa43496fa70d170ca14c` |
+
+Thứ tự 10 lớp của `ppe_s`, `ppe_26s` (đọc từ `best.pt`): `0 Mask, 1 Safety-Vest, 2 NO-Safety-Vest, 3 Person, 4 machinery,
+5 Safety-Cone, 6 vehicle, 7 Hardhat, 8 NO-Mask, 9 NO-Hardhat`. Code luôn tra lớp theo tên.
+
+> **Giấy phép:** YOLO11, YOLO26 của Ultralytics theo AGPL-3.0; dùng thương mại mà không mở mã nguồn thì cần giấy phép
+> Enterprise. SH17 theo CC BY-NC-SA 4.0 nên **`ppe_26s_sh17` chỉ dùng cho học tập, nghiên cứu**. Triển khai thương mại
+> phải train lại bằng dữ liệu cho phép.
+
+### Số ảnh và số box của bộ ghép (`ppe_26s_sh17`)
+
+| Tập | Nguồn | Ảnh | Person | Hardhat | Safety-Vest |
+|---|---|---|---|---|---|
+| train | css | 5.518 | 19.316 | 6.493 | 6.034 |
+| train | cppe | 700 | 1.754 | 1.144 | 1.320 |
+| train | sh17 | 6.479 | 11.068 | 773 | 433 |
+| val | css | 555 | 2.005 | 704 | 681 |
+| val | cppe | 200 | 481 | 294 | 340 |
+| val | sh17 | 810 | 1.392 | 71 | 40 |
+| test_css | css | 278 | 1.065 | 345 | 343 |
+| test_css_sach | css | 60 | 162 | 77 | 65 |
+| test_cppe | cppe | 100 | 208 | 138 | 156 |
+| test_sh17 | sh17 | 810 | 1.342 | 83 | 57 |
+
+### Nguồn dữ liệu
+
+- **`css`: Construction Site Safety v3** (Roboflow Universe, workspace `007-kd2zw`, project
+  `construction-site-safety-rmep1`, version 3), CC BY 4.0. Tên lớp trong bản tải về bị sai, thứ tự đúng đã xác minh
+  (`DE_TAI_DO_AN.md` mục 13, 27/12/2026).
+  **Rò rỉ dữ liệu:** 5.518 ảnh train chỉ từ 632 ảnh gốc; 92 % ảnh valid và 94 % ảnh test trùng ảnh gốc với train. Không
+  dùng mAP trên test của bộ này làm độ chính xác thực tế.
+- **`cppe`: Ultralytics Construction-PPE**, bản tháng 11/2026, 1.000 ảnh, CC BY 4.0. **Gồm cả ảnh chụp và ảnh do máy
+  tạo.** Trong bộ ghép: 700 train, 200 val, 100 ảnh giữ riêng làm `test_cppe`. Trích dẫn: Ultralytics team, "Ultralytics
+  Construction-PPE Dataset", 2026, https://docs.ultralytics.com/datasets/detect/construction-ppe.
+- **`sh17`: SH17** (Kaggle `mugheesahmad/sh17-dataset-for-ppe-detection`), 8.099 ảnh lấy từ Pexels, CC BY-NC-SA 4.0.
+  Lớp dùng: `person` 0, `helmet` 10, `safety-vest` 16. Trong bộ ghép: 6.479 train, 810 val, 810 `test_sh17`. Trích dẫn:
+  H. M. Ahmad, A. Rahimi, "SH17: A dataset for human safety and personal protective equipment detection in manufacturing
+  industry", *Journal of Safety Science and Resilience*, 6(2), 175–185, 2025, doi:10.1016/j.jnlssr.2024.09.002.
+- Ảnh test gần trùng ảnh train (dHash 256 bit, ngưỡng 25) đã bị loại khỏi các tập test của bộ ghép.
+
+### Bản OpenVINO
+
+`<mô hình>/weights/best_openvino_model/` tạo từ `best.pt` bằng `scripts\xuat_openvino.py` (FP32, kích thước vào động;
+YOLO26 xuất đầu ra không NMS). Không vào git, xuất lại lúc nào cũng được. Đối chiếu với bản `.pt`:
+`docs/bao_cao/ket_qua_goc/khop_openvino_20261228.md`.
