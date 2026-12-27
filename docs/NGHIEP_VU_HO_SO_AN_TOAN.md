@@ -147,8 +147,12 @@ màu điều kiện vào làm.
 - Việc cần xử lý "Đồ bảo hộ đến hạn thay": lần mới nhất của mỗi món có hạn thay trong `dieu_kien.bao_truoc_ngay` ngày
   tới (vàng) hoặc đã qua (đỏ). Ví dụ: "Áo phản quang cỡ XL: còn 8 ngày đến hạn thay (…)", "Dây đai an toàn: quá hạn
   thay (hạn …)". Cấp một chiếc mới thì mục biến mất.
-- Quyền: xem như chứng chỉ (`chung_chi.xem`, tổ trưởng tổ mình), cấp phát và sửa như chứng chỉ (`chung_chi.sua`).
-  Mục 5 của `DE_TAI_DO_AN.md` chưa có dòng riêng cho đồ bảo hộ.
+- **Quyền: theo quyền Chứng chỉ, huấn luyện an toàn** (quyết định 27/12/2026, dòng "Cấp phát đồ bảo hộ" ở mục 5 của
+  `DE_TAI_DO_AN.md`). Cùng là hồ sơ an toàn, cùng người quản lý, nên không có mã quyền riêng:
+  - xem tab Đồ bảo hộ và mục "Đồ bảo hộ đến hạn thay": `chung_chi.xem` (Quản trị, Ban chỉ huy, Giám sát an toàn,
+    Nhân sự; Tổ trưởng chỉ công nhân tổ mình);
+  - cấp phát, sửa: `chung_chi.sua` (Quản trị, Giám sát an toàn, Nhân sự);
+  - Bảo vệ: không có (403). Test B3.
 - Test: B1–B7 (`tests/test_cap_phat_bao_ho.py`).
 
 ## 8. Cấu hình (`configs/settings.yaml`)

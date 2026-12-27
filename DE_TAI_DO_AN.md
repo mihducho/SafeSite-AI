@@ -88,6 +88,7 @@ Quyền kiểm tra ở **backend** (lỗi 403, câu tiếng Việt); giao diện
 | Thêm, sửa công nhân, nhà thầu, tổ đội, hợp đồng | Có | Không | Không | Không | Có | Không |
 | Đồng ý và mẫu khuôn mặt (dữ liệu sinh trắc) | Có | Không | Không | Không | Có | Không |
 | Chứng chỉ, huấn luyện an toàn | Có | Xem | Có | Xem tổ mình | Có | Không |
+| Cấp phát đồ bảo hộ: theo quyền Chứng chỉ, huấn luyện an toàn | Có | Xem | Có | Xem tổ mình | Có | Không |
 | Khám sức khoẻ: **chi tiết** (dữ liệu sức khoẻ) | Có | Không | Không | Không | Có | Không |
 | Điều kiện vào làm (chỉ màu và lý do chung) | Có | Có | Có | Tổ mình | Có | Có |
 | Xem bảng công, lịch sử lượt cổng | Có | Có | Không | Tổ mình | Có | Lượt hôm nay |
