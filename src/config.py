@@ -47,7 +47,7 @@ MAC_DINH_DO_AN = {
     # face.w600k_r50_model: noi scripts/download_face_models.py tai ve; chi dung khi chon recognizer w600k_r50
     "face": {"recognizer": "sface", "engine": "onnxruntime", "auraface_model": None,
              "w600k_r50_model": "weights/face/buffalo_l/w600k_r50.onnx", "threads": 4, "lat_ngang_cong": True,
-             "match_backend": "bo_nho", "top_k_mau": 50,
+             "match_backend": "bo_nho", "top_k_mau": 50, "ef_search": 200,
              "nguong": {"sface": {"match_threshold": 0.40, "match_margin": 0.05},
                         "auraface": {"match_threshold": None, "match_margin": None},
                         "w600k_r50": {"match_threshold": None, "match_margin": None}}},
@@ -126,6 +126,10 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
     if isinstance(ty_le, bool) or not isinstance(ty_le, (int, float)) or not 0 < ty_le <= 1:
         raise ValueError(f"Cấu hình sai ({path}): cong_nhanh.ty_le_tim_mat = {ty_le!r}. Giá trị hợp lệ: số trong khoảng "
                          "(0; 1], ví dụ 0.5 (tìm mặt trên ảnh thu nhỏ một nửa) hoặc 1 (ảnh đầy đủ)")
+    ef = face.get("ef_search")
+    if ef is not None and (isinstance(ef, bool) or not isinstance(ef, int) or not 1 <= ef <= 10000):
+        raise ValueError(f"Cấu hình sai ({path}): face.ef_search = {ef!r}. Giá trị hợp lệ: số nguyên 1-10000 "
+                         "(mhnsw_ef_search của MariaDB), hoặc null (để mặc định của MariaDB)")
     if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
         raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
                          "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")

@@ -7,7 +7,7 @@ so khop. Nguong lay tu face.nguong.<mo hinh> (thieu khoi face.nguong: face.match
 Hai cach so khop (face.match_backend), cung giao dien, cung ket qua (test K15):
   - bo_nho: doc mau vao bo nho dem {worker_id: (m, d)} roi goi src/face/match.py (ham thuan).
   - mariadb_vector (chi MariaDB): moi vector cua luot tim face.top_k_mau mau gan nhat bang VECTOR INDEX (app/services/
-    kho_vector.py) -> cong nhan du dieu kien co mau trong do la UNG VIEN; diem ung vien tinh lai chinh xac (chi muc
+    kho_vector.py, xet face.ef_search ung vien chi muc) -> cong nhan du dieu kien co mau trong do la UNG VIEN; diem ung vien tinh lai chinh xac (chi muc
     HNSW chi tim gan dung) roi gom nhu score_workers (lon nhat theo mau, trung binh qua cac vector) va ket_luan (nguong,
     khoang cach). Nguoi O XA (khong co mau trong top_k cua vector nao) khong duoc tinh: diem nguoi thu hai co the thap
     hon bo_nho mot chut, nhung khi do khoang cach da lon hon nhieu so voi match_margin nen ket luan khong doi (K15).
@@ -69,6 +69,7 @@ class NhanDien:
         self.ten, self.phien_ban, self.dim = mo_hinh_dang_dung(face_cfg)
         self.backend = face_cfg.get("match_backend", BO_NHO)
         self.top_k = int(face_cfg.get("top_k_mau", 50))
+        self.ef_search = face_cfg.get("ef_search", 200)  # None: mac dinh MariaDB (bo sot nguoi gan nhat, K15)
         self._lock = threading.Lock()
         self._gallery: dict[int, np.ndarray] | None = None   # mau cua cong nhan du dieu kien (bo_nho)
         self._tat_ca: dict[int, np.ndarray] | None = None    # mau cua moi cong nhan co mau (tim_gan_nhat, bo_nho)
@@ -111,7 +112,7 @@ class NhanDien:
         """Diem theo cong nhan qua bang mau_mat_vector, gom dung nhu score_workers (chi tren ung vien)."""
         ung_vien = set()
         for v in vecs:
-            ung_vien |= {w for _, w, _ in kho_vector.tim_gan(db, v, self.phien_ban, self.top_k)}
+            ung_vien |= {w for _, w, _ in kho_vector.tim_gan(db, v, self.phien_ban, self.top_k, self.ef_search)}
         if chi_trong is not None:
             ung_vien &= chi_trong
         if not ung_vien:

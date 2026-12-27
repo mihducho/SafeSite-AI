@@ -598,7 +598,9 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`);
 
 Tổng cộng **350 test**, đạt trên **SQLite** và **MariaDB** (`test_safegate`), chạy ngày 02/11/2026. Nhánh `do-an`
 khi đóng DA3 (24/12/2026): **527 test** đạt trên SQLite (12 bỏ qua: test chỉ chạy trên MariaDB) và trên MariaDB (1 bỏ qua).
-Hai test cũ đôi khi không đạt (K15 trên MariaDB, Q3 chạy ngay sau nửa đêm): xem `docs/VIEC_TREO.md` mục 7, 8.
+Hai test cũ đôi khi không đạt (K15 trên MariaDB, Q3 chạy ngay sau nửa đêm) đã sửa ngày 27/12/2026 (`docs/VIEC_TREO.md`
+mục 7, 8): K15 do chỉ mục vector bỏ sót (sửa mã, `face.ef_search`), Q3 và Q5 do test tạo lượt theo giờ thật (cố định giờ
+trong test). Sau đó: **528 test** (thêm test kiểm tra `face.ef_search`).
 
 | Nhóm | Test |
 |---|---|

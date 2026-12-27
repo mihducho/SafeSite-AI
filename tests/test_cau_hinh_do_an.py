@@ -115,6 +115,21 @@ class GiaTriSaiTest(unittest.TestCase):
                 data[keys[0]][keys[1]] = "sai_roi"
                 self.assert_tu_choi(data, "Cấu hình sai", ".".join(keys), "'sai_roi'", "Giá trị hợp lệ: " + ", ".join(hop_le))
 
+    def test_ef_search_chi_nhan_so_nguyen_1_10000_hoac_null(self):
+        """face.ef_search (27/12/2026, docs/VIEC_TREO.md muc 7) duoc ghep vao SQL (SET STATEMENT) -> chi nhan so nguyen.
+        Thieu khoa -> 200 (da sua loi bo sot nguoi gan nhat); null -> de mac dinh cua MariaDB."""
+        for sai in (0, 10001, "200; DROP TABLE x", True, 2.5):
+            with self.subTest(gia_tri=sai):
+                data = goc()
+                data["face"]["ef_search"] = sai
+                self.assert_tu_choi(data, "face.ef_search", "1-10000")
+        data = goc()
+        data["face"]["ef_search"] = None
+        self.assertIsNone(doc(data)["face"]["ef_search"])
+        data = goc()
+        del data["face"]["ef_search"]
+        self.assertEqual(doc(data)["face"]["ef_search"], 200)
+
     def test_cong_tac_phai_la_true_false(self):
         data = goc()
         data["giam_sat"]["bat"] = "flase"

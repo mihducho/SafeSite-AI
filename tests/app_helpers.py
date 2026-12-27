@@ -10,8 +10,9 @@ import copy
 import os
 import sys
 import tempfile
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 import cv2
@@ -107,6 +108,22 @@ def add_shift(s) -> Shift:
     s.add(shift)
     s.commit()
     return shift
+
+
+def co_dinh_gio(test, ngay: date, gio: time = time(10, 0)) -> datetime:
+    """Co dinh dong ho cua ung dung o <ngay> <gio> (gio Viet Nam) trong 1 test; tu tra lai khi test xong (addCleanup).
+    Thay moi ten 'utcnow' lay tu app.db trong cac module app.* (router, dich vu deu doc dong ho qua ham nay). Dung
+    cho test tao du lieu theo "gio hien tai" (vd luot "truoc 3 phut"): chay sat 00:00 thi luot roi sang hom qua va ket
+    qua doi (docs/VIEC_TREO.md muc 8). Tra ve thoi diem da co dinh (UTC)."""
+    import app.db
+    t = datetime.combine(ngay, gio, tzinfo=TZ).astimezone(timezone.utc)
+    goc = app.db.utcnow
+    for ten, mod in list(sys.modules.items()):
+        if (ten == "app" or ten.startswith("app.")) and getattr(mod, "utcnow", None) is goc:
+            p = mock.patch.object(mod, "utcnow", return_value=t)
+            p.start()
+            test.addCleanup(p.stop)
+    return t
 
 
 def ca_ca_ngay(s) -> Shift:

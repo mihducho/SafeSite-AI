@@ -95,26 +95,50 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
   quyền; vai trò khác thấy ảnh đại diện chữ cái thay ảnh mặt. Test: `test_q6_chi_tiet_mau_mat_nhan_su_duoc_ban_chi_huy_khong`
   (`tests/test_phan_quyen.py`): Nhân sự thấy hai trường, Ban chỉ huy nhận 403.
 
-## Test chập chờn (ghi khi đóng DA3, 24/12/2026)
+## Test chập chờn (ghi khi đóng DA3, 24/12/2026; **đã sửa 27/12/2026**)
 
-Hai test cũ đôi khi không đạt mà không do thay đổi mới. Chưa sửa kỳ vọng của test cũ, chờ quyết.
+Hai test cũ đôi khi không đạt. Ngày 27/12/2026 tìm nguyên nhân gốc rồi sửa theo quyết định duyệt DA3 (lỗi mã thì sửa
+mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng của test cũ.
 
-### 7. K15 so khớp bằng VECTOR INDEX của MariaDB
+### 7. K15 so khớp bằng VECTOR INDEX của MariaDB: **đã sửa 27/12/2026 (lỗi mã)**
 
 - **Hiện tượng:** `K15HaiCachSoKhopTest` (`tests/test_mau_mat_v2.py`, chỉ chạy khi có `TEST_DATABASE_URL`) có lần không
-  đạt: điểm người gần thứ hai, hoặc kết luận "đủ khoảng cách", hoặc người gần nhất (khi là người lạ) khác với cách so
-  khớp trong bộ nhớ. Dữ liệu test cố định (seed 15). Nguyên nhân: VECTOR INDEX của MariaDB là chỉ mục tìm gần đúng, có
-  lúc bỏ sót mẫu gần.
-- **Đo 24/12/2026:** chạy riêng K15 trên bản `aaa5171` (trước các sửa đổi khi đóng DA3): 2/10 lần không đạt; trên bản đóng
-  DA3: 1/6 lần chạy riêng và 1 lần trong lượt chạy toàn bộ. Chỉ gặp ở SFace 128 chiều.
-- **Ảnh hưởng:** cổng mặc định `face.match_backend: bo_nho`, không dùng VECTOR INDEX; chỉ ảnh hưởng nếu bật
-  `mariadb_vector`.
-- **Cần quyết:** nới kỳ vọng của K15 (chỉ đòi người gần nhất trùng), hay tăng số mẫu chỉ mục xét mỗi lượt
-  (`face.top_k_mau`) rồi đo lại, hay bỏ `mariadb_vector` khỏi các lựa chọn.
+  đạt: điểm người gần thứ hai, kết luận "đủ khoảng cách", hoặc người gần nhất (khi là người lạ) khác với cách so khớp
+  trong bộ nhớ. Đo 24/12/2026: bản `aaa5171` 2/10 lần, bản đóng DA3 1/6 lần.
+- **Nguyên nhân** (chạy lại đúng luồng và dữ liệu của K15 30 lần, mỗi lần dựng lại CSDL test):
+  - SFace lệch 5/30 lần (6 lượt), AuraFace 0/30. Cả 6 lượt đều là người lạ (vector ngẫu nhiên).
+  - Ở cả 6 lượt, người đúng (gần nhất hoặc gần thứ hai) **không có trong tập ứng viên** do chỉ mục trả về; điểm không
+    bằng nhau (vd người đúng 0,1274, người bị nhận thay 0,1204), nên không phải do dữ liệu test.
+  - Truy vấn có dùng chỉ mục (EXPLAIN: `key = vec`, `type = index`). MariaDB 12.2 mặc định `mhnsw_ef_search = 20`,
+    `mhnsw_default_m = 6`: chỉ mục xét max(20, LIMIT 50) = 50 ứng viên. Lần tìm đầu tiên trên chỉ mục mới dựng tìm được
+    0,91 của top 50 thật, các lần sau chỉ 0,55 (SFace) / 0,96 (AuraFace) với cùng thiết lập, nên test lúc đạt lúc không.
+  - Một lượt cho kết luận khoảng cách khác: bỏ sót người gần thứ hai thì khoảng cách trông lớn hơn thật. Ở cổng, nếu bật
+    `mariadb_vector`, có thể nhận một người khi lẽ ra phải từ chối vì không đủ khoảng cách với người thứ hai.
+- **Sửa:** `kho_vector.tim_gan` đặt `mhnsw_ef_search = max(face.ef_search, top_k)` cho từng truy vấn bằng
+  `SET STATEMENT ... FOR` (chỉ ảnh hưởng câu đó). Khoá mới `face.ef_search: 200`: thiếu khoá cũng là 200, `null` = mặc
+  định MariaDB; chỉ nhận số nguyên 1–10000 vì được ghép vào SQL (test `test_ef_search_chi_nhan_so_nguyen_1_10000_hoac_null`).
+  Độ phủ với 150 / 200 / 400: 0,998–1,00 cho cả hai mô hình.
+- **Kết quả:** K15 chạy riêng 30/30 lần đạt, điểm người thứ hai trùng 40/40 lượt ở mọi lần. Thời gian `mariadb_vector`
+  trung bình 48 ms/lượt (SFace) và 112 ms/lượt (AuraFace); trước khi sửa các lần chạy ghi được khoảng 41 ms và 94–99 ms.
+  `bo_nho` khoảng 2,3 ms/lượt; cổng mặc định vẫn `bo_nho`.
+- **Còn lại:** mới đo trên 150 mẫu. Trước khi bật `mariadb_vector` với kho mẫu lớn (hàng nghìn mẫu), đo lại độ phủ với
+  dữ liệu thật để chọn `face.ef_search`.
 
-### 8. Q3 chạy ngay sau nửa đêm
+### 8. Q3 (và Q5) chạy sát nửa đêm: **đã sửa 27/12/2026 (lỗi ở test)**
 
-- **Hiện tượng:** `test_q3_to_truong_chi_thay_to_minh` (`tests/test_phan_quyen.py`) tạo lượt cổng lúc "bây giờ trừ 3
-  phút". Chạy trong vài phút đầu sau 00:00 thì lượt rơi vào ngày hôm trước, bảng công hôm nay thiếu người, test không đạt.
-  Gặp một lần lúc 00:02 ngày 24/12/2026; chạy lại lúc 00:03 đạt.
-- **Cần quyết:** cho test dùng giờ cố định giữa ngày (đổi phần chuẩn bị dữ liệu, không đổi kỳ vọng).
+- **Hiện tượng:** `test_q3_to_truong_chi_thay_to_minh` (`tests/test_phan_quyen.py`) không đạt lúc 00:02 ngày 24/12/2026
+  (Tổng quan của tổ trưởng `(1, 0, 0)` thay vì `(1, 1, 1)`); chạy lại lúc 00:03 đạt.
+- **Nguyên nhân** (tái hiện bằng đồng hồ giả: thay `app.db.utcnow` trước khi nạp mã, nên test và ứng dụng cùng thấy một
+  giờ): bắt đầu lúc 00:01:00 và 00:02:30 ra đúng `(1, 0, 0)`; lúc 12:00:00 và 23:59:30 đạt. Test tạo lượt của Bình (tổ của
+  tổ trưởng) lúc "giờ thật trừ 3 phút": chạy trong 00:00–00:03 thì lượt rơi vào 23:5x hôm trước, ngày công hôm trước, nên
+  Tổng quan hôm nay đúng là không tính. **Mã đúng:** mỗi lần gọi API lấy "hôm nay" một lần, cùng múi giờ
+  `Asia/Ho_Chi_Minh` với giờ lượt và ngày công; cả ứng dụng chỉ đọc đồng hồ qua `app.db.utcnow`. Vì không phải lỗi mã nên
+  không thêm test mã ở 00:01 / 23:59.
+- **Quét cả bộ test** với đồng hồ giả bắt đầu 00:00:30 và 23:59:50: tìm thêm Q5 (`test_q5_bao_ve_chi_luot_hom_nay`, lượt
+  "giờ thật trừ 1 phút", không đạt khi chạy trong 00:00–00:01), cùng loại. Các test khác chỉ có thể lệch nếu chạy qua đúng
+  00:00:00 trong một phần nhỏ của giây.
+- **Sửa:** hàm `co_dinh_gio` (`tests/app_helpers.py`) cố định đồng hồ của cả ứng dụng ở 10:00 của `hom_nay` trong một
+  test (tự trả lại khi xong). Q3, Q5 dùng hàm này trong phần chuẩn bị; kỳ vọng giữ nguyên. Kiểm bằng đồng hồ giả: Q3 đạt
+  ở 00:00:20, 00:01:00, 00:02:30, 12:00:00, 23:59:30, 23:59:59; Q5 đạt ở 00:00:20, 12:00:00, 23:59:59.
+- **Cho DA7 (ca qua đêm):** ngày công hiện tính theo ngày của giờ VÀO (lượt 23:59 thuộc hôm trước). Ca qua đêm cần quy
+  tắc riêng; `co_dinh_gio(test, ngay, gio)` dùng được để viết test ca đêm ở 00:01, 23:59.

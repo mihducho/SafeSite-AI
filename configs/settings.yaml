@@ -91,6 +91,9 @@ face:
   threads: 4                  # so luong cho ONNX Runtime / OpenVINO (w600k_r50, AuraFace, MiniFASNet); khac face.opencv_threads (YuNet, SFace)
   match_backend: bo_nho       # bo_nho | mariadb_vector
   top_k_mau: 50
+  ef_search: 200              # mariadb_vector: so ung vien chi muc HNSW xet moi lan tim mau gan (mhnsw_ef_search, it nhat
+                              # top_k_mau). Mac dinh MariaDB 20 bo sot nguoi gan nhat (K15, do 27/12/2026: SFace phu 0,55
+                              # -> 1,00 voi 200; docs/VIEC_TREO.md muc 7). null = mac dinh MariaDB
   nguong:                     # moi mo hinh mot bo nguong
     sface: {match_threshold: 0.40, match_margin: 0.05}
     auraface: {match_threshold: null, match_margin: null}   # hieu chinh o DA1; null thi khong cho chay auraface

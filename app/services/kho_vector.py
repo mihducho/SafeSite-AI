@@ -3,9 +3,12 @@
 face_samples.embedding (BLOB) van la NGUON CHINH; bang nay chi la ban chep de tim mau gan nhat bang VECTOR INDEX.
   - ghi(db, mau, vector): them dong vector trong CUNG giao dich voi dong face_samples (goi sau flush, truoc commit).
     Khong phai MariaDB thi khong lam gi. Xoa mau: khoa ngoai ON DELETE CASCADE tu xoa dong vector.
-  - tim_gan(db, vector, model_version, k): k mau gan nhat theo cosine, dung chi muc (ORDER BY ... LIMIT).
-    Chi muc HNSW tim GAN DUNG (do 23/12/2026 tren test_safegate: phu 0,90-0,99 cua top 50 that) -> chi dung de chon
-    ung vien; diem cua ung vien tinh lai CHINH XAC bang diem_theo_nguoi.
+  - tim_gan(db, vector, model_version, k, ef_search): k mau gan nhat theo cosine, dung chi muc (ORDER BY ... LIMIT).
+    Chi muc HNSW tim GAN DUNG -> chi dung de chon ung vien; diem cua ung vien tinh lai CHINH XAC bang diem_theo_nguoi.
+    Moi truy van dat mhnsw_ef_search = max(ef_search, k) bang SET STATEMENT (chi anh huong cau do). Mac dinh MariaDB
+    (ef 20, M 6) bo sot: do 27/12/2026 tren du lieu K15 (150 mau), sau lan tim dau tien chi muc chi tim duoc 0,55
+    (SFace) / 0,96 (AuraFace) cua top 50 that -> K15 hong 5/30 lan (nguoi gan nhat cua nguoi la nam ngoai ung vien);
+    ef 200: 0,999-1,00 (docs/VIEC_TREO.md muc 7).
   - diem_theo_nguoi(db, vector, model_version, worker_ids): cosine lon nhat cua tung cong nhan (doc het mau cua ho).
 Vector gui len CSDL o dang van ban '[...]' (VEC_FromText); khong ghi vao log.
 """
@@ -37,11 +40,15 @@ def ghi(db: Session, mau: FaceSample, vector) -> None:
                {"s": mau.id, "w": mau.worker_id, "m": mau.model_version, "v": van_ban(vector)})
 
 
-def tim_gan(db: Session, vector, model_version: str, k: int) -> list[tuple[int, int, float]]:
-    """[(sample_id, worker_id, cosine)] gan nhat truoc."""
-    rows = db.execute(text(f"SELECT sample_id, worker_id, VEC_DISTANCE_COSINE(vec, VEC_FromText(:v)) AS d "
-                           f"FROM {BANG_VECTOR} WHERE model_version = :m ORDER BY d LIMIT :k"),
-                      {"v": van_ban(vector), "m": model_version, "k": int(k)}).all()
+def tim_gan(db: Session, vector, model_version: str, k: int,
+            ef_search: int | None = None) -> list[tuple[int, int, float]]:
+    """[(sample_id, worker_id, cosine)] gan nhat truoc. ef_search (face.ef_search): so ung vien chi muc xet; None = mac
+    dinh cua MariaDB."""
+    sql = (f"SELECT sample_id, worker_id, VEC_DISTANCE_COSINE(vec, VEC_FromText(:v)) AS d "
+           f"FROM {BANG_VECTOR} WHERE model_version = :m ORDER BY d LIMIT :k")
+    if ef_search:  # so nguyen da kiem o src/config.py; int() de chac chan khong ghep chuoi la vao SQL
+        sql = f"SET STATEMENT mhnsw_ef_search={max(int(ef_search), int(k))} FOR " + sql
+    rows = db.execute(text(sql), {"v": van_ban(vector), "m": model_version, "k": int(k)}).all()
     return [(int(s), int(w), 1.0 - float(d)) for s, w, d in rows]
 
 

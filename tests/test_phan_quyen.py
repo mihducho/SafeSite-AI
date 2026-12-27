@@ -34,7 +34,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app_helpers import FAST_HASH, PASSWORD, TEST_DB, add_worker, ca_ca_ngay, reset_db, vn  # noqa: E402
+from app_helpers import FAST_HASH, PASSWORD, TEST_DB, add_worker, ca_ca_ngay, co_dinh_gio, reset_db, vn  # noqa: E402
 from fastapi.routing import APIRoute, APIWebSocketRoute  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import func, inspect, select, text  # noqa: E402
@@ -269,7 +269,9 @@ class MaTranTest(PhanQuyenCase):
 class ToTruongTest(PhanQuyenCase):
     def test_q3_to_truong_chi_thay_to_minh(self):
         self.ca_ca_ngay()
-        now = utcnow()
+        # Co dinh 10:00 hom nay: luot "truoc 3 phut" luon cung ngay voi Tong quan, ke ca khi chay 00:00-00:03
+        # (truoc day luot cua Binh roi sang hom qua -> (1, 0, 0); docs/VIEC_TREO.md muc 8)
+        now = co_dinh_gio(self, self.hom_nay)
         self.add_check(now - timedelta(minutes=3), face_index=1)  # Bình (tổ 1)
         self.add_check(now - timedelta(minutes=2), face_index=2)  # Cường (tổ 2)
         self.login()
@@ -318,8 +320,9 @@ class ToTruongTest(PhanQuyenCase):
 class BaoVeVaMauMatTest(PhanQuyenCase):
     def test_q5_bao_ve_chi_luot_hom_nay(self):
         self.ca_ca_ngay()
-        hom_nay = self.add_check(utcnow() - timedelta(minutes=1), face_index=1)
-        hom_qua = self.add_check(utcnow() - timedelta(days=1), face_index=2)
+        now = co_dinh_gio(self, self.hom_nay)  # 10:00 hom nay: luot "truoc 1 phut" khong roi sang hom qua khi chay 00:00-00:01
+        hom_nay = self.add_check(now - timedelta(minutes=1), face_index=1)
+        hom_qua = self.add_check(now - timedelta(days=1), face_index=2)
         self.dang_nhap(BV)
         r = self.client.get("/api/luot")
         self.assertEqual(r.status_code, 200)
