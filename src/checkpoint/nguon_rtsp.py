@@ -52,6 +52,8 @@ def nguon_tu_env(env_file=None) -> str:
     if not s:
         raise ValueError(f"Chưa có GIAM_SAT_SOURCE trong .env. Thêm một dòng: GIAM_SAT_SOURCE={MAU_URL}\n"
                          "(mật khẩu có ký tự đặc biệt như @ : / # thì viết dạng mã hoá URL, vd @ thành %40)")
+    if re.search(r"://[^:/]*:<.*>@", s):
+        raise ValueError("Mật khẩu trong GIAM_SAT_SOURCE (.env) còn dấu < >. Hai dấu này chỉ đánh dấu chỗ cần thay: bỏ cả < và >.")
     return s
 
 

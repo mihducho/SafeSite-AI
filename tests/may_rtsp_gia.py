@@ -60,7 +60,9 @@ class MayRtspGia:
     """kieu: cac kieu camera dua ra ("MD5", "SHA-256", "Basic", "SHA-512"...), theo thu tu; rong = khong doi mat khau.
     doi_nonce_sau: sau N yeu cau dung thi doi nonce mot lan (camera het han nonce)."""
 
-    def __init__(self, kieu, hinh=None, qop=False, doi_nonce_sau=0, fps=20.0, co_content_base=True):
+    def __init__(self, kieu, hinh=None, qop=False, doi_nonce_sau=0, fps=20.0, co_content_base=True,
+                 tu_choi_khong_thach=False):
+        self.tu_choi_khong_thach = tu_choi_khong_thach  # sai mat khau: 401 khong kem WWW-Authenticate (Imou that, 28/12/2026)
         self.kieu, self.qop, self.doi_nonce_sau, self.fps, self.co_content_base = list(kieu), qop, doi_nonce_sau, fps, co_content_base
         self.goi, self.dau_vol = hinh or goi_hinh()
         self.nhat_ky: list[tuple[str, str, str]] = []  # (lenh, URL, ket qua dang nhap)
@@ -155,7 +157,8 @@ class MayRtspGia:
                 self.nhat_ky.append((lenh, uri, kq))
                 self.nguyen_van.append(yc)
                 if kq in ("thieu", "sai"):
-                    c.sendall(f"RTSP/1.0 401 Unauthorized\r\nCSeq: {cs}\r\n{self._thach()}\r\n".encode())
+                    thach = "" if kq == "sai" and self.tu_choi_khong_thach else self._thach()
+                    c.sendall(f"RTSP/1.0 401 Unauthorized\r\nCSeq: {cs}\r\n{thach}\r\n".encode())
                     continue
                 self.so_dung += 1
                 if self.so_dung == self.doi_nonce_sau:

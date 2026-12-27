@@ -14,7 +14,7 @@ hình, người gán dễ giữ nguyên lỗi của nó và điểm của chính
 
 ## 1. Chuẩn bị camera
 
-Thêm vào `.env` (thay phần trong ngoặc nhọn; ký tự đặc biệt trong mật khẩu viết dạng mã hoá URL, ví dụ `@` thành `%40`):
+Thêm vào `.env` (thay phần trong ngoặc nhọn, **bỏ cả dấu `<` và `>`**; ký tự đặc biệt trong mật khẩu viết dạng mã hoá URL, ví dụ `@` thành `%40`):
 
 ```
 GIAM_SAT_SOURCE=rtsp://admin:<mật khẩu>@<IP camera>:554/cam/realmonitor?channel=1&subtype=0

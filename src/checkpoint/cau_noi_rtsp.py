@@ -252,7 +252,7 @@ class CauNoiRtsp:
                 yeu_cau, lan_mk = self._cho_tra_loi.pop(cseq[1], (None, 0)) if cseq else (None, 0)
             if ma == b"401":
                 ds = doc_thu_thach(d)
-                self.kieu = [ten_kieu(t) for t in ds]
+                self.kieu = [ten_kieu(t) for t in ds] or self.kieu
                 chon = chon_thu_thach(ds)
                 # Lan dau chua gui mat khau; hoac camera chi doi nonce (het han) sau khi da dang nhap duoc: gui lai MOT lan.
                 het_han = (chon or {}).get("stale", "").lower() == "true" or self.da_dang_nhap
@@ -260,7 +260,8 @@ class CauNoiRtsp:
                     self._thach = chon
                     self._gui(cam, yeu_cau, lan_mk)
                     return
-                self.ly_do = SAI_MAT_KHAU if chon else KIEU_LA
+                # Da gui mat khau ma van 401 = bi tu choi. Imou tu choi thi khong kem WWW-Authenticate nua.
+                self.ly_do = SAI_MAT_KHAU if chon or lan_mk else KIEU_LA
                 d = re.sub(rb"(?im)^WWW-Authenticate:[^\r\n]*\r\n", b"", d)  # FFmpeg khong co mat khau de tra loi
             elif lan_mk and ma == b"200":
                 self.da_dang_nhap = True

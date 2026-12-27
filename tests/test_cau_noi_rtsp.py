@@ -144,6 +144,22 @@ class DangNhapTest(unittest.TestCase):
         self.assertNotIn("SaiRoi", str(e.exception))
         self.assertEqual([k for _, _, k in may.nhat_ky], ["thieu", "sai"])  # thu nhieu lan thi camera khoa
 
+    def test_tu_choi_khong_kem_kieu_xac_thuc_van_la_sai_mat_khau(self):
+        """Imou that: sai mat khau thi lan 401 thu hai khong con WWW-Authenticate."""
+        with MayRtspGia(["MD5", "SHA-256"], hinh=HINH, tu_choi_khong_thach=True) as may:
+            with self.assertRaises(CameraError) as e:
+                open_capture(parse_source(may.url("SaiRoi")), CFG)
+        self.assertEqual((e.exception.ly_do, e.exception.kieu), (SAI_MAT_KHAU, ["MD5", "SHA-256"]))
+
+    def test_env_con_dau_ngoac_nhon(self):
+        from src.checkpoint.nguon_rtsp import nguon_tu_env
+        with mock.patch.dict(os.environ, GIAM_SAT_SOURCE="rtsp://admin:<BiMat>@10.0.0.5:554/cam"):
+            with self.assertRaisesRegex(ValueError, "< >") as e:
+                nguon_tu_env()
+        self.assertNotIn("BiMat", str(e.exception))
+        with mock.patch.dict(os.environ, GIAM_SAT_SOURCE="rtsp://admin:a<b>c@10.0.0.5:554/cam"):
+            self.assertTrue(nguon_tu_env())
+
     def test_kieu_chua_ho_tro(self):
         with MayRtspGia(["SHA-512"], hinh=HINH) as may:
             with self.assertRaises(CameraError) as e:
