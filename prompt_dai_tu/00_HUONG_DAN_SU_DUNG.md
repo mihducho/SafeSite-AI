@@ -7,6 +7,8 @@
 | `DE_TAI_DO_AN.md` | Đặc tả đồ án sau góp ý của cô: phạm vi, công nghệ, 6 vai trò, quy tắc nghiệp vụ, bảng CSDL mới, tham số. **Chép vào gốc dự án** trước khi bắt đầu. Mọi prompt đều dựa vào tệp này. |
 | `PROMPT_DA0` … `PROMPT_DA8` | 9 giai đoạn, làm lần lượt. Mỗi tệp là một lần giao việc cho trợ lý code. |
 | `train_yolo26s_colab.ipynb` | Notebook train YOLO26s trên Colab (cùng dataset, cùng tham số với YOLO11s), có ô so sánh hai mô hình. |
+| `train_yolo26s_ghep_sh17_colab.ipynb` | Notebook train YOLO26s trên bộ ghép 3 lớp (bộ cũ + Ultralytics Construction-PPE + SH17), có kiểm tra lớp, xoay EXIF, ảnh gần trùng, train tiếp khi Colab ngắt, so sánh các mô hình trên 4 tập test. |
+| `train_yolo26s_ghep_colab.ipynb` | (Tuỳ chọn, đã thay bằng notebook SH17) Bộ ghép chỉ gồm bộ cũ + Ultralytics. |
 
 ## Trước khi bắt đầu
 
@@ -30,7 +32,7 @@
 | 3 | DA1 Khuôn mặt | Thử chống giả mạo bằng ảnh trên điện thoại; đăng ký mẫu; **quyết ngưỡng** khi trợ lý đưa số đo |
 | 4 | DA2 Phân quyền | Kiểm tra menu của từng vai trò |
 | 5 | DA3 Hồ sơ, điều kiện | Nhập thử vài chứng chỉ, lần khám |
-| 6 | DA4 YOLO26 | Quay video ở chỗ demo, gán nhãn khoảng 100–300 ảnh (Person, Hardhat, Safety-Vest) |
+| 6 | DA4 YOLO26 (bản 3) | Đưa 3 thư mục `ppe_s`, `ppe_26s`, `ppe_26s_sh17` vào `weights/`; 8 video phòng lab đã quay 28/12 (xong, không xét ánh sáng); gửi `PROMPT_DA4_DOI_TAP_LAB.md` cho trợ lý; gán nhãn tập `lab_test` khoảng 120 ảnh (Person gợi ý sẵn, mũ và áo vẽ tay) |
 | 7 | DA5 Giám sát lab | Quay một video thử 2–3 người theo kịch bản trợ lý đưa |
 | 8 | DA6 Vi phạm, biên bản | Tạo bot Telegram bằng BotFather, thêm vào nhóm; xem PDF biên bản mẫu |
 | 9 | DA7 Ca, tăng ca | Duyệt kết quả so kịch bản chấm công cũ (phải giống hệt) |

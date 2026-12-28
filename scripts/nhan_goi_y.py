@@ -1,7 +1,6 @@
 """Nhan goi y cho tap anh phong lab, dang Label Studio (DA4 D2).
 
   .venv\\Scripts\\python.exe scripts\\nhan_goi_y.py --tap data\\lab_test          (tap cham diem: CHI goi y Person)
-  .venv\\Scripts\\python.exe scripts\\nhan_goi_y.py --tap data\\lab_tinh_chinh    (tap tinh chinh: goi y du 3 lop)
 
 Tap cham diem khong bao gio goi y Hardhat, Safety-Vest: nguoi gan de giu nguyen loi cua mo hinh goi y, lam diem cua chinh
 mo hinh do cao gia. Ra <tap>\\label_studio.json de nap vao Label Studio (docs/huong_dan_gan_nhan_lab.md). KHONG ghi vao

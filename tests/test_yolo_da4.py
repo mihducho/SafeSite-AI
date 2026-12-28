@@ -1,7 +1,10 @@
-"""Test DA4 (prompt_dai_tu/PROMPT_DA4_YOLO26.md muc F): Y1-Y7.
+"""Test DA4 (prompt_dai_tu/PROMPT_DA4_YOLO26.md muc F): Y1-Y7; PROMPT_DA4_DOI_TAP_LAB.md muc 4: Y8, Y9 (Y10 o test_quay_buoi.py).
 Y5: tests/du_lieu/y5_yolo11s_20_khung.json luu bang ultralytics 8.4.152 truoc khi nang (28/12/2026).
 Y1, Y5 can tep mo hinh that trong weights/ (khong vao git): thieu thi bo qua co thong bao.
 Chay: .venv\\Scripts\\python.exe -m unittest discover -s tests -v"""
+import contextlib
+import csv
+import io
 import json
 import os
 import socket
@@ -14,22 +17,23 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from scripts import trich_anh_lab  # noqa: E402
 from scripts.nhan_goi_y import lop_goi_y, nhiem_vu  # noqa: E402
 from scripts.quay_video import tep_tiep_theo  # noqa: E402
-from scripts.so_sanh_yolo import CO_NMS, bang_hai_dau_ra, dem, nguong_tot, them_dau_ra_nms  # noqa: E402
-from scripts.trich_anh_lab import chon_deu  # noqa: E402
+from scripts.so_sanh_yolo import CO_NMS, bang_hai_dau_ra, bang_theo_video, dem, nguong_tot, them_dau_ra_nms  # noqa: E402
 from src.checkpoint.detector import (THIET_BI_OPENVINO, YoloDetector, cau_hinh_giam_sat, chon_tep_mo_hinh,  # noqa: E402
                                      tao_detector_giam_sat, thu_muc_openvino)
 from src.checkpoint.nguon_rtsp import an_trong_chuoi, an_url, nguon_tu_env  # noqa: E402
 from src.config import load_settings  # noqa: E402
 from src.evaluation.ghep_box import bootstrap, ghep, p_r, so_khop_hai_ban  # noqa: E402
-from src.evaluation.tap_lab import LOP, canh_cua_anh, doc_nhan, doc_tap, doi_sang_mo_hinh, ten_lop_cua_tap  # noqa: E402
+from src.evaluation.tap_lab import LOP, doc_nhan, doc_tap, doi_sang_mo_hinh, ten_lop_cua_tap, video_va_canh  # noqa: E402
 
 TEN_10 = {0: "Mask", 1: "Safety-Vest", 2: "NO-Safety-Vest", 3: "Person", 4: "machinery", 5: "Safety-Cone", 6: "vehicle",
           7: "Hardhat", 8: "NO-Mask", 9: "NO-Hardhat"}
@@ -135,10 +139,7 @@ class Y3NhanLabTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "lớp lạ"):
                 ten_lop_cua_tap(tap)
 
-    def test_ten_canh_va_goi_y_tap_cham_diem_chi_person(self):
-        for ten, canh in (("den_du_du_do_01_000.0", "du_do"), ("den_yeu_de_nham_12_007.5", "de_nham"),
-                          ("ab-phong_hoc_trong_02_001.0", "trong"), ("IMG_1234", "khac")):
-            self.assertEqual(canh_cua_anh(ten), canh)
+    def test_goi_y_tap_cham_diem_chi_person(self):
         self.assertEqual(lop_goi_y("lab_test"), ("Person",))
         self.assertEqual(lop_goi_y("lab_test_phong_hoc"), ("Person",))
         self.assertEqual(lop_goi_y("lab_tinh_chinh"), LOP)
@@ -330,14 +331,148 @@ class Y7GhepBoxTest(unittest.TestCase):
 
 
 class ScriptLabTest(unittest.TestCase):
-    def test_ten_video_tu_tang_va_chon_anh_deu(self):
+    def test_ten_video_tu_tang(self):
         with tempfile.TemporaryDirectory() as t:
             self.assertEqual(tep_tiep_theo(Path(t), "den_du", "du_do").name, "den_du_du_do_01.mp4")
             for n in ("den_du_du_do_01.mp4", "den_du_du_do_07.mp4", "den_du_trong_09.mp4"):
                 (Path(t) / n).touch()
             self.assertEqual(tep_tiep_theo(Path(t), "den_du", "du_do").name, "den_du_du_do_08.mp4")
-        self.assertEqual(chon_deu(list(range(15)), 8), [0, 2, 4, 6, 8, 10, 12, 14])
-        self.assertEqual(chon_deu([1, 2], 8), [1, 2])
+
+
+class TrichAnhTest(unittest.TestCase):
+    """Y8: cat anh theo danh_sach_video.csv."""
+    VIDEO = (("du_do_01", "du_do", 60), ("de_nham_02", "de_nham", 30), ("ten_la_01", "khong_do", 60))  # canh cuoi khong doan duoc tu ten
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.lab, self.ra = Path(t.name) / "lab_video", Path(t.name) / "lab_test"
+        (self.lab / "buoi_A").mkdir(parents=True)
+        for ten, _, giay in self.VIDEO:
+            self.video(ten, giay)
+        self.danh_sach([(v, c) for v, c, _ in self.VIDEO])
+
+    def video(self, ten, giay, dung=()):
+        """5 khung/giay, moi giay mot mau xam khac han; cac giay trong `dung` giu nguyen hinh cua giay truoc."""
+        w = cv2.VideoWriter(str(self.lab / "buoi_A" / f"{ten}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 5, (64, 36))
+        muc = 0
+        for g in range(giay):
+            muc = muc if g in dung else g * 37 % 200 + 20
+            for _ in range(5):
+                w.write(np.full((36, 64, 3), muc, np.uint8))
+        w.release()
+
+    def danh_sach(self, dong):
+        (self.lab / "danh_sach_video.csv").write_text("stt,ten_tep,canh\n" + "".join(f"{i},{v}.mp4,{c}\n" for i, (v, c) in enumerate(dong, 1)),
+                                                      encoding="utf-8-sig")
+
+    def chay(self):
+        with contextlib.redirect_stdout(io.StringIO()) as ra:
+            trich_anh_lab.main(["--danh-sach", str(self.lab / "danh_sach_video.csv"), "--ra", str(self.ra)])
+        return ra.getvalue()
+
+    def loi(self) -> str:
+        with self.assertRaises(SystemExit) as e:
+            self.chay()
+        self.assertFalse(self.ra.exists())  # loi thi khong de lai gi
+        return str(e.exception)
+
+    def test_y8_rai_deu_ten_dung_mau_va_danh_sach_anh(self):
+        in_ra = self.chay()
+        with open(self.ra / "danh_sach_anh.csv", encoding="utf-8-sig", newline="") as f:
+            ds = list(csv.DictReader(f))
+        self.assertEqual(list(ds[0]), ["anh", "video", "canh", "giay"])
+        self.assertEqual(sorted(r["anh"] for r in ds), sorted(p.name for p in (self.ra / "images").iterdir()))
+        for ten, canh, dai in self.VIDEO:
+            cua = [r for r in ds if r["video"] == ten]
+            giay = [int(r["giay"]) for r in cua]
+            self.assertEqual(giay, [dai // 15 * i for i in range(15)])  # 60 giay: moi 4 giay; 30 giay: moi 2 giay
+            self.assertGreaterEqual(giay[-1], dai * 3 / 4)
+            self.assertEqual({r["canh"] for r in cua}, {canh})
+            self.assertEqual([r["anh"] for r in cua], [f"{ten}_{g:03d}.jpg" for g in giay])
+            self.assertIn(f"{ten}.mp4 ({canh}): 15 ảnh", in_ra)
+        self.assertIn("Tổng: 45 ảnh từ 3 video", in_ra)
+        video, canh = video_va_canh(self.ra, [self.ra / "images" / "ten_la_01_004.jpg", *(self.ra / "images" / r["anh"] for r in ds
+                                                                                            if r["anh"] != "ten_la_01_004.jpg")])
+        self.assertEqual((video[0], canh[0]), ("ten_la_01", "khong_do"))
+        with self.assertRaisesRegex(ValueError, "44 ảnh thiếu"):
+            video_va_canh(self.ra, [self.ra / "images" / "ten_la_01_004.jpg"])
+        with self.assertRaises(SystemExit) as e:  # chay lai: khong ghi de anh co the da gan nhan
+            self.chay()
+        self.assertIn("đã có ảnh", str(e.exception))
+
+    def test_y8_khung_gan_giong_lay_khung_ke_trong_cung_khoang(self):
+        self.video("du_do_01", 60, dung=[*range(1, 6), *range(12, 20)])  # giay 0-5 mot hinh; 11-19 mot hinh
+        anh = trich_anh_lab.trich(self.lab / "buoi_A" / "du_do_01.mp4", 15, 2.0)
+        # khoang 4-7: khung giay 4 giong giay 0 nen lay giay 6; khoang 16-19 giong het anh giay 12 nen khong co anh, khong lay bu
+        self.assertEqual([g for g, _ in anh], [0, 6, 8, 12, *range(20, 60, 4)])
+
+    def test_y8_thieu_hoac_thua_video_thi_dung(self):
+        (self.lab / "buoi_A" / "du_do_01.mp4").rename(self.lab / "buoi_A" / "den_du_du_do_01.mp4")
+        loi = self.loi()
+        self.assertIn("có trong danh sách nhưng không thấy tệp: du_do_01.mp4", loi)
+        self.assertIn("có tệp nhưng không có trong danh sách: den_du_du_do_01.mp4", loi)
+
+    def test_y8_danh_sach_hong_hoac_video_hong(self):
+        (self.lab / "buoi_A" / "du_do_01.mp4").write_bytes(b"x")
+        self.assertIn("Không đọc được video du_do_01.mp4", self.loi())
+        self.danh_sach([("du_do_01", "du_do"), ("du_do_01", "du_do")])
+        self.assertIn("dòng trùng", self.loi())
+        (self.lab / "danh_sach_video.csv").write_text("stt;ten_tep;canh\n1;a.mp4;b\n", encoding="utf-8")
+        self.assertIn("thiếu cột", self.loi())
+
+
+class BootstrapTheoVideoTest(unittest.TestCase):
+    """Y9."""
+    VIDEO = np.repeat(["a", "b", "c", "d"], [2, 3, 5, 10])
+
+    def test_y9_anh_cua_mot_video_di_cung_nhau_va_cung_hat_giong(self):
+        da_thay = []
+        bootstrap(lambda w: da_thay.append(w), 20, lan=50, cum=self.VIDEO)
+        for w in da_thay:
+            theo = [set(w[self.VIDEO == v]) for v in "abcd"]
+            self.assertTrue(all(len(x) == 1 for x in theo))
+            self.assertEqual(sum(x.pop() for x in theo), 4)  # lay lai dung 4 video
+        f = lambda w: float(w @ np.arange(20) / w.sum())  # noqa: E731
+        self.assertEqual(bootstrap(f, 20, cum=self.VIDEO), bootstrap(f, 20, cum=self.VIDEO))
+        self.assertNotEqual(bootstrap(f, 20, cum=self.VIDEO), bootstrap(f, 20, hat_giong=1, lan=37, cum=self.VIDEO))
+        with self.assertRaises(ValueError):
+            bootstrap(f, 20, cum=self.VIDEO[:5])
+
+    def test_y9_dap_an_biet_truoc(self):
+        """4 video bang nhau, Recall 0, 0, 1, 1. Lay lai 4 video: ca 4 deu bang 0 co xac suat 1/16 > 2,5% nen khoang phai la [0; 1]."""
+        video = np.repeat(list("abcd"), 10)
+        m = np.array([[0, 0, 1]] * 20 + [[1, 0, 0]] * 20)
+        f = lambda w: p_r(*(w @ m))[1]  # noqa: E731
+        self.assertEqual(bootstrap(f, 40, cum=video), (0.0, 1.0))
+        theo_anh = bootstrap(f, 40)
+        self.assertTrue(.3 < theo_anh[0] < .5 < theo_anh[1] < .7)
+
+    def test_y9_hieu_ghep_cap(self):
+        """Moi video mot do kho, mo hinh y luon hon x dung 0,2: ghep cap thi hieu luon la 0,2 du tung mo hinh dao dong manh."""
+        video = np.repeat(list("abcd"), 10)
+        r = np.repeat([0, .3, .5, .8], 10)
+        x, y = np.c_[r, 0 * r, 1 - r], np.c_[r + .2, 0 * r, .8 - r]
+        k = bootstrap(lambda w: p_r(*(w @ y))[1] - p_r(*(w @ x))[1], 40, cum=video)
+        np.testing.assert_allclose(k, (.2, .2), atol=1e-9)
+        rieng = bootstrap(lambda w: p_r(*(w @ x))[1], 40, cum=video)
+        self.assertGreater(rieng[1] - rieng[0], .3)
+
+    def test_y9_video_khong_khac_nhau_thi_hai_khoang_gan_nhau(self):
+        """Khong co hieu ung video (anh xep ngau nhien vao 40 video) thi lay lai theo video va theo anh cho khoang gan nhau."""
+        dung = np.random.default_rng(3).random(400) < .6
+        m, video = np.c_[dung, np.zeros(400), ~dung].astype(float), np.repeat(np.arange(40), 10)
+        f = lambda w: p_r(*(w @ m))[1]  # noqa: E731
+        np.testing.assert_allclose(bootstrap(f, 400, cum=video), bootstrap(f, 400), atol=.03)
+
+    def test_bang_theo_video_co_dong_gop_de_nham(self):
+        video, canh = np.array(["de_nham_01", "de_nham_02", "de_nham_02", "du_do_01"]), np.array(["de_nham"] * 3 + ["du_do"])
+        d = {t: np.array([[1, 2, 0], [0, 1, 1], [1, 0, 1], [3, 0, 0]], float) for t in LOP}
+        md, ghi = bang_theo_video(video, canh, {"m": d})
+        self.assertEqual([x.split(" | ")[0] for x in md], ["| de_nham_01", "| de_nham_02", "| du_do_01", "| gộp cảnh de_nham"])
+        self.assertEqual(md[1], "| de_nham_02 | 2 | 3 | 3 | 3 | m | 0,333 | 0,333 | 0,333 | 1 | 1 |")
+        self.assertEqual(md[3], "| gộp cảnh de_nham | 3 | 4 | 4 | 4 | m | 0,500 | 0,500 | 0,500 | 3 | 3 |")
+        self.assertEqual(len(ghi), 4 * 3 * 3)
 
 
 class HaiDauRaTest(unittest.TestCase):

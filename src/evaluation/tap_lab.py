@@ -1,9 +1,9 @@
-"""Tap anh phong lab (DA4 D): ten buoi, canh trong ten anh, doc nhan YOLO va doi so lop THEO TEN.
+"""Tap anh phong lab (DA4 D): danh sach video va anh, doc nhan YOLO va doi so lop THEO TEN.
 
 data/<tap>/images/*.jpg, data/<tap>/labels/*.txt, ten lop o data/<tap>/classes.txt (Label Studio xuat, moi dong 1 ten)
 hoac data/<tap>/data.yaml. So thu tu lop khac nhau giua cac cong cu va cac mo hinh, nen luon doi qua ten.
 """
-import re
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -15,13 +15,53 @@ TAP_CHAM_DIEM = ("lab_test", "lab_test_phong_hoc")  # khong bao gio dung de trai
 ANH_SANG = ("den_du", "den_yeu", "cuaso", "phong_hoc")
 CANH = ("du_do", "thao_mu", "thao_ao", "quay_lung", "dong_nguoi", "trong", "mau_khac", "de_nham")
 DUOI_ANH = (".jpg", ".jpeg", ".png")
-_MAU_TEN = re.compile(rf"(?:^|[^a-z])(?:{'|'.join(ANH_SANG)})_({'|'.join(CANH)})_\d+")
+COT_ANH = ["anh", "video", "canh", "giay"]  # danh_sach_anh.csv, do scripts/trich_anh_lab.py ghi
 
 
-def canh_cua_anh(ten: str) -> str:
-    """'den_du_thao_mu_01_003.5' -> 'thao_mu'; khong dung quy uoc -> 'khac'."""
-    m = _MAU_TEN.search(ten)
-    return m.group(1) if m else "khac"
+def _doc_csv(tep: Path, cot: tuple[str, ...], khoa: str) -> list[dict]:
+    """Cac dong cua CSV, doi co du `cot`, khong o nao trong va `khoa` khong trung."""
+    if not tep.is_file():
+        raise FileNotFoundError(f"Không thấy tệp {tep}")
+    try:
+        with open(tep, encoding="utf-8-sig", newline="") as f:
+            d = csv.DictReader(f)
+            dong, thieu = list(d), [c for c in cot if c not in (d.fieldnames or [])]
+    except UnicodeDecodeError:
+        raise ValueError(f"{tep} không phải UTF-8 (có thể Excel đã lưu lại); lưu lại dạng 'CSV UTF-8'") from None
+    if thieu:
+        raise ValueError(f"{tep} thiếu cột {', '.join(thieu)} (có thể Excel đã lưu lại bằng dấu chấm phẩy)")
+    if not dong:
+        raise ValueError(f"{tep} không có dòng nào")
+    for i, r in enumerate(dong, 2):
+        if any(not (r[c] or "").strip() for c in cot):
+            raise ValueError(f"{tep} dòng {i}: có ô trống ở cột {', '.join(cot)}")
+    ten = [r[khoa] for r in dong]
+    trung = sorted({t for t in ten if ten.count(t) > 1})
+    if trung:
+        raise ValueError(f"{tep} có dòng trùng: {', '.join(trung)}")
+    return dong
+
+
+def doc_danh_sach_video(tep: Path, thu_muc: Path) -> list[tuple[Path, str]]:
+    """[(tep video, canh)] theo thu tu trong danh sach. Danh sach va thu muc phai khop nhau hai chieu."""
+    canh = {r["ten_tep"].strip(): r["canh"].strip() for r in _doc_csv(tep, ("ten_tep", "canh"), "ten_tep")}
+    tren_dia = {p.name for p in thu_muc.glob("*.mp4")}
+    loi = [f"{chu}: {', '.join(sorted(ten))}" for chu, ten in (("có trong danh sách nhưng không thấy tệp", set(canh) - tren_dia),
+                                                             ("có tệp nhưng không có trong danh sách", tren_dia - set(canh))) if ten]
+    if loi:
+        raise ValueError(f"{tep.name} không khớp với thư mục {thu_muc}: " + "; ".join(loi))
+    return [(thu_muc / t, c) for t, c in canh.items()]
+
+
+def video_va_canh(tap: Path, anh: list[Path]) -> tuple[np.ndarray, np.ndarray]:
+    """(video, canh) cua tung anh, tra trong <tap>/danh_sach_anh.csv; khong doan tu ten tep."""
+    ds = {r["anh"]: r for r in _doc_csv(tap / "danh_sach_anh.csv", tuple(COT_ANH), "anh")}
+    ten = [p.name for p in anh]
+    if set(ten) != set(ds):
+        la, thieu = sorted(set(ten) - set(ds)), sorted(set(ds) - set(ten))
+        raise ValueError(f"Ảnh trong {tap / 'images'} không khớp danh_sach_anh.csv: {len(la)} ảnh ngoài danh sách, {len(thieu)} ảnh thiếu "
+                         f"(vd {', '.join((la + thieu)[:3])})")
+    return np.array([ds[t]["video"] for t in ten]), np.array([ds[t]["canh"] for t in ten])
 
 
 def ten_lop_cua_tap(tap: Path) -> list[str]:

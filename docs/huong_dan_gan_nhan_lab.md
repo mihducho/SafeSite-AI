@@ -3,14 +3,11 @@
 Tập ảnh phòng lab là **trọng tài chính** để chọn mô hình bảo hộ (`DE_TAI_DO_AN.md` mục 10). Ảnh, video và nhãn chỉ nằm
 trên máy: git bỏ qua mọi thư mục `data/lab_*`.
 
-| Buổi | Tập | Dùng để | Nhãn gợi ý |
-|---|---|---|---|
-| `buoi_A` | `data/lab_test` | Chấm điểm | Chỉ `Person` |
-| `buoi_B` (khác ngày với buổi A) | `data/lab_tinh_chinh` | Tinh chỉnh, nếu cần | Đủ 3 lớp |
-| `buoi_C` | `data/lab_test_phong_hoc` | Chấm điểm ở phòng khác | Chỉ `Person` |
+Tập chấm điểm là `data/lab_test`: **8 video** của buổi A ngày 28/12/2026, không xét ánh sáng. Tên, cảnh, mô tả từng video ở
+`data/lab_video/danh_sach_video.csv`. Buổi A đã đóng, không quay thêm.
 
-Hai tập chấm điểm **không bao giờ** dùng để train hay chỉnh tham số. Mũ và áo ở đó phải vẽ tay: nếu gợi ý bằng một mô
-hình, người gán dễ giữ nguyên lỗi của nó và điểm của chính mô hình đó cao giả.
+`lab_test` **không bao giờ** dùng để train hay chỉnh tham số. Nhãn gợi ý chỉ có `Person`; mũ và áo phải vẽ tay: nếu gợi ý bằng một
+mô hình, người gán dễ giữ nguyên lỗi của nó và điểm của chính mô hình đó cao giả.
 
 ## 1. Chuẩn bị camera
 
@@ -28,26 +25,20 @@ Xem thử mô hình để chỉnh vị trí camera (`s` chụp ảnh, `q` thoát
 .venv\Scripts\python.exe scripts\xem_thu_yolo.py --nguon env --backend openvino
 ```
 
-## 2. Quay
+## 2. Quay (đã xong 28/12/2026)
 
-Quay cả buổi A: dùng `scripts\quay_buoi.py`, xem `docs/huong_dan_quay_buoi.md`. Quay lẻ một đoạn:
-
-```powershell
-.venv\Scripts\python.exe scripts\quay_video.py --nguon env --buoi buoi_A --anh-sang den_du --canh thao_mu --giay 20
-```
-
-- `--anh-sang`: `den_du`, `den_yeu`, `cuaso`, `phong_hoc`.
-- `--canh`: `du_do`, `thao_mu`, `thao_ao`, `quay_lung`, `dong_nguoi`, `trong`, `mau_khac`, và **bắt buộc có** `de_nham`: đội
-  mũ bảo hiểm xe máy, đội mũ lưỡi trai hoặc nón, mặc áo cam hoặc vàng thường (không phản quang), cầm mũ bảo hộ trên tay.
-
-Người trong video phải đồng ý bằng văn bản (`DE_TAI_DO_AN.md` mục 6.9).
+8 video nằm ở `data\lab_video\buoi_A`. Không thêm, bớt hay đổi tên: script cắt ảnh sẽ dừng nếu thư mục khác danh sách.
+Cách đã quay: `docs/huong_dan_quay_buoi.md`. Người trong video phải đồng ý bằng văn bản (`DE_TAI_DO_AN.md` mục 6.9).
 
 ## 3. Cắt ảnh và tạo nhãn gợi ý
 
 ```powershell
-.venv\Scripts\python.exe scripts\trich_anh_lab.py --buoi data\lab_video\buoi_A --moi-giay 0.5 --toi-da-moi-video 8
+.venv\Scripts\python.exe scripts\trich_anh_lab.py
 .venv\Scripts\python.exe scripts\nhan_goi_y.py --tap data\lab_test
 ```
+
+Mỗi video tối đa 15 ảnh, rải đều cả video, bỏ ảnh gần giống ảnh trước. `data\lab_test\danh_sach_anh.csv` ghi ảnh nào thuộc video và
+cảnh nào; phần chấm điểm cần tệp này, đừng xoá. Đã có ảnh thì script dừng, không ghi đè.
 
 ## 4. Gán nhãn bằng Label Studio (chạy trên máy, không tải ảnh lên mạng)
 
@@ -84,6 +75,8 @@ C:\label_studio\Scripts\label-studio start
    **Add Storage** nhưng **không bấm Sync** (nếu bấm, mỗi ảnh bị nạp hai lần).
 4. **Import** tệp `data\lab_test\label_studio.json`.
 5. Mở từng ảnh, sửa box `Person` gợi ý, vẽ mũ và áo, bấm **Submit**. Ảnh không có ai vẫn bấm **Submit** để có tệp nhãn rỗng.
+   **Đếm người trong từng ảnh:** gợi ý `Person` sót nhiều người và hay gộp hai người vào một box (camera nghiêng). Box gộp thì xoá,
+   vẽ lại mỗi người một box; người bị sót thì vẽ thêm.
 6. **Export → YOLO**, giải nén: chép thư mục `labels` và tệp `classes.txt` vào `data\lab_test\`. Thứ tự lớp trong
    `classes.txt` khác mô hình cũng không sao, script tra theo tên.
 
@@ -98,14 +91,16 @@ theo vị trí của mũ, áo trên người.
 | `Hardhat` | Mọi mũ bảo hộ nhìn thấy được: đang đội, cầm tay, để trên bàn; box ôm sát mũ | Mũ bảo hiểm xe máy, mũ lưỡi trai, nón |
 | `Safety-Vest` | Mọi áo phản quang nhìn thấy được: đang mặc, cầm tay, vắt vai, để trên bàn; box ôm phần áo thấy được | Áo thường màu cam hoặc vàng |
 
-- Ví dụ cảnh `de_nham`: cầm mũ bảo hộ trên tay thì **có** gán `Hardhat`; đội mũ bảo hiểm xe máy thì **không**.
-- Cảnh `trong` (không có người) mà có mũ bảo hộ, áo phản quang để trên bàn thì vẫn gán.
+- `khong_do_01`: mũ bảo hộ trên kệ và áo phản quang dưới sàn **vẫn vẽ** `Hardhat`, `Safety-Vest`, kể cả lúc phòng trống.
+- `de_nham_01`, `de_nham_02`: mũ bảo hiểm xe máy **không vẽ**, dù đang đội hay cầm.
+- `de_nham_02`: mũ trắng cầm trước bụng **vẽ** `Hardhat`; mũ vàng trên kệ cũng vẽ.
+- Áo khoác cam (`quay_lung_01`, `dong_nguoi_01`, `de_nham_01`, `de_nham_02`) **không vẽ** `Safety-Vest`.
 - Món đồ mà mắt người không chắc chắn nhận ra: không gán, và làm giống nhau ở mọi ảnh.
 
 ## 6. Chấm điểm
 
 ```powershell
-.venv\Scripts\python.exe scripts\so_sanh_yolo.py --tap data\lab_test data\lab_test_phong_hoc
+.venv\Scripts\python.exe scripts\so_sanh_yolo.py --tap data\lab_test
 ```
 
 Kết quả: `docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngày>.md` và `.csv`.

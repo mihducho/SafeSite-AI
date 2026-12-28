@@ -1,5 +1,4 @@
-"""Buoi quay phong lab: doc configs/kich_ban_quay.yaml, nhat ky quay (CSV) va hang doi canh chua xong.
-Dung cho scripts/quay_buoi.py (quay) va scripts/trich_anh_lab.py (chon ban tot de cat anh)."""
+"""Buoi quay phong lab: doc configs/kich_ban_quay.yaml, nhat ky quay (CSV) va hang doi canh chua xong. Dung cho scripts/quay_buoi.py."""
 import csv
 import os
 import re
@@ -45,6 +44,7 @@ class KichBan:
     nhat_ky: Path
     thong_tin: Path
     canh: tuple[Canh, ...]
+    dong: bool = False  # buoi da dong: quay_buoi.py tu choi quay them
 
 
 def chuan_nguoi(s: str) -> str | None:
@@ -127,6 +127,9 @@ def doc_kich_ban(tep: Path, ma_buoi: str, goc: Path) -> KichBan:
     khoa_buoi, nut_buoi = cac_buoi[ma_buoi]
     b = d.bang(nut_buoi, ma_buoi)
     ten, thu_muc, nhat_ky, thong_tin = (d.chu(khoa_buoi, b, k, ma_buoi) for k in ("ten", "thu_muc", "nhat_ky", "thong_tin"))
+    da_dong = d.chu(khoa_buoi, b, "dong", ma_buoi).lower() if "dong" in b else "false"
+    if da_dong not in ("true", "false"):
+        raise d.loi(b["dong"][0], f"'dong' của {ma_buoi} chỉ nhận true hoặc false")
     anh_sang = [(ma, d.chu(m, x, "ten", f"ánh sáng '{ma}'"), d.chu(m, x, "huong_dan", f"ánh sáng '{ma}'"))
                 for m, x, ma in d.ds(khoa_buoi, b, "anh_sang", ma_buoi, ANH_SANG)]
     canh = []
@@ -157,7 +160,7 @@ def doc_kich_ban(tep: Path, ma_buoi: str, goc: Path) -> KichBan:
             if nguoi is None:
                 raise d.loi(hang[c][0], f"phân vai '{a}' / '{c}' chỉ nhận mã P1 đến P9, cách nhau bằng dấu phẩy")
             ds.append(Canh(len(ds) + 1, a, ten_a, hd, c, ten_c, giay, nhac, nguoi))
-    return KichBan(ma_buoi, ten, goc / thu_muc, goc / nhat_ky, goc / thong_tin, tuple(ds))
+    return KichBan(ma_buoi, ten, goc / thu_muc, goc / nhat_ky, goc / thong_tin, tuple(ds), da_dong == "true")
 
 
 # --- nhat ky ---
@@ -205,18 +208,3 @@ def dong_cuoi(dong: list[dict]) -> dict[str, dict]:
 
 def canh_xong(dong: list[dict]) -> set[tuple[str, str]]:
     return {(r["anh_sang"], r["canh"]) for r in dong_cuoi(dong).values() if r["hong"] == "khong"}
-
-
-def so_ban(ten_tep: str) -> int:
-    m = re.search(r"_(\d+)\.mp4$", ten_tep)
-    return int(m.group(1)) if m else 0
-
-
-def chon_ban_tot(dong: list[dict], co_tren_dia: set[str]) -> dict[tuple[str, str], str]:
-    """{(anh sang, canh): ten tep tot co so lon nhat va con tren dia}."""
-    kq = {}
-    for ten, r in dong_cuoi(dong).items():
-        khoa = r["anh_sang"], r["canh"]
-        if r["hong"] == "khong" and ten in co_tren_dia and so_ban(ten) > so_ban(kq.get(khoa, "")):
-            kq[khoa] = ten
-    return kq

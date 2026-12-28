@@ -1,6 +1,8 @@
-**DA4 (bản 2, 27/12/2026). Mô hình phát hiện bảo hộ cho giám sát phòng lab: nguồn gốc, OpenVINO, tốc độ, chấm bằng tập ảnh phòng lab.**
+**DA4 (bản 3, 28/12/2026). Mô hình phát hiện bảo hộ cho giám sát phòng lab: nguồn gốc, OpenVINO, tốc độ, chấm bằng tập ảnh phòng lab.**
 
-Bản này **thay hoàn toàn** bản DA4 cũ. Khác bản cũ ở ba điểm:
+Bản 3 chỉ khác bản 2 ở mục D và E: tập ảnh phòng lab là **8 video đã quay ngày 28/12**, không xét ánh sáng, chấm theo từng video (chi tiết việc cần sửa ở `PROMPT_DA4_DOI_TAP_LAB.md`).
+
+Bản 2 **thay hoàn toàn** bản DA4 cũ. Khác bản cũ ở ba điểm:
 - Mình đã train 3 mô hình trên Colab. Mô hình chọn tạm là **YOLO26s 3 lớp train trên bộ ghép** (`ppe_26s_sh17`), không phải YOLO26s 10 lớp.
 - Bộ Construction Site Safety (bộ cũ) bị **rò rỉ dữ liệu** giữa train và test, nên mAP trên test bộ cũ không được dùng làm độ chính xác thực tế.
 - Camera giám sát là **camera IP Imou IPC-C32SP**, lấy hình qua **RTSP** trong mạng nội bộ, không phải webcam USB.
@@ -66,7 +68,20 @@ Ghi `docs/bao_cao/ket_qua_goc/toc_do_yolo_<ngày>.md`.
 
 ## D. Tập ảnh phòng lab (trọng tài chính)
 
-Dữ liệu công khai khác hẳn phòng lab (trong nhà, camera Imou đặt cao), và một phần ảnh của bộ Ultralytics do máy tạo. Cách quay theo tài liệu "Hướng dẫn quay video và chụp ảnh dữ liệu SafeGate" (bộ 4), với các điểm mới dưới đây; chỗ nào khác tài liệu thì theo prompt này.
+Dữ liệu công khai khác hẳn phòng lab (trong nhà, camera Imou đặt cao), và một phần ảnh của bộ Ultralytics do máy tạo. Tập `lab_test` là **8 video quay ngày 28/12** (buổi A, đã đóng), danh sách chuẩn ở `data/lab_video/danh_sach_video.csv`. **Không xét ánh sáng**; không có buổi B (`lab_tinh_chinh`) hay buổi C (`lab_test_phong_hoc`).
+
+| Tệp | Cảnh | Nội dung chính |
+|---|---|---|
+| `du_do_01.mp4` | `du_do` | 3 người, 2 đủ mũ và áo, 1 không đồ |
+| `thao_mu_01.mp4` | `thao_mu` | tháo mũ, đặt mũ lên kệ |
+| `thao_ao_01.mp4` | `thao_ao` | cởi áo vắt vai, cầm tay, mặc lại |
+| `quay_lung_01.mp4` | `quay_lung` | quay lưng, đứng nghiêng; có áo khoác cam |
+| `dong_nguoi_01.mp4` | `dong_nguoi` | 4 người đứng sát, che nhau |
+| `de_nham_01.mp4` | `de_nham` | mũ xe máy, áo khoác cam, người sát camera |
+| `de_nham_02.mp4` (30 giây) | `de_nham` | không ai đội mũ bảo hộ; mũ xe máy, mũ cầm tay |
+| `khong_do_01.mp4` | `khong_do` | 25 giây phòng trống, sau đó 1 người không đồ, áo dưới sàn |
+
+Giới hạn của tập: 1 buổi, 1 vị trí camera, 1 nhóm 4–5 người cùng quần áo, không có đèn yếu, không có mũ lưỡi trai. Camera đặt cao ở góc phòng, chúc mạnh, người trong hình nghiêng chéo; 3 mô hình train không xoay ảnh (`degrees=0`, `perspective=0`).
 
 ### D0. Quay từ camera Imou qua RTSP
 
@@ -76,41 +91,37 @@ Dữ liệu công khai khác hẳn phòng lab (trong nhà, camera Imou đặt ca
    - với nguồn RTSP: đặt `OPENCV_FFMPEG_CAPTURE_OPTIONS=rtsp_transport;tcp` **trước khi** mở `VideoCapture` (Wi-Fi điện thoại hay rớt gói UDP), mở bằng `cv2.CAP_FFMPEG`, giữ độ phân giải gốc của luồng chính (`subtype=0`, 2304×1296);
    - xem trước, đếm ngược 3 giây, quay `--giay N`, lưu MP4 xem được trên Windows, tự tăng số thứ tự trong tên tệp; ghi FPS thực nhận được;
    - **không bao giờ in URL hay mật khẩu**, chỉ in dạng `rtsp://admin:****@<IP>/...`.
-3. Tên tệp `data/lab_video/<buổi>/<ánh sáng>_<cảnh>_<số>.mp4`:
-   - buổi: `buoi_A` → `lab_test`, `buoi_B` → `lab_tinh_chinh`, `buoi_C` → `lab_test_phong_hoc`;
-   - ánh sáng: `den_du`, `den_yeu`, `cuaso`, `phong_hoc`;
-   - cảnh theo tài liệu hướng dẫn quay (`du_do`, `thao_mu`, `thao_ao`, `quay_lung`, `dong_nguoi`, `trong`, `mau_khac`), **thêm cảnh bắt buộc `de_nham`**: đội mũ bảo hiểm xe máy, đội mũ lưỡi trai hoặc nón, mặc áo cam hoặc vàng thường (không phản quang), cầm mũ bảo hộ trên tay.
+3. Tên tệp `data/lab_video/buoi_A/<cảnh>_<số>.mp4`, không có phần ánh sáng. Cảnh của 8 video đã quay: `du_do`, `thao_mu`, `thao_ao`, `quay_lung`, `dong_nguoi`, `de_nham`, `khong_do`. Buổi A đã đóng: `quay_buoi.py` từ chối quay thêm vào `buoi_A`.
 4. Kiểm tra bằng `git check-ignore` rằng `data/lab_video/` và các thư mục `data/lab_*` bị git bỏ qua.
 
 ### D1. Cắt ảnh
 
-`scripts/trich_anh_lab.py --buoi <thư mục buổi> --moi-giay 0.5 --toi-da-moi-video 8`: mỗi video lấy đều theo thời gian, bỏ khung gần giống khung trước (so ảnh thu nhỏ), tối đa 8 ảnh mỗi video để các cảnh và kiểu ánh sáng cân bằng; mỗi buổi một thư mục; tên ảnh `<tên video>_<giây>.jpg` (giữ tên video để biết cảnh).
+`scripts/trich_anh_lab.py --danh-sach data/lab_video/danh_sach_video.csv`: cắt cả 8 video, **tối đa 15 ảnh mỗi video rải đều trên toàn bộ thời lượng** (không lấy 15 khung đầu), bỏ khung gần giống khung trước (so ảnh thu nhỏ); tên ảnh `<tên video>_<giây 3 chữ số>.jpg`; ghi `data/lab_test/danh_sach_anh.csv` (`anh, video, canh, giay`), cảnh lấy từ CSV.
 
 ### D2. Nhãn gợi ý và gán nhãn
 
-- **Tập chấm điểm (`lab_test`, `lab_test_phong_hoc`): nhãn gợi ý chỉ có `Person`** (lấy từ mô hình nào cũng được). `Hardhat`, `Safety-Vest` mình vẽ tay. Lý do: nếu gợi ý mũ, áo bằng một mô hình thì người gán dễ giữ nguyên lỗi của mô hình đó, và điểm của chính mô hình đó sẽ cao giả.
-- Tập tinh chỉnh (`lab_tinh_chinh`): được gợi ý đủ 3 lớp bằng `ppe_26s_sh17`.
-- Quy ước nhãn theo tài liệu hướng dẫn quay, thêm: mũ bảo hiểm xe máy, mũ lưỡi trai, nón **không** gán `Hardhat`; áo thường màu cam, vàng **không** gán `Safety-Vest`.
-- Hướng dẫn mình gán nhãn bằng Label Studio chạy trên máy (ưu tiên, không tải ảnh lên mạng) hoặc Roboflow (dự án công khai thì tải bản đã làm mờ mặt). Xuất định dạng YOLO vào `data/lab_test/`, `data/lab_tinh_chinh/`, `data/lab_test_phong_hoc/`.
-- `lab_test` và `lab_test_phong_hoc` **không bao giờ** dùng để train hay chỉnh tham số.
+- **Tập chấm điểm `lab_test`: nhãn gợi ý chỉ có `Person`** (lấy từ mô hình nào cũng được). `Hardhat`, `Safety-Vest` mình vẽ tay. Lý do: nếu gợi ý mũ, áo bằng một mô hình thì người gán dễ giữ nguyên lỗi của mô hình đó, và điểm của chính mô hình đó sẽ cao giả.
+- Nhãn **gán theo vật**: mũ bảo hộ, áo phản quang thấy được thì gán dù đang đội, mặc, cầm tay, vắt vai hay để trên kệ, dưới sàn. Mũ bảo hiểm xe máy, mũ lưỡi trai, nón **không** gán `Hardhat`; áo thường, áo khoác màu cam hoặc vàng **không** gán `Safety-Vest`.
+- Hướng dẫn mình gán nhãn bằng Label Studio chạy trên máy (ưu tiên, không tải ảnh lên mạng) hoặc Roboflow (dự án công khai thì tải bản đã làm mờ mặt). Xuất định dạng YOLO vào `data/lab_test/`.
+- `lab_test` **không bao giờ** dùng để train hay chỉnh tham số.
 
 ### D3. So sánh mô hình: `scripts/so_sanh_yolo.py`
 
 - Ba mô hình `ppe_s`, `ppe_26s`, `ppe_26s_sh17`. Đổi số lớp trong nhãn lab sang số lớp **của từng mô hình theo tên**, ghi ra thư mục tạm cùng `data.yaml` tạm, rồi `model.val(...)` chỉ trên 3 lớp.
-- **Bảng 1:** mAP50, mAP50-95 từng lớp và trung bình 3 lớp, từng mô hình, trên `lab_test` (và `lab_test_phong_hoc` nếu có).
-- **Bảng 2:** tại `conf = 0,35`, IoU ≥ 0,5 (tự viết phần ghép box): P, R từng lớp kèm **khoảng tin cậy 95%** bằng bootstrap theo ảnh (1.000 lần, cố định hạt giống); hiệu số Recall `Hardhat` giữa `ppe_26s_sh17` và từng mô hình kia, kèm khoảng tin cậy.
-- **Bảng 3:** theo cảnh (đọc từ tên ảnh): số người, Recall `Hardhat`, Recall `Safety-Vest`; số box `Hardhat`, `Safety-Vest` báo sai ở cảnh `de_nham` và `trong`.
+- **Bảng 1:** mAP50, mAP50-95 từng lớp và trung bình 3 lớp, từng mô hình, trên `lab_test`.
+- **Bảng 2:** tại `conf = 0,35`, IoU ≥ 0,5 (tự viết phần ghép box): P, R từng lớp kèm **khoảng tin cậy 95%** bằng **bootstrap theo video** (lấy lại 8 video có hoàn lại, ảnh của một video đi cùng nhau, 1.000 lần, cố định hạt giống); hiệu số Recall `Hardhat` giữa `ppe_26s_sh17` và từng mô hình kia tính ghép cặp (cùng bộ video lấy lại cho mọi mô hình), kèm khoảng tin cậy. Thêm cột bootstrap theo ảnh để so; bản theo video là bản chính.
+- **Bảng 3:** theo **từng video** (8 dòng, video và cảnh lấy từ `danh_sach_anh.csv`): số ảnh, số box thật từng lớp, Recall `Person`, `Hardhat`, `Safety-Vest`, số box `Hardhat`, `Safety-Vest` báo sai; thêm một dòng gộp cảnh `de_nham`.
 - **Bảng 4:** ngưỡng đề xuất từng lớp cho `ppe_26s_sh17`: quét `conf` 0,10–0,70 bước 0,05, chọn ngưỡng có F1 lớn nhất từng lớp, ghi P, R tại đó. **Chỉ đề xuất**, không tự đổi cấu hình.
 - **Bảng 5 (tham khảo):** kết quả 4 tập test công khai lấy nguyên từ `so_sanh_mo_hinh_sh17.csv`, ghi chú tập nào rò rỉ, tập nào cùng nguồn với dữ liệu train của mô hình nào.
-- Ghi `docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngày>.md` và CSV gốc; ghi số ảnh, số box từng lớp của tập lab.
+- Ghi `docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngày>.md` và CSV gốc; ghi số ảnh, số box từng lớp của tập lab và mục "Giới hạn của tập lab".
 
 ## E. Quyết định (chỉ đề xuất, không tự đổi khi mình chưa đồng ý)
 
 Mô hình đang chọn tạm: `ppe_26s_sh17`.
 - **Giữ** nếu trên `lab_test`: mAP50 trung bình 3 lớp không thấp hơn mô hình tốt nhất quá 0,01, **và** Recall `Hardhat` (conf 0,35) không thấp hơn mô hình tốt nhất quá 0,03.
-- Mô hình khác hơn rõ (vượt cả hai mức trên, khoảng tin cậy của hiệu số không chứa 0): đề xuất đổi, nêu số.
+- Mô hình khác hơn rõ (vượt cả hai mức trên, khoảng tin cậy theo video của hiệu số không chứa 0): đề xuất đổi, nêu số.
 - Backend: OpenVINO nếu nhanh hơn PyTorch và tỷ lệ khớp ở B4 đạt.
-- Mọi mô hình đều kém trên `lab_test` (mAP50 `Hardhat` dưới 0,6, hoặc nhiều box `Hardhat` sai ở cảnh `de_nham`): ghi rõ, đề xuất **tinh chỉnh bằng `lab_tinh_chinh`** (buổi B, khác ngày với buổi A) như việc "nếu kịp"; không tự làm.
+- Mọi mô hình đều kém trên `lab_test` (mAP50 `Hardhat` dưới 0,6, Recall `Person` thấp ở nhiều video, hoặc nhiều box `Hardhat` sai ở cảnh `de_nham`): ghi rõ, đề xuất theo thứ tự (1) chỉnh góc camera (đặt ở cạnh phòng, chúc nhẹ) rồi quay vài video kiểm tra, (2) tinh chỉnh mô hình như việc "nếu kịp"; không tự làm.
 
 ## F. Test bắt buộc
 
@@ -123,6 +134,7 @@ Mô hình đang chọn tạm: `ppe_26s_sh17`.
 | Y5 | Nếu đã nâng ultralytics: YOLO11s trên 20 khung mẫu, trước và sau khi nâng | Cùng số box mỗi lớp, IoU ≥ 0,95, điểm lệch ≤ 0,02 |
 | Y6 | `quay_video.py`, `thu_rtsp.py` với URL có mật khẩu | Mật khẩu không xuất hiện trong bất kỳ dòng in ra hay log nào (thay bằng `****`) |
 | Y7 | Phần ghép box và bootstrap của `so_sanh_yolo.py` trên dữ liệu giả biết trước đáp án | P, R đúng; cùng hạt giống thì cùng khoảng tin cậy |
+| Y8–Y10 | Cắt ảnh theo danh sách, bootstrap theo video, chặn quay vào buổi đã đóng | Theo `PROMPT_DA4_DOI_TAP_LAB.md` mục 4 |
 
 ## G. Báo cáo
 
@@ -157,11 +169,11 @@ Thay nguyên dòng (tìm theo phần đầu dòng), giữ mọi chỗ khác.
 ```
 5. Mục 9, dòng bắt đầu `| DA4 |`:
 ```
-| DA4 | Mô hình phát hiện bảo hộ cho phòng lab: nguồn gốc 3 mô hình, OpenVINO, tốc độ, tập ảnh phòng lab, chọn mô hình | `PROMPT_DA4_YOLO26.md` (bản 2) + `train_yolo26s_colab.ipynb` + `train_yolo26s_ghep_sh17_colab.ipynb` |
+| DA4 | Mô hình phát hiện bảo hộ cho phòng lab: nguồn gốc 3 mô hình, OpenVINO, tốc độ, tập ảnh phòng lab 8 video, chọn mô hình | `PROMPT_DA4_YOLO26.md` (bản 3) + `PROMPT_DA4_DOI_TAP_LAB.md` + `train_yolo26s_colab.ipynb` + `train_yolo26s_ghep_sh17_colab.ipynb` |
 ```
 6. Mục 10, dòng bắt đầu `| Phát hiện bảo hộ |`:
 ```
-| Phát hiện bảo hộ | **Tập ảnh phòng lab (trọng tài chính, không dùng khi huấn luyện)**; phụ: test bộ cũ (trùng ảnh gốc với train, chỉ để so), phần sạch của bộ cũ, test Ultralytics, test SH17 | mAP50, mAP50-95, recall 3 lớp `Person`/`Hardhat`/`Safety-Vest`; ms/khung PyTorch / OpenVINO |
+| Phát hiện bảo hộ | **Tập ảnh phòng lab `lab_test` (trọng tài chính, không dùng khi huấn luyện)**: 8 video quay ngày 28/12 bằng camera Imou ở vị trí giám sát, tối đa 15 ảnh mỗi video, không xét ánh sáng; phụ: test bộ cũ (trùng ảnh gốc với train, chỉ để so), phần sạch của bộ cũ, test Ultralytics, test SH17 | mAP50, mAP50-95, recall 3 lớp `Person`/`Hardhat`/`Safety-Vest`, khoảng tin cậy lấy lại theo video, bảng theo từng video; ms/khung PyTorch / OpenVINO |
 ```
 7. Mục 13: thêm nguyên văn khối dưới đây vào cuối (sau khối "2026-12-24 (DA3 được duyệt)"):
 

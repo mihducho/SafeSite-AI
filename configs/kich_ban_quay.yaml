@@ -3,6 +3,7 @@ buoi_A:
   thu_muc: data/lab_video/buoi_A
   nhat_ky: data/lab_video/nhat_ky_buoi_A.csv
   thong_tin: data/lab_video/thong_tin_buoi_A.json
+  dong: true           # đóng 28/12/2026 với 8 video (data/lab_video/danh_sach_video.csv); quay_buoi.py từ chối quay thêm
   anh_sang:            # thứ tự quay
     - ma: den_du
       ten: "Đèn đủ"

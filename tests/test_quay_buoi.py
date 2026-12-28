@@ -1,4 +1,4 @@
-"""Test quay ca buoi (QB1-QB12): khong can camera that, khong mo cua so, cau hoi tra loi bang ham nhap gia.
+"""Test quay ca buoi (QB1-QB11, Y10): khong can camera that, khong mo cua so, cau hoi tra loi bang ham nhap gia.
 Chay: .venv\\Scripts\\python.exe -m unittest discover -s tests -p test_quay_buoi.py -v"""
 import contextlib
 import io
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import may_rtsp_gia  # noqa: E402
-from scripts import quay_buoi, trich_anh_lab  # noqa: E402
+from scripts import quay_buoi  # noqa: E402
 from src.checkpoint.camera import CameraError  # noqa: E402
 from src.checkpoint.ghi_video import LoiGhiVideo, MayGhi, tep_tiep_theo  # noqa: E402
 from src.checkpoint.nguon_rtsp import an_trong_chuoi, an_url  # noqa: E402
@@ -85,8 +85,9 @@ class CoThuMuc(unittest.TestCase):
         self.goc = Path(t.name)
         self.lab = self.goc / "data" / "lab_video"
         self.nhat_ky = self.lab / "nhat_ky_buoi_A.csv"
-        self.kb = self.goc / "kb.yaml"  # nhu that, chi rut ngan thoi luong
-        self.kb.write_text(re.sub(r"giay: \d+", "giay: 1.5", KICH_BAN.read_text(encoding="utf-8")), encoding="utf-8")
+        self.kb = self.goc / "kb.yaml"  # nhu that, chi mo lai buoi va rut ngan thoi luong
+        chu = re.sub(r"  dong: true.*\n", "", KICH_BAN.read_text(encoding="utf-8"))  # buoi that da dong 28/12/2026
+        self.kb.write_text(re.sub(r"giay: \d+", "giay: 1.5", chu), encoding="utf-8")
         for ten, gt in (("DEM_NGUOC", ()), ("DO_GIAY", 1.0), ("bip", lambda *a: None)):
             p = mock.patch.object(quay_buoi, ten, gt)
             p.start()
@@ -347,21 +348,23 @@ class QuayTest(CoThuMuc):
         self.assertIn("den_du, cuaso, den_yeu", self.ra)
 
 
-class TrichAnhTest(CoThuMuc):
-    def test_qb12_chi_lay_ban_tot_moi_nhat(self):
-        buoi = self.lab / "buoi_A"
-        buoi.mkdir(parents=True)
-        for ten in ("den_du_du_do_01", "den_du_du_do_02", "den_du_du_do_03", "den_du_trong_01", "cuaso_trong_01"):
-            (buoi / f"{ten}.mp4").touch()
-        ra = io.StringIO()
-        with contextlib.redirect_stdout(ra):
-            self.assertEqual(len(trich_anh_lab.chon_video(buoi)), 5)  # khong co nhat ky: nhu cu
-            for t, h in (("den_du_du_do_01", "khong"), ("den_du_du_do_02", "khong"), ("den_du_du_do_03", "co"), ("den_du_trong_01", "co")):
-                them_dong(self.nhat_ky, dong(f"{t}.mp4", h))
-            lay = trich_anh_lab.chon_video(buoi)
-        self.assertEqual([p.name for p in lay], ["den_du_du_do_02.mp4"])
-        self.assertRegex(ra.getvalue(), r"CẢNH BÁO: cuaso_trong_01\.mp4 có trên đĩa nhưng không có trong nhật ký")
-        self.assertIn("lấy den_du_du_do_02.mp4", ra.getvalue())
+class BuoiDaDongTest(CoThuMuc):
+    def test_y10_buoi_da_dong_tu_choi_khong_tao_tep(self):
+        def khong_mo(src):
+            raise AssertionError("buổi đã đóng mà vẫn mở camera")
+        truoc = sorted(self.goc.rglob("*"))
+        for tham_so in ((), ("--thu", "2")):
+            self.assertEqual(self.chay(*tham_so, kich_ban=KICH_BAN, mo=khong_mo), 1)
+            self.assertIn("buoi_A đã đóng, không quay thêm", self.ra)
+        self.assertEqual(sorted(self.goc.rglob("*")), truoc)
+
+    def test_dong_chi_nhan_true_false(self):
+        chu = KICH_BAN.read_text(encoding="utf-8")
+        self.assertTrue(doc_kich_ban(KICH_BAN, "buoi_A", self.goc).dong)
+        self.assertFalse(doc_kich_ban(self.kb, "buoi_A", self.goc).dong)
+        self.kb.write_text(chu.replace("dong: true", "dong: roi"), encoding="utf-8")
+        with self.assertRaisesRegex(LoiKichBan, r"dòng 6: 'dong' .* chỉ nhận true hoặc false"):
+            doc_kich_ban(self.kb, "buoi_A", self.goc)
 
 
 if __name__ == "__main__":

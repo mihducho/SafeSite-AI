@@ -38,13 +38,18 @@ def p_r(tp: float, fp: float, fn: float) -> tuple[float | None, float | None]:
     return ty_le(tp, tp + fp), ty_le(tp, tp + fn)
 
 
-def bootstrap(ham, so_anh: int, lan: int = 1000, hat_giong: int = 0) -> tuple[float, float] | None:
-    """Khoang tin cay 95% khi lay lai mau THEO ANH. ham(trong_so) -> gia tri hoac None; trong_so[i] = so lan anh i duoc
-    chon. Cung hat giong -> cung cac lan lay mau, nen hieu hai mo hinh tinh trong mot `ham` la so sanh theo cap."""
+def bootstrap(ham, so_anh: int, lan: int = 1000, hat_giong: int = 0, cum=None) -> tuple[float, float] | None:
+    """Khoang tin cay 95% khi lay lai mau. ham(trong_so) -> gia tri hoac None; trong_so[i] = so lan anh i duoc chon.
+    cum: nhan cum cua tung anh (vd ten video) -> lay lai THEO CUM, moi anh cua mot cum di cung nhau; None -> lay lai theo anh.
+    Cung hat giong -> cung cac lan lay mau, nen hieu hai mo hinh tinh trong mot `ham` la so sanh theo cap."""
     if so_anh == 0:
         return None
+    cum = np.arange(so_anh) if cum is None else np.unique(cum, return_inverse=True)[1]
+    if len(cum) != so_anh:
+        raise ValueError(f"cum có {len(cum)} phần tử, cần {so_anh}")
+    so_cum = int(cum.max()) + 1
     rng = np.random.default_rng(hat_giong)
-    gt = [ham(np.bincount(rng.integers(0, so_anh, so_anh), minlength=so_anh)) for _ in range(lan)]
+    gt = [ham(np.bincount(rng.integers(0, so_cum, so_cum), minlength=so_cum)[cum]) for _ in range(lan)]
     gt = [g for g in gt if g is not None]
     return (float(np.percentile(gt, 2.5)), float(np.percentile(gt, 97.5))) if gt else None
 

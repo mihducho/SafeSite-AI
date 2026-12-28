@@ -150,7 +150,8 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 
 ### 10. Chấm 3 mô hình trên tập ảnh phòng lab (D3, E)
 
-- Cần quay và gán nhãn (`docs/huong_dan_gan_nhan_lab.md`), rồi chạy `scripts/so_sanh_yolo.py`.
+- Đã quay 8 video (buổi A đóng 28/12/2026, không xét ánh sáng), đã cắt ảnh và tạo nhãn gợi ý `Person`. Còn lại: gán nhãn
+  (`docs/huong_dan_gan_nhan_lab.md` mục 4, 5), rồi chạy `scripts/so_sanh_yolo.py --tap data\lab_test` và đề xuất chọn mô hình.
 - Đo lại tốc độ bằng video phòng lab: `scripts/do_toc_do_yolo.py` (lần đầu dùng video cổng,
   `docs/bao_cao/ket_qua_goc/toc_do_yolo_20261227.md`).
 - Quay thử thật với camera Imou: `quay_video.py`, `xem_thu_yolo.py` mới thử bằng tệp video và máy chủ RTSP giả. Lỗi đăng nhập (camera

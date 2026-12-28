@@ -1,5 +1,8 @@
 # Quay cả buổi: hướng dẫn cho người ngồi laptop (P1)
 
+> **Buổi A đã đóng ngày 28/12/2026 với 8 video.** `scripts\quay_buoi.py` từ chối quay thêm (`dong: true` trong kịch bản). Phần dưới giữ
+> làm hướng dẫn cho một buổi mới, nếu sau này có: thêm buổi đó vào `configs/kich_ban_quay.yaml` và chạy kèm `--buoi <chữ cái>`.
+
 Script dẫn đi từng cảnh theo `configs/kich_ban_quay.yaml`, tự đặt tên tệp, tự ghi nhật ký. Phần lớn chỉ cần bấm **Enter**.
 
 ## Lệnh
@@ -48,10 +51,6 @@ Bấm `q` để dừng sớm; bản đó tự ghi là hỏng.
 ## Hết buổi
 
 Script in và lưu `data\lab_video\tong_ket_buoi_A.txt`. Sao lưu thư mục `buoi_A` và tệp nhật ký sang ổ ngoài, chạy `git status` (không được
-thấy video), rồi cắt ảnh:
+thấy video).
 
-```powershell
-.venv\Scripts\python.exe scripts\trich_anh_lab.py --buoi data\lab_video\buoi_A --moi-giay 0.5 --toi-da-moi-video 8
-```
-
-Lệnh này đọc nhật ký: bỏ bản hỏng, mỗi cảnh chỉ lấy bản tốt có số lớn nhất, và **không cắt** tệp không có trong nhật ký (có cảnh báo).
+Cắt ảnh buổi A không dùng nhật ký mà dùng `data\lab_video\danh_sach_video.csv`, xem `docs/huong_dan_gan_nhan_lab.md` mục 3.

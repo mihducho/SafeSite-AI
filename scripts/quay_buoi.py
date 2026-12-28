@@ -435,7 +435,7 @@ class BuoiQuay:
                f"{sum(float(r['thoi_luong_giay']) for r in tot) / 60:.1f} phút, {sum(float(r['dung_luong_mb']) for r in tot) / 1000:.2f} GB.", "",
                f"1. Sao lưu {thu_muc} và {self.duong_dan(kb.nhat_ky)} sang ổ ngoài.",
                "2. Chạy git status: không được thấy video nào.",
-               f"3. Cắt ảnh: .venv\\Scripts\\python.exe scripts\\trich_anh_lab.py --buoi {thu_muc} --moi-giay 0.5 --toi-da-moi-video 8"]
+               "3. Cắt ảnh: xem docs\\huong_dan_gan_nhan_lab.md mục 3"]
         if len(xong) < len(kb.canh):
             ra.append(f"Còn cảnh chưa xong, quay tiếp bằng: {self.lenh}")
         chu = "\n".join(ra)
@@ -481,6 +481,8 @@ def main(argv=None, nhap=input, cua_so=None, goc: Path = ROOT, tep_kich_ban: Pat
         if a.thu is not None and not a.thu > 0:
             raise Dung("--thu phải là số giây lớn hơn 0")
         kb = doc_kich_ban(tep_kich_ban, f"buoi_{a.buoi.upper()}", goc)
+        if kb.dong:
+            raise Dung(f"{kb.ma} đã đóng, không quay thêm (dong: true trong {tep_kich_ban.name}). Chưa tạo tệp nào.")
         cac_as = list(dict.fromkeys(c.anh_sang for c in kb.canh))
         if a.chi_anh_sang not in (None, *cac_as):
             raise Dung(f"--chi-anh-sang phải là một trong: {', '.join(cac_as)}")

@@ -316,7 +316,7 @@ Làm lần lượt. **Hết mỗi giai đoạn: chạy toàn bộ test, báo cá
 | DA1 | Lõi khuôn mặt mới, cổng chỉ khuôn mặt, chống giả mạo, MariaDB Vector | `PROMPT_DA1_KHUON_MAT.md` |
 | DA2 | Phân quyền 6 vai trò, tài khoản, duyệt phép, nhật ký hệ thống | `PROMPT_DA2_PHAN_QUYEN.md` |
 | DA3 | Nhà thầu, hồ sơ an toàn, sức khoẻ, hợp đồng, điều kiện vào làm | `PROMPT_DA3_HO_SO_DIEU_KIEN.md` |
-| DA4 | Mô hình phát hiện bảo hộ cho phòng lab: nguồn gốc 3 mô hình, OpenVINO, tốc độ, tập ảnh phòng lab, chọn mô hình | `PROMPT_DA4_YOLO26.md` (bản 2) + `train_yolo26s_colab.ipynb` + `train_yolo26s_ghep_sh17_colab.ipynb` |
+| DA4 | Mô hình phát hiện bảo hộ cho phòng lab: nguồn gốc 3 mô hình, OpenVINO, tốc độ, tập ảnh phòng lab 8 video, chọn mô hình | `PROMPT_DA4_YOLO26.md` (bản 3) + `PROMPT_DA4_DOI_TAP_LAB.md` + `train_yolo26s_colab.ipynb` + `train_yolo26s_ghep_sh17_colab.ipynb` |
 | DA5 | Giám sát phòng lab: camera, tracking, bảo hộ theo người, danh tính | `PROMPT_DA5_GIAM_SAT_LAB.md` |
 | DA6 | Vi phạm, thông báo, xác minh, biên bản PDF, mức tái phạm | `PROMPT_DA6_VI_PHAM_BIEN_BAN.md` |
 | DA7 | Nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca | `PROMPT_DA7_CA_TANG_CA.md` |
@@ -332,7 +332,7 @@ Không bịa số. Mọi con số trong báo cáo phải có tệp kết quả g
 | Kiểm tra cài đặt mô hình | LFW (cặp ảnh công khai) | Độ chính xác xác minh, đối chiếu số công bố |
 | Chống giả mạo | ≥ 50 lần tấn công (ảnh in, ảnh trên điện thoại, video phát lại) + ≥ 50 lượt người thật | Tỷ lệ tấn công lọt, tỷ lệ người thật bị từ chối |
 | Tốc độ cổng | 100 lượt trên laptop | Thời gian thấy mặt → kết quả (trung bình, trung vị, lớn nhất), CPU |
-| Phát hiện bảo hộ | **Tập ảnh phòng lab (trọng tài chính, không dùng khi huấn luyện)**; phụ: test bộ cũ (trùng ảnh gốc với train, chỉ để so), phần sạch của bộ cũ, test Ultralytics, test SH17 | mAP50, mAP50-95, recall 3 lớp `Person`/`Hardhat`/`Safety-Vest`; ms/khung PyTorch / OpenVINO |
+| Phát hiện bảo hộ | **Tập ảnh phòng lab `lab_test` (trọng tài chính, không dùng khi huấn luyện)**: 8 video quay ngày 28/12 bằng camera Imou ở vị trí giám sát, tối đa 15 ảnh mỗi video, không xét ánh sáng; phụ: test bộ cũ (trùng ảnh gốc với train, chỉ để so), phần sạch của bộ cũ, test Ultralytics, test SH17 | mAP50, mAP50-95, recall 3 lớp `Person`/`Hardhat`/`Safety-Vest`, khoảng tin cậy lấy lại theo video, bảng theo từng video; ms/khung PyTorch / OpenVINO |
 | Giám sát vi phạm | Video kịch bản 30–60 phút, 3–5 người, có đáp án từng lần vi phạm | Tỷ lệ bắt được, giây đến khi cảnh báo, % gắn đúng tên / chưa rõ / **gắn sai (mục tiêu 0)**, báo nhầm mỗi giờ, FPS, CPU khi chạy cùng cổng |
 | Nghiệp vụ | Test tự động | Điều kiện vào làm, tăng ca, phân quyền, biên bản; **350 test cũ vẫn qua** trên SQLite và MariaDB |
 
@@ -458,3 +458,9 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 4. **Nhãn tập phòng lab gán theo vật:** mũ bảo hộ, áo phản quang nhìn thấy được thì gán `Hardhat` / `Safety-Vest`, dù đang đội, mặc, cầm tay, vắt vai hay để trên bàn. Có đội, có mặc hay không do DA5 xét theo vị trí trên người. Mũ bảo hiểm xe máy, mũ lưỡi trai, nón, áo thường màu cam hoặc vàng không gán. Bảng 3 của `so_sanh_yolo.py`: báo sai là box không khớp nhãn nào.
 5. **Đầu ra YOLO26: không NMS** cho cả chấm chính thức, chỉnh ngưỡng và chạy thật (chốt mục 1). `so_sanh_yolo.py` vẫn chấm cả hai để đối chiếu; chỉ xem lại nếu tập phòng lab cho thấy đầu ra có NMS tốt hơn rõ.
 6. **Đăng nhập camera RTSP qua cầu nối trong tiến trình** (`src/checkpoint/cau_noi_rtsp.py`): camera Imou đưa ra MD5 và SHA-256, FFmpeg của OpenCV không trả lời được nên luôn báo 401. Cầu nối chỉ nghe `127.0.0.1`, dùng thư viện chuẩn. Chi tiết: `docs/camera_rtsp.md`.
+
+**2026-12-28 (đổi kế hoạch tập ảnh phòng lab):**
+- Buổi A chỉ quay 8 video thay vì 21 (7 cảnh × 3 kiểu ánh sáng). Bỏ chiều ánh sáng: không đủ video cho từng kiểu, và tên tệp có tiền tố ánh sáng làm bảng so sánh trông như có so ánh sáng. Bỏ buổi B (`lab_tinh_chinh`) và buổi C (`lab_test_phong_hoc`).
+- 8 video được xem lại từng đoạn và đặt tên theo nội dung: `du_do_01`, `thao_mu_01`, `thao_ao_01`, `quay_lung_01`, `dong_nguoi_01`, `de_nham_01`, `de_nham_02`, `khong_do_01`. Danh sách, mô tả, tên cũ ở `data/lab_video/danh_sach_video.csv`; `nhat_ky_buoi_A.csv` giữ làm lịch sử.
+- Cắt tối đa 15 ảnh mỗi video, rải đều cả video. Khoảng tin cậy tính bằng bootstrap theo video, bảng chi tiết theo từng video.
+- Giới hạn của tập lab: 1 buổi, 1 vị trí camera, 1 nhóm 4–5 người cùng quần áo; không có đèn yếu, không có mũ lưỡi trai. Camera đặt cao ở góc phòng, chúc mạnh, người trong hình nghiêng chéo, trong khi 3 mô hình train không xoay ảnh (`degrees=0`, `perspective=0`). Nếu điểm thấp, ưu tiên chỉnh góc camera trước khi tinh chỉnh mô hình.

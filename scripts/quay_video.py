@@ -5,7 +5,7 @@
 
 Ra data\\lab_video\\<buoi>\\<anh sang>_<canh>_<so>.mp4 (thu muc bi git bo qua), so tu tang. Xem truoc: Enter / dau cach = dem
 nguoc 3 giay roi quay, q = thoat. Giu do phan giai goc cua luong. In so khung/giay thuc nhan duoc.
-buoi_A -> lab_test, buoi_B -> lab_tinh_chinh, buoi_C -> lab_test_phong_hoc (xem scripts\\trich_anh_lab.py).
+buoi_A (tap lab_test) da dong 28/12/2026: khong quay them vao do, scripts\\trich_anh_lab.py se dung khi gap video la.
 URL camera va mat khau khong bao gio duoc in ra.
 """
 import argparse
