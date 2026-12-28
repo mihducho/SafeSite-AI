@@ -1,6 +1,6 @@
-# Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính
+# Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 và 3 (28–29/12/2026). Mới có phần lõi và chương trình chạy thử; chưa nối vào ứng dụng web (`giam_sat.bat: false`).
+DA5a bước 2, 3 và 4 (28–29/12/2026). Mới có phần lõi và chương trình chạy thử; chưa nối vào ứng dụng web (`giam_sat.bat: false`).
 
 ## Luồng xử lý
 
@@ -60,6 +60,44 @@ Lý do trong `doi_danh_tinh.csv`: `gắn`; `mâu thuẫn` (mặt chỉ người 
 
 Chỉ chạy khi có `--nhan-ten`. Không có tham số đó thì kết quả giống hệt bước 2, kể cả lỗi đổi mã.
 
+## Sự kiện thiếu mũ, áo (`src/giam_sat/su_kien.py`)
+
+Chỉ chạy khi có `--su-kien` (cần kèm `--nhan-ten`).
+
+- **Mở:** `THIEU` mới là "nghi thiếu". Kéo dài liên tục thêm `xac_nhan_thieu_giay` (3 giây) mới thành sự kiện. Về `DU` hoặc `CHUA_RO` trước đó thì đếm lại. Tính từ lúc tháo đồ tới lúc có sự kiện là khoảng 5–6 giây.
+- **Một người đang vi phạm = một sự kiện.** Thiếu thêm món thứ hai (cũng đủ 3 giây) thì bổ sung vào sự kiện đang mở.
+- **Đóng**, theo lý do trong `ly_do_dong`:
+
+| Lý do | Khi nào | Thời điểm kết thúc |
+|---|---|---|
+| `du_do` | Mọi món thiếu đã về `DU` | Lúc về `DU` |
+| `mat_dau` | Không thấy người quá `dong_sau_giay` | Lần cuối còn thấy thiếu |
+| `chua_ro` | Vẫn thấy người nhưng không kết luận được quá `dong_sau_giay` | Lần cuối còn thấy thiếu |
+| `doi_danh_tinh` | Mã đang mang tên A được nhận ra là B | Lần cuối còn thấy thiếu |
+| `dung_chuong_trinh` | Hết video hoặc tắt chương trình | Lần cuối còn thấy thiếu |
+
+**Danh tính của sự kiện**
+
+- Có tên: `da_xac_dinh`. Chưa có tên: `chua_ro`; có tên trong lúc sự kiện còn mở thì cập nhật.
+- `mâu thuẫn` hoặc `trùng`: sự kiện về `chua_ro`, giữ `nguoi_ai_doan`. Nếu sau đó nhận lại đúng tên cũ thì khôi phục. Nếu ra tên khác thì đóng sự kiện cũ, **không** ghi nó cho người mới; người mới phải thiếu đủ 3 giây tính lại từ đầu.
+- `trùng` nhưng mã cũ đã biến mất: tên chỉ chuyển sang mã mới của chính người đó, sự kiện giữ tên.
+- `nghi ngờ`: sự kiện có tên giữ tên, nhưng không nhận dữ liệu từ mã này cho tới khi có mã được nhận lại đúng tên đó. Sự kiện `chua_ro` thì bị cắt hẳn khỏi mã, vì sau đó mã có thể là người khác.
+
+**Chống lặp** (`chong_lap_phut`, tính từ lúc món đó hết thiếu)
+
+- Cùng người, cùng món, đã đội hoặc mặc lại rồi lại thiếu: không tạo sự kiện mới, chỉ ghi thời điểm vào `lap_lai_giay` của sự kiện cũ. Vẫn còn thiếu khi hết thời gian chống lặp thì tạo sự kiện mới.
+- Vi phạm bị gián đoạn (mất dấu, chưa rõ): nối lại sự kiện cũ.
+- Sự kiện `chua_ro` được nhận ra là người đang có sự kiện mở, hoặc vừa đóng cùng món: gộp vào sự kiện có trước, xoá tệp của sự kiện sau.
+- `chua_ro` tính theo mã theo dõi, tối đa `gioi_han_chua_ro_moi_phut` sự kiện mỗi phút cho cả camera. Phần vượt được in ra và đếm ở cuối.
+
+**Trường dữ liệu:** tên theo bảng `su_kien_vi_pham` (`DE_TAI_DO_AN.md` mục 7). `bat_dau_giay` là lúc trạng thái chuyển `THIEU`, trễ khoảng 2 giây so với lúc tháo đồ thật. `bat_dau_luc`, `ket_thuc_luc` (giờ thực) chỉ có khi chạy camera. `mon_thieu` dùng khoá `hardhat`, `vest`.
+
+## Ảnh và clip minh chứng (`src/giam_sat/minh_chung.py`)
+
+- **Ảnh:** khung lúc xác nhận, khung đỏ, mã công nhân hoặc "Chưa rõ danh tính", món thiếu, thời gian. Mặt mọi người khác bị làm mờ; không tìm thấy mặt thì mờ cả vùng đầu. Danh tính đổi thì nhãn trên ảnh được viết lại.
+- **Clip:** 5 giây trước và 5 giây sau lúc xác nhận, 5 khung/giây, rộng tối đa 1280. Lấy từ bộ đệm JPEG giới hạn theo giây và theo `bo_dem_mb`. Clip **không** làm mờ mặt ai và không vẽ khung.
+- **Ghi ở luồng riêng.** Lỗi ghi hiện ở cột `loi_minh_chung`, sự kiện vẫn còn. Clip ghi xong được mở lại để kiểm tra mã hoá: không phải H.264 thì cảnh báo, vì Edge không phát được `mp4v`.
+
 ## Tham số (`configs/settings.yaml`, khối `giam_sat`)
 
 Tham số có sẵn đang dùng: `model`, `backend`, `imgsz`, `conf` (0,35), `conf_theo_lop`, `fps` (5), `tracker`, `cua_so_giay` (3), `ty_le_thieu_bat` (0,7), `ty_le_thieu_tat` (0,4), `iou_cat_nhau` (0,3), `so_nguoi_toi_da` (5).
@@ -87,6 +125,15 @@ Tham số của bước 3 (giá trị tạm, chỉ dùng khi nhận tên; ngư�
 | `cho_nguoi_lai_giay` | 6,0 | Chờ người biến mất quay lại |
 | `mat_dau_giay` | 1,0 | Mất mã lâu hơn thì bắt đầu lại từ chưa rõ |
 
+Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `chong_lap_phut` (5), `clip_truoc_giay` (5), `clip_sau_giay` (5):
+
+| Khoá | Tạm | Ý nghĩa |
+|---|---|---|
+| `xac_nhan_thieu_giay` | 3,0 | `THIEU` kéo dài thêm bao lâu mới thành sự kiện |
+| `dong_sau_giay` | 10,0 | Mất dấu hoặc chưa rõ quá lâu thì đóng |
+| `gioi_han_chua_ro_moi_phut` | 5 | Số sự kiện `chua_ro` tối đa mỗi phút, cả camera |
+| `bo_dem_mb` | 32 | Bộ nhớ tối đa của bộ đệm khung |
+
 - **Tốc độ xử lý:** cần 8 khung trong 3 giây, nên máy chạy dưới khoảng 3 khung/giây thì luôn ra `CHUA_RO`.
 - **Ngưỡng Person cho ByteTrack:** ByteTrack có thể dùng box điểm 0,1–0,25 để giữ mã khi người bị mờ, nhưng `conf: 0.35` đã loại chúng từ trước. Muốn thử: `conf_theo_lop: {Person: 0.1}`. Lưu ý `bytetrack.yaml` cho tạo mã mới từ 0,25, nên hạ ngưỡng cũng làm người điểm 0,25–0,35 được tạo mã. Mặc định giữ 0,35 cho tới khi thử trên buoi_B.
 - **Bộ theo dõi:** hiện chỉ hỗ trợ `bytetrack.yaml`; đặt `botsort.yaml` thì báo lỗi rõ ràng.
@@ -98,11 +145,13 @@ Tham số của bước 3 (giá trị tạm, chỉ dùng khi nhận tên; ngư�
 .venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --luu
 # Thêm mã công nhân (cần MariaDB đang chạy; chỉ đọc CSDL)
 .venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --nhan-ten --luu
+# Thêm sự kiện thiếu mũ, áo kèm ảnh và clip
+.venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --nhan-ten --su-kien --luu
 # Camera Imou (GIAM_SAT_SOURCE trong .env)
 .venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon env
 ```
 
-Phím `q` để thoát. `--khong-hien`: không mở cửa sổ. `--luu` ghi vào `runs/giam_sat/<giờ>_<nguồn>/`: `ket_qua.mp4` và `doi_trang_thai.csv` (giây, mã người, món, trạng thái; `hardhat` là mũ, `vest` là áo). Có `--nhan-ten` thì thêm `doi_danh_tinh.csv` (giây, mã người, mã công nhân hoặc rỗng, lý do). Nhãn hiện mã công nhân, không hiện họ tên; vector khuôn mặt không được ghi ra đâu cả.
+Phím `q` để thoát. `--khong-hien`: không mở cửa sổ. `--luu` ghi vào `runs/giam_sat/<giờ>_<nguồn>/`: `ket_qua.mp4` và `doi_trang_thai.csv` (giây, mã người, món, trạng thái; `hardhat` là mũ, `vest` là áo). Có `--nhan-ten` thì thêm `doi_danh_tinh.csv` (giây, mã người, mã công nhân hoặc rỗng, lý do). Nhãn hiện mã công nhân, không hiện họ tên; vector khuôn mặt không được ghi ra đâu cả. Có `--su-kien` thì thêm thư mục `su_kien/`: `danh_sach.csv`, mỗi sự kiện một `.json`, một `.jpg`, một `.mp4`.
 
 `data/lab_video/buoi_A` và `data/lab_test` là dữ liệu đánh giá: **không dùng để chỉnh tham số**.
 
@@ -122,14 +171,24 @@ Hai lỗi này là việc 18, 19 trong `VIEC_TREO.md`. Số liệu trên là c�
 
 **Chạy lại với bước 3 (`--nhan-ten`), cùng video.** Người áo xanh là CN008, người áo cam là CN007.
 
-> buoi_B đã được dùng để **thiết kế** quy tắc nghi ngờ, nên kết quả dưới đây **không phải đánh giá độc lập**. Cần video mới để đánh giá.
+> buoi_B đã được dùng để **thiết kế** quy tắc nghi ngờ, nên kết quả dưới đây **không phải đánh giá độc lập**. Kết quả trên video độc lập: mục "Kiểm tra độc lập 29/12/2026".
 
 - **Không khung nào sai tên.** So từng khung với màu áo: 965 lượt người–khung có tên đúng, 162 lượt chưa rõ, 107 lượt có tên nhưng không so được bằng màu áo (chủ yếu lúc CN007 cởi áo).
 - **Gắn tên:** CN007 ở giây 4,2, CN008 ở giây 4,4. Hai người đứng sát nhau từ đầu video nên phải chờ tách ra.
 - **Đoạn chưa rõ:** CN007 giây 0–4,2; 7,8–10,8; 97,6–108,8. CN008 giây 0–4,4; 7,8–11,0; 97,6–100,6; 102,4–104,6; 106,6–109,0.
 - **Lần đổi mã ở giây 107:** cả hai mã đều không mang tên lúc đổi, sau đó được gắn lại đúng người.
 - **Cái giá:** mũ, áo ở trạng thái chưa rõ lâu hơn bước 2, dài nhất là giây 97,6–111,2.
-- Báo oan thiếu áo ở giây 17,0–19,2 vẫn còn (việc 18, để bước 4).
+- Báo oan thiếu áo ở giây 17,0–19,2 vẫn còn ở mức trạng thái (việc 18), nhưng không thành sự kiện từ bước 4.
+
+**Chạy lại với bước 4 (`--su-kien`), cùng video.** Đúng 2 sự kiện như đáp án, không có sự kiện ở giây 17–19:
+
+| Sự kiện | Người | Thiếu | Bắt đầu – kết thúc (giây) | Lúc xác nhận | Đáp án (giây) |
+|---|---|---|---|---|---|
+| 1 | CN008 | mũ | 25,6–48,0 | 28,8 | khoảng 23–46 |
+| 2 | CN007 | áo | 58,6–88,6 | 61,8 | khoảng 56–86 |
+
+- Ảnh đúng người, đúng món, mặt người kia bị làm mờ. Hai clip 10,2 giây, H.264, đã phát hết trên Edge.
+- `xac_nhan_thieu_giay` = 3 được chọn vì đoạn báo oan trong **chính video này** dài 2,2 giây, nên đây cũng không phải đánh giá độc lập.
 
 **Giới hạn của việc gắn tên.** Nếu YOLO chỉ vẽ một box cho hai người ngay từ đầu, và chỉ một người quay mặt về camera, thì box chung đó có thể mang tên người ấy. Nếu hai người dính một box quá `cho_nguoi_lai_giay`, đoạn nghi ngờ cũng hết và gặp đúng trường hợp này. Chỉ thử với hai người, bốn công nhân có mẫu, chưa có người lạ.
 
@@ -140,6 +199,15 @@ Hai lỗi này là việc 18, 19 trong `VIEC_TREO.md`. Số liệu trên là c�
 - **Cách kiểm:** đối chiếu tự động theo màu áo, xem lại bằng mắt 15 khung.
 - **Giới hạn:** 2 người, 1 phòng, đều đã đăng ký; chưa thử người lạ, từ 3 người, camera trực tiếp.
 
+## Kiểm tra độc lập bước 4, 29/12/2026
+
+Video `den_du_dong_nguoi_02.mp4`, không dùng khi viết code, không chỉnh tham số theo nó.
+
+- **Nguyên bản, cả hai đủ đồ:** 0 sự kiện.
+- **Giả lập CN008 không đội mũ** bằng cách bỏ box mũ cam từ giây 5: đúng 1 sự kiện, CN008 thiếu mũ, có 1 lần nối lại; không ghi nhầm CN007.
+- **Hạn chế:** trong lần giả lập, sự kiện ghi kết thúc ở giây 39,6 dù mũ bị bỏ tới hết video. Đi chéo nhiều làm thời lượng ghi ngắn hơn thật.
+- Đây là giả lập trên kết quả phát hiện, chưa phải cảnh quay thật.
+
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; sự kiện vi phạm; ảnh và clip minh chứng; bảng CSDL, API, WebSocket, trang web; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).
+Nhận người lạ, người chưa chấm công; bảng CSDL, API, WebSocket, trang web; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).

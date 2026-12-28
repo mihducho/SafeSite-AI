@@ -1,4 +1,5 @@
-"""Chay thu giam sat phong lab (DA5a): theo doi nguoi, xet mu va ao, gan ma cong nhan bang khuon mat. Chua luu vi pham.
+"""Chay thu giam sat phong lab (DA5a): theo doi nguoi, xet mu va ao, gan ma cong nhan bang khuon mat, tao su kien thieu
+bao ho. Khong ghi CSDL.
 
   .venv\\Scripts\\python.exe scripts\\xem_giam_sat.py --nguon env                                   (camera Imou, GIAM_SAT_SOURCE trong .env)
   .venv\\Scripts\\python.exe scripts\\xem_giam_sat.py --nguon data\\lab_video\\buoi_B\\ten.mp4 --luu    (tep video, ghi ket qua)
@@ -6,15 +7,17 @@
 --nhan-ten: gan ma cong nhan (CN008) hoac "Chua ro". Doc mau khuon mat tu CSDL trong .env, CHI DOC; khong co tham so nay thi khong
 mo CSDL. --luu ghi vao runs\\giam_sat\\<gio>_<nguon>\\ (khong vao git): ket_qua.mp4, doi_trang_thai.csv va (khi
 --nhan-ten) doi_danh_tinh.csv. Phim q: thoat.
+--su-kien (can --nhan-ten): ghi vao ...\\su_kien\\ danh_sach.csv, va moi su kien mot JSON, mot anh, mot clip.
 Tep video: lay khung theo giam_sat.fps va thoi gian cua video, nen chay lai cho cung ket qua. Camera: luon lay khung moi nhat.
 URL camera va mat khau khong bao gio duoc in ra.
 """
 import argparse
 import csv
+import json
 import statistics
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -123,6 +126,116 @@ class GhiKetQua:
             self._video.release()
 
 
+def _thoi_gian(giay: float) -> str:
+    return f"{int(giay // 60):02d}:{giay % 60:04.1f}"
+
+
+class GhiSuKien:
+    """su_kien/: danh_sach.csv, moi su kien mot JSON (ghi lai moi khi doi), anh va clip (MinhChung). moc: gio thuc cua giay 0,
+    chi co voi camera."""
+
+    COT = ["so", "loai", "trang_thai", "ma_cong_nhan", "danh_tinh", "nguoi_ai_doan", "diem", "mon_thieu", "bat_dau_giay", "ket_thuc_giay",
+           "ly_do_dong", "anh", "clip", "loi_minh_chung"]
+
+    def __init__(self, thu_muc: Path, settings: dict, camera: str, tim_mat, moc: datetime | None = None):
+        from src.giam_sat.minh_chung import MinhChung
+        from src.giam_sat.su_kien import QuanLySuKien
+        thu_muc.mkdir(parents=True)
+        self.thu_muc, self.camera, self.moc, self.giay = thu_muc, camera, moc, 0.0
+        self.quan_ly, self.minh_chung = QuanLySuKien(settings), MinhChung(thu_muc, settings, tim_mat)
+        self._sk, self._tep, self._ten_anh = {}, {}, {}  # theo so su kien
+        self._ghi_danh_sach()
+
+    def khung(self, giay: float, khung, r) -> None:
+        self.giay = giay
+        self.minh_chung.them_khung(giay, khung)
+        self._ap_dung(self.quan_ly.cap_nhat(r, giay), khung, r)
+        self._nhan_tep(self.minh_chung.lay_xong())
+
+    def dong(self) -> None:
+        self._ap_dung(self.quan_ly.ket_thuc(self.giay))
+        self._nhan_tep(self.minh_chung.dong())
+        loi = sum(any(t.get("loi", {}).values()) for t in self._tep.values())
+        print(f"Sự kiện: {len(self._sk)}. Đoạn thiếu đồ chưa rõ danh tính bị bỏ vì vượt giới hạn mỗi phút: "
+              f"{self.quan_ly.so_bi_gioi_han}. Sự kiện có lỗi ảnh, clip: {loi}.")
+
+    def _ap_dung(self, cac_doi, khung=None, r=None) -> None:
+        from src.giam_sat.su_kien import GIOI_HAN, GOP, MO
+        for d in cac_doi:
+            e = d.su_kien
+            if d.loai == GIOI_HAN:
+                print(f"{_thoi_gian(d.giay)}  GIỚI HẠN: mã #{d.ma} thiếu đồ, chưa rõ danh tính, không tạo sự kiện "
+                      "(đã đủ số sự kiện chưa rõ trong một phút)", flush=True)
+                continue
+            self._in(d)
+            if d.loai == GOP:
+                self.minh_chung.huy(e.so)
+                for kho in (self._sk, self._tep, self._ten_anh):
+                    kho.pop(e.so, None)
+                self._json(e.so).unlink(missing_ok=True)
+                continue
+            self._sk[e.so] = e
+            if d.loai == MO:
+                n = next(n for n in r.kq.nguoi if n.ma == d.ma)
+                self._tep[e.so], self._ten_anh[e.so] = {"anh": None, "clip": None, "loi": {}}, e.ma_cong_nhan
+                self.minh_chung.mo(e.so, d.giay, khung, r.kq.moi_nguoi, n.vi_tri, e.ma_cong_nhan, e.mon, self._gio(d.giay))
+            elif self._ten_anh[e.so] != e.ma_cong_nhan:
+                self._ten_anh[e.so] = e.ma_cong_nhan
+                self.minh_chung.doi_ten(e.so, e.ma_cong_nhan)
+            self._ghi(e.so)
+        if cac_doi:
+            self._ghi_danh_sach()
+
+    def _in(self, d) -> None:
+        from src.giam_sat.ve import TEN_MON
+        e = d.su_kien
+        them = f", gộp vào sự kiện {d.gop_vao}" if d.gop_vao else f", lý do: {e.ly_do_dong}" if e.ly_do_dong and d.loai == "đóng" else ""
+        print(f"{_thoi_gian(d.giay)}  {d.loai.upper()} sự kiện {e.so}: {e.ma_cong_nhan or 'Chưa rõ'}, thiếu "
+              f"{', '.join(TEN_MON.get(m, m).lower() for m in e.mon)}{them}", flush=True)
+
+    def _nhan_tep(self, ds) -> None:
+        for k in ds:
+            t = self._tep.get(k.so)
+            if t is None or k.loai == "xoa":  # su kien da gop
+                continue
+            if k.tep is not None or k.loai not in t:
+                t[k.loai] = k.tep
+            t["loi"][k.loai] = k.loi
+            if k.loi:
+                print(f"CẢNH BÁO sự kiện {k.so}: {k.loi}", flush=True)
+            self._ghi(k.so)
+        if ds:
+            self._ghi_danh_sach()
+
+    def _gio(self, giay: float) -> str:
+        return f"{_thoi_gian(giay)} của video" if self.moc is None else f"{self.moc + timedelta(seconds=giay):%d/%m/%Y %H:%M:%S}"
+
+    def _luc(self, giay: float | None) -> str | None:
+        return None if self.moc is None or giay is None else (self.moc + timedelta(seconds=giay)).isoformat(timespec="milliseconds")
+
+    def _json(self, so: int) -> Path:
+        from src.giam_sat.minh_chung import ten_tep
+        return self.thu_muc / f"{ten_tep(so)}.json"
+
+    def _du_lieu(self, so: int) -> dict:
+        d, t = self._sk[so].du_lieu(), self._tep[so]
+        loi = "; ".join(v for v in t["loi"].values() if v)
+        return {"so": so, "camera": self.camera, **d, "bat_dau_luc": self._luc(d["bat_dau_giay"]), "ket_thuc_luc": self._luc(d["ket_thuc_giay"]),
+                "anh": t["anh"], "clip": t["clip"], "loi_minh_chung": loi or None}
+
+    def _ghi(self, so: int) -> None:
+        self._json(so).write_text(json.dumps(self._du_lieu(so), ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _ghi_danh_sach(self) -> None:
+        with open(self.thu_muc / "danh_sach.csv", "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f)
+            w.writerow(self.COT)
+            for so in sorted(self._sk):
+                d = self._du_lieu(so)
+                d |= {"mon_thieu": "+".join(d["mon_thieu"]), "ly_do_dong": d["chi_tiet"]["ly_do_dong"]}
+                w.writerow(["" if d[c] is None else d[c] for c in self.COT])
+
+
 def main() -> None:
     in_duoc_tieng_viet()
     ap = argparse.ArgumentParser(description="Chạy thử giám sát phòng lab: theo dõi người, xét mũ và áo")
@@ -130,15 +243,18 @@ def main() -> None:
     ap.add_argument("--luu", action="store_true", help="Ghi video kết quả và CSV các lần đổi trạng thái vào runs/giam_sat/")
     ap.add_argument("--nhan-ten", action="store_true", help="Gắn mã công nhân bằng khuôn mặt (chỉ đọc CSDL trong .env)")
     ap.add_argument("--khong-hien", action="store_true", help="Không mở cửa sổ xem (dừng bằng Ctrl+C)")
+    ap.add_argument("--su-kien", action="store_true", help="Tạo sự kiện thiếu mũ, áo kèm ảnh và clip (cần --nhan-ten)")
     a = ap.parse_args()
+    if a.su_kien and not a.nhan_ten:
+        ap.error("--su-kien cần kèm --nhan-ten")
     s = load_settings()
     fps = s["giam_sat"]["fps"]
 
     from src.giam_sat.theo_doi import TheoDoi
     from src.giam_sat.quy_trinh import QuyTrinh
     from src.giam_sat.ve import ve
-    nguon = cap = doc = ghi = None
-    ms, cac_ma, dem_doi, bao_mat = [], set(), 0, False
+    nguon = cap = doc = ghi = ghi_sk = None
+    ms, ms_sk, cac_ma, dem_doi, bao_mat = [], [], set(), 0, False
     try:
         nguon = chon_nguon(a.nguon)
         src = parse_source(nguon)
@@ -166,8 +282,13 @@ def main() -> None:
         print(f"Đang mở {an_url(nguon)} ...", flush=True)
         if cap is None:
             doc = CameraReader(nguon, {**s["camera"], "rotate": 0}).start()
+        thu_muc = THU_MUC / f"{datetime.now():%Y%m%d_%H%M%S}_{src.label}"
         if a.luu:
-            ghi = GhiKetQua(THU_MUC / f"{datetime.now():%Y%m%d_%H%M%S}_{src.label}", fps, a.nhan_ten)
+            ghi = GhiKetQua(thu_muc, fps, a.nhan_ten)
+        if a.su_kien:
+            from src.face.face_detector import face_detector_from_settings
+            ghi_sk = GhiSuKien(thu_muc / "su_kien", s, src.label, face_detector_from_settings(s["face"]),
+                               None if doc is None else datetime.now().astimezone())
         if not a.khong_hien:
             cv2.namedWindow(CUA_SO, cv2.WINDOW_NORMAL)
         for giay, khung in khung_tu_tep(cap, fps) if doc is None else khung_tu_camera(doc, fps):
@@ -178,6 +299,10 @@ def main() -> None:
                 ms.append((time.perf_counter() - t) * 1000)
                 cac_ma.update(r.trang_thai)
                 dem_doi += len(r.doi)
+                if ghi_sk is not None:
+                    t = time.perf_counter()
+                    ghi_sk.khung(giay, khung, r)
+                    ms_sk.append((time.perf_counter() - t) * 1000)
                 if ghi is not None or not a.khong_hien:
                     anh = ve(khung, r.kq, r.trang_thai, theo_doi.vung, f"{giay:.1f} giây   {ms[-1]:.0f} ms", r.danh_tinh)
                 if ghi is not None:
@@ -206,6 +331,8 @@ def main() -> None:
             doc.stop()
         if cap is not None:
             cap.release()
+        if ghi_sk is not None:
+            ghi_sk.dong()
         if ghi is not None:
             ghi.dong()
         if not a.khong_hien:
@@ -215,8 +342,10 @@ def main() -> None:
               f"thức), {len(cac_ma)} mã người, {dem_doi} lần đổi trạng thái.")
     else:
         print("Không xử lý được khung nào.")
-    if ghi is not None:
-        print("Kết quả:", ghi.thu_muc.relative_to(ROOT))
+    if ms_sk:
+        print(f"Phần sự kiện thêm trung vị {statistics.median(ms_sk):.0f} ms, lớn nhất {max(ms_sk):.0f} ms mỗi khung.")
+    if ghi is not None or ghi_sk is not None:
+        print("Kết quả:", thu_muc.relative_to(ROOT))
 
 
 if __name__ == "__main__":

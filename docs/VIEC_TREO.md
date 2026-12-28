@@ -198,10 +198,13 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Đăng xuất và `/stream/gate` đang phát cũng chỉ kiểm quyền lúc mở (đọc code, chưa thử).
 - Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket.
 
-### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ (xử lý ở DA5a bước 4)
+### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ: **không còn thành sự kiện (DA5a bước 4, 29/12/2026)**
 
 - Chạy thử buoi_B 28/12/2026 (`docs/GIAM_SAT_PHONG_LAB.md`): báo thiếu áo ở giây 17,0–19,2 trong khi người đó vẫn mặc áo.
-- Bước 3 (29/12/2026) chưa sửa: chạy lại vẫn báo oan ở đúng đoạn đó. Phải xử lý trước khi lưu vi phạm.
+- **Đã làm:** `THIEU` phải kéo dài liên tục thêm `xac_nhan_thieu_giay` = 3 giây mới thành sự kiện. Chạy lại cùng video: 2 sự kiện đều đúng,
+  không có sự kiện ở đoạn này.
+- **Còn lại:** trạng thái và khung đỏ trên video vẫn báo oan ở giây 17,0–19,2; mô hình không được sửa. Đoạn báo oan nào dài từ 3 giây trở lên
+  thì vẫn thành sự kiện sai. Số 3 giây chọn theo chính video này, cần kiểm tra trên video khác.
 
 ### 19. Giám sát: mã người bị đổi khi hai người đi chéo: **đã xử lý ở DA5a bước 3 (29/12/2026)**
 
@@ -209,5 +212,10 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   `iou_cat_nhau` = 0,3 nên không bắt được.
 - **Đã làm:** bộ theo dõi vẫn có thể đổi mã, nhưng khi hai người lại gần nhau (`iou_nghi_ngo` = 0,1, hoặc một người biến mất sát người kia) thì cả hai
   bỏ tên, mũ và áo về `CHUA_RO`, tách rõ rồi mới nhận lại bằng khuôn mặt. Chạy lại cùng video: không khung nào sai tên.
-- **Còn lại:** buoi_B đã dùng để thiết kế quy tắc nên không phải đánh giá độc lập; cần video mới (có ≥ 3 người, có người lạ, đứng sát nhau
-  lâu). Quy tắc chỉ chạy khi có nhận tên (`--nhan-ten`).
+- **Kiểm tra độc lập 29/12/2026** trên video 02 (2 người, đi chéo nhiều lần): sai tên 0, chưa rõ 54% (`docs/GIAM_SAT_PHONG_LAB.md`).
+- **Còn lại:** chưa thử từ 3 người trở lên và người lạ. Quy tắc chỉ chạy khi có nhận tên (`--nhan-ten`).
+
+### 20. Clip vi phạm không làm mờ mặt: giới hạn người xem và thời hạn lưu (xử lý ở DA5a bước 5)
+
+- **Quyết định 29/12/2026 (chủ dự án):** clip minh chứng giữ nguyên hình, không làm mờ mặt người không liên quan. Ảnh minh chứng vẫn làm mờ.
+- **Bước 5 phải làm:** chỉ người có quyền mới xem được clip; xoá clip theo thời hạn lưu (`giam_sat.luu_anh_ngay`, hiện 90 ngày).

@@ -1,5 +1,5 @@
 """Gan danh tinh cho nguoi dang theo doi bang khuon mat (DE_TAI_DO_AN.md muc 6.6). Khong doc CSDL: viec so khop la ham
-goi lai so_khop(vector) -> ma cong nhan, hoac None khi khong dat nguong / khong du khoang cach voi nguoi thu hai.
+goi lai so_khop(vector) -> MatchResult; ma = None khi khong dat nguong / khong du khoang cach voi nguoi thu hai.
 
 Moi khung tao toi da 1 vector (~100 ms); tim mat tren vung cat re hon nhieu (~10 ms). Khong thay mat thi giu nguyen, khong
 doan theo vi tri hay quan ao. Vector chi song trong mot lan goi so_khop, khong luu lai, khong ra log.
@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from src.face.analyze import face_centers, head_box
-from src.face.match import match
+from src.face.match import MatchResult, match
 from src.giam_sat.nghi_ngo import NghiNgo
 from src.giam_sat.theo_doi import KetQuaKhung, Nguoi
 
@@ -25,6 +25,7 @@ class DoiDanhTinh:
     ma: int
     danh_tinh: str | None  # ma cong nhan; None = chua ro
     ly_do: str
+    diem: float | None = None  # luc gan: diem cua lan quan sat cuoi
 
 
 @dataclass
@@ -36,9 +37,9 @@ class _DuLieu:
     vector_luc: float = float("-inf")
 
 
-def tao_so_khop(mau: dict[str, np.ndarray], nguong: float, khoang_cach: float) -> Callable:
+def tao_so_khop(mau: dict[str, np.ndarray], nguong: float, khoang_cach: float) -> Callable[[np.ndarray], MatchResult]:
     """so_khop tu {ma cong nhan: cac vector mau}, cung cach tinh diem voi cong (src/face/match.py)."""
-    return lambda vector: match(vector, mau, nguong, khoang_cach).ma
+    return lambda vector: match(vector, mau, nguong, khoang_cach)
 
 
 class NhanTen:
@@ -105,7 +106,8 @@ class NhanTen:
             return None  # nam ca trong vung dau nguoi ben canh
         return dong[i] if dong[i, 2] >= self.gs["min_face_px"] else None
 
-    def _quan_sat(self, ma: int, la_ai: str | None, giay: float, doi: list) -> None:
+    def _quan_sat(self, ma: int, khop: MatchResult, giay: float, doi: list) -> None:
+        la_ai = khop.ma
         if la_ai is None:
             return
         dl = self._nguoi[ma]
@@ -124,7 +126,7 @@ class NhanTen:
             doi.append(DoiDanhTinh(giay, ma, None, TRUNG))
             return
         dl.danh_tinh = la_ai
-        doi.append(DoiDanhTinh(giay, ma, la_ai, GAN))
+        doi.append(DoiDanhTinh(giay, ma, la_ai, GAN, khop.diem))
 
     def _bo_ten(self, ma: int, giay: float, ly_do: str, doi: list) -> None:
         dl = self._nguoi[ma]

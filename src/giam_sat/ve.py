@@ -40,7 +40,7 @@ def o_chu(chu: str, co: int, nen: tuple) -> np.ndarray:
     return np.asarray(anh)[:, :, ::-1]
 
 
-def _dan(anh: np.ndarray, o: np.ndarray, x: int, y: int) -> None:
+def dan(anh: np.ndarray, o: np.ndarray, x: int, y: int) -> None:
     """Dan o chu, day vao trong khung neu cham mep."""
     h, w = min(o.shape[0], anh.shape[0]), min(o.shape[1], anh.shape[1])
     x, y = min(max(x, 0), anh.shape[1] - w), min(max(y, 0), anh.shape[0] - h)
@@ -72,9 +72,9 @@ def ve(khung: np.ndarray, kq: KetQuaKhung, trang_thai: dict[int, dict[str, str]]
     for n in kq.nguoi:  # nhan ve sau cung: khong bi khung cua nguoi khac de len
         ten = None if danh_tinh is None else danh_tinh.get(n.ma) or CHUA_RO_TEN
         o = o_chu(nhan(n.ma, trang_thai[n.ma], ten), co, mau_nguoi(trang_thai[n.ma]))
-        _dan(anh, o, int(n.xyxy[0]), int(n.xyxy[1]) - o.shape[0])
+        dan(anh, o, int(n.xyxy[0]), int(n.xyxy[1]) - o.shape[0])
     if kq.dong_nguoi:
         dong = f"{dong}  ĐÔNG NGƯỜI: {kq.so_trong_vung} người, chỉ xét {len(kq.nguoi)}".strip()
     if dong:
-        _dan(anh, o_chu(dong, co, DEN), 0, 0)
+        dan(anh, o_chu(dong, co, DEN), 0, 0)
     return anh

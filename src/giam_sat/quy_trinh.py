@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from src.giam_sat.danh_tinh import DoiDanhTinh, NhanTen
-from src.giam_sat.nghi_ngo import TheoDoiNghiNgo
+from src.giam_sat.nghi_ngo import NghiNgo, TheoDoiNghiNgo
 from src.giam_sat.theo_doi import KetQuaKhung, TheoDoi
 from src.giam_sat.trang_thai_nguoi import DoiTrangThai, XetBaoHo
 
@@ -17,6 +17,7 @@ class KetQua:
     doi: list[DoiTrangThai]
     danh_tinh: dict[int, str | None] | None = None  # None = khong nhan ten
     doi_danh_tinh: list[DoiDanhTinh] = field(default_factory=list)
+    nghi: NghiNgo | None = None
 
 
 class QuyTrinh:
@@ -32,4 +33,4 @@ class QuyTrinh:
         nghi = self.nghi_ngo.cap_nhat(kq, giay)
         doi = self.xet.dat_lai(nghi.xoa, giay)
         trang_thai, doi_them = self.xet.cap_nhat(kq, giay)
-        return KetQua(kq, trang_thai, doi + doi_them, *self.nhan_ten.cap_nhat(khung, kq, giay, nghi))
+        return KetQua(kq, trang_thai, doi + doi_them, *self.nhan_ten.cap_nhat(khung, kq, giay, nghi), nghi)

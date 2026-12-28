@@ -216,6 +216,11 @@ giam_sat:
   tach_ro_giay: 0.6           # IoU < iou_nghi_ngo / 2 lien tuc bay nhieu giay = da tach ro, het nghi ngo
   cho_nguoi_lai_giay: 6.0     # nguoi bien mat canh nguoi khac khong tro lai sau bay nhieu giay = da di, het nghi ngo
   mat_dau_giay: 1.0           # ma mat qua bay nhieu giay roi hien lai: bat dau tu chua ro
+  # DA5a buoc 4: su kien thieu bao ho va minh chung (cung chong_lap_phut, clip_truoc_giay, clip_sau_giay o tren). Gia tri tam
+  xac_nhan_thieu_giay: 3.0    # trang thai THIEU keo dai lien tuc them bay nhieu giay moi thanh su kien
+  dong_sau_giay: 10.0         # khong con thay thieu ma cung khong thay du (mat dau, chua ro) qua bay nhieu giay thi dong su kien
+  gioi_han_chua_ro_moi_phut: 5   # ca camera: so su kien chua ro danh tinh toi da moi phut; phan vuot duoc dem va bao ra
+  bo_dem_mb: 32               # bo nho toi da cua bo dem khung truoc su kien
 vi_pham:
   cua_so_ngay: 30
   dia_diem: "Phòng lab"
