@@ -144,25 +144,44 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - **Cho DA7 (ca qua đêm):** ngày công hiện tính theo ngày của giờ VÀO (lượt 23:59 thuộc hôm trước). Ca qua đêm cần quy
   tắc riêng; `co_dinh_gio(test, ngay, gio)` dùng được để viết test ca đêm ở 00:01, 23:59.
 
-## DA4: mô hình bảo hộ cho phòng lab (giữa kỳ, 28/12/2026)
+## DA4: mô hình bảo hộ cho phòng lab (28/12/2026)
 
 ### 9. Tệp còn thiếu trong dự án: **đã đủ 28/12/2026**
 
-### 10. Chấm 3 mô hình trên tập ảnh phòng lab (D3, E)
+### 10. Chấm 3 mô hình trên tập ảnh phòng lab: **xong 28/12/2026, chốt `ppe_26s_sh17`**
 
-- Đã quay 8 video (buổi A đóng 28/12/2026, không xét ánh sáng), đã cắt ảnh và tạo nhãn gợi ý `Person`. Còn lại: gán nhãn
-  (`docs/huong_dan_gan_nhan_lab.md` mục 4, 5), rồi chạy `scripts/so_sanh_yolo.py --tap data\lab_test` và đề xuất chọn mô hình.
-- Đo lại tốc độ bằng video phòng lab: `scripts/do_toc_do_yolo.py` (lần đầu dùng video cổng,
-  `docs/bao_cao/ket_qua_goc/toc_do_yolo_20261227.md`).
-- Quay thử thật với camera Imou: `quay_video.py`, `xem_thu_yolo.py` mới thử bằng tệp video và máy chủ RTSP giả. Lỗi đăng nhập (camera
-  đưa ra MD5 và SHA-256) đã sửa 28/12/2026 bằng cầu nối, xem `docs/camera_rtsp.md`; bản thử của cầu nối đã lấy được hình từ camera thật.
+- Kết quả: `docs/bao_cao/ket_qua_goc/so_sanh_yolo_20261228.md`; quyết định: `DE_TAI_DO_AN.md` mục 13. Đáp án là nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào.
+- **Còn treo:** `quay_video.py`, `xem_thu_yolo.py` chưa có lần chạy với camera Imou thật được ghi nhận (mới thử bằng tệp video và máy
+  chủ RTSP giả). `quay_buoi.py` đã quay thật 8 video qua cầu nối RTSP (`docs/camera_rtsp.md`).
 
 ### 11. Chọn đầu ra của YOLO26: **đã quyết 28/12/2026, dùng không NMS**
 
 - Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Chấm chính thức,
   chỉnh ngưỡng và chạy thật đều dùng đầu ra không NMS. `so_sanh_yolo.py` chấm cả hai (bảng 6); chỉ xem lại nếu có NMS hơn rõ trên tập lab.
 
-### 12. Đo lại tốc độ với ultralytics 8.4.262 khi máy rảnh
+### 12. Đo tốc độ YOLO: **chuyển sang DA5 (quyết định 28/12/2026)**
 
-- `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy). Đóng ứng dụng Imou, chờ phần mềm diệt virus quét xong,
-  rồi chạy `scripts/do_toc_do_yolo.py`; cột "Ứng dụng khác" phải thấp và đều giữa các dòng.
+- **Hiện chưa có số chính thức.** `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy); `toc_do_yolo_20261227.md` đo bằng
+  bản ultralytics cũ 8.4.152 và video cổng.
+- Đo khi module giám sát hoàn chỉnh, chạy cùng cổng, bằng video phòng lab, lúc máy rảnh. Mốc tham khảo: YOLO dưới khoảng 100 ms mỗi khung.
+- Trước khi đo: đóng Imou, trình duyệt, Label Studio, chờ phần mềm diệt virus quét xong. Cột "Ứng dụng khác" của
+  `scripts/do_toc_do_yolo.py` phải thấp và đều giữa các dòng.
+
+### 13. Soát 115 ảnh `lab_test`: **xong 28/12/2026**
+
+- Đáp án là nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào. Nhãn không đổi nên không chấm lại.
+
+### 14. Chỉnh góc camera Imou, quay 2–3 video thử (trước DA5)
+
+- Đặt ở cạnh phòng, chúc nhẹ để người đứng thẳng trong hình. Buổi A đã đóng: không quay thêm vào `buoi_A`.
+
+### 15. Lọc sự kiện WebSocket theo quyền và tổ (trước DA5)
+
+- `app/routers/ws.py` chỉ kiểm quyền `man_hinh_cong.xem` một lần lúc kết nối; `app/events.py` gửi mọi sự kiện cho mọi kết nối. Khi DA5
+  thêm sự kiện giám sát thì người không có quyền, hoặc tổ trưởng tổ khác, cũng nhận được.
+
+### 16. `/stream/gate` giữ 1 kết nối CSDL suốt thời gian xem (trước DA5)
+
+- `app/routers/stream.py` kiểm quyền qua `yeu_cau` → `current_user` → `get_db`; phiên CSDL chỉ đóng khi luồng hình kết thúc. Nhiều người
+  xem lâu có thể dùng hết kết nối.
+- Đã thử 28/12/2026 trên CSDL SQLite tạm: 3 người xem giữ 3 kết nối; giới hạn mặc định 5 + 10.

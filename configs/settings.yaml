@@ -180,7 +180,7 @@ lam_dem: {tu: "22:00", den: "06:00"}
 giam_sat:
   bat: false
   nguon: "1"                  # so webcam hoac tep video; camera IP: URL RTSP co mat khau dat GIAM_SAT_SOURCE trong .env
-  model: weights/ppe_26s_sh17/weights/best.pt   # tam chon (27/12/2026); DA4 chot bang tap anh phong lab
+  model: weights/ppe_26s_sh17/weights/best.pt   # da chot 28/12/2026 bang tap anh phong lab (DA4)
   backend: openvino           # pytorch | openvino (28/12/2026). openvino: ghim CPU, xuat truoc bang scripts/xuat_openvino.py.
                               # LUU Y: openvino dat torch con 1 luong cho ca tien trinh (khong thi hai ben tranh CPU, cham
                               # gan gap doi) -> cong che do cu khuon_mat_bao_ho (YOLO PyTorch) chay cung luc se CHAM HON.

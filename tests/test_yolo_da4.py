@@ -8,6 +8,7 @@ import io
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scripts import trich_anh_lab  # noqa: E402
 from scripts.nhan_goi_y import lop_goi_y, nhiem_vu  # noqa: E402
 from scripts.quay_video import tep_tiep_theo  # noqa: E402
+from scripts.xuat_nhan_lab import doc_dap_an, dong_yolo  # noqa: E402
 from scripts.so_sanh_yolo import CO_NMS, bang_hai_dau_ra, bang_theo_video, dem, nguong_tot, them_dau_ra_nms  # noqa: E402
 from src.checkpoint.detector import (THIET_BI_OPENVINO, YoloDetector, cau_hinh_giam_sat, chon_tep_mo_hinh,  # noqa: E402
                                      tao_detector_giam_sat, thu_muc_openvino)
@@ -509,6 +511,44 @@ class HaiDauRaTest(unittest.TestCase):
         m = {x: {t: (.5, .4) for t in LOP} for x in quet}
         dong = bang_hai_dau_ra("a", m, quet, n)[LOP.index("Hardhat")]
         self.assertIn("| 1,000 (0,30) | 0,667 (0,10) | -0,333 | [-0,333; -0,333] |", dong)
+
+
+class XuatNhanLabTest(unittest.TestCase):
+    """Dap an Label Studio (SQLite) -> nhan YOLO; dem duoc anh con y nguyen khung nhap."""
+
+    def csdl(self, nhan_nop):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        tep = Path(t.name) / "ls.sqlite3"
+        kq = lambda *b: json.dumps([{"type": "rectanglelabels", "value": {"x": x, "y": y, "width": w, "height": h, "rotation": 0,  # noqa: E731
+                                                                       "rectanglelabels": [ten]}} for ten, x, y, w, h in b])
+        with contextlib.closing(sqlite3.connect(tep)) as c:
+            c.executescript("CREATE TABLE project(id, title); CREATE TABLE task(id, project_id, data);"
+                            "CREATE TABLE task_completion(task_id, was_cancelled, result); CREATE TABLE prediction(task_id, result);"
+                            "INSERT INTO project VALUES (1, 'p');")
+            for i, nop in enumerate(nhan_nop):
+                c.execute("INSERT INTO task VALUES (?, 1, ?)", (i, json.dumps({"image": f"/data/local-files/?d=lab_test/images/a{i}.jpg"})))
+                c.execute("INSERT INTO prediction VALUES (?, ?)", (i, kq(("Hardhat", 10, 20, 20, 40))))
+                for n in nop:
+                    c.execute("INSERT INTO task_completion VALUES (?, 0, ?)", (i, kq(*n)))
+            c.commit()
+        return tep
+
+    def test_xuat(self):
+        tep = self.csdl([[[("Hardhat", 10, 20, 20, 40)]], [[("Safety-Vest", 90, 0, 20, 50)]], [[]], []])
+        d = doc_dap_an(tep, "p")
+        self.assertEqual(sorted(d), ["a0.jpg", "a1.jpg", "a2.jpg"])  # a3 chua Submit
+        self.assertEqual([d[k][1] for k in sorted(d)], [True, False, False])
+        self.assertEqual(dong_yolo(d["a0.jpg"][0]), "1 0.200000 0.400000 0.200000 0.400000")
+        self.assertEqual(dong_yolo(d["a1.jpg"][0]), "2 0.950000 0.250000 0.100000 0.500000")  # cat theo mep anh
+        self.assertEqual(dong_yolo(d["a2.jpg"][0]), "")
+
+    def test_loi(self):
+        for nop in ([[("Mu la", 1, 1, 5, 5)]], [[("Person", 1, 1, 0, 5)]], [[], []]):
+            with self.assertRaises(ValueError):
+                doc_dap_an(self.csdl([nop]), "p")
+        with self.assertRaises(ValueError):
+            doc_dap_an(self.csdl([[]]), "khong co")
 
 
 if __name__ == "__main__":

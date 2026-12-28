@@ -65,7 +65,7 @@ chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ c
 | InsightFace `buffalo_l` | — | Chỉ lấy tệp nhận dạng `w600k_r50.onnx` (dòng trên); **không cài gói `insightface`**, không dùng các mô hình khác của gói (tìm mặt, mốc mặt, tuổi / giới tính) | Tải bằng `scripts/download_face_models.py`; nguồn, SHA-256, giấy phép ở `weights/NGUON_MO_HINH.md` |
 | Chống giả mạo | Không có | **MiniFASNet V2 + V1SE** (Apache-2.0), ONNX: cộng xác suất hai mô hình rồi chia 2, như repo gốc. **Xử lý hai bước** (mục 6.1 điểm 4) | Bắt ảnh in, màn hình, video phát lại; mặt nạ 3D cao cấp có thể lọt (ghi là hạn chế). `chong_gia_mao.bat` **chỉ bật mặc định khi người thật bị chặn nhầm ≤ 5 % sau lần thử lại** (đo ở DA1 phần E) |
 | Lưu vector | `face_samples.embedding` BLOB | Giữ BLOB làm **nguồn chính**, thêm cột phiên bản mô hình; **trên MariaDB** thêm bảng `mau_mat_vector` cột `VECTOR(512)` + `VECTOR INDEX` (cosine) | Hai cách so khớp `bo_nho` / `mariadb_vector`, test chứng minh cho cùng kết quả |
-| Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s 3 lớp** (`Person`, `Hardhat`, `Safety-Vest`) train trên bộ ghép: bộ cũ + Ultralytics Construction-PPE + SH17 (`weights/ppe_26s_sh17`). Đối chứng: YOLO26s và YOLO11s 10 lớp train trên bộ cũ. Chốt bằng số đo trên tập ảnh phòng lab | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
+| Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s 3 lớp** (`Person`, `Hardhat`, `Safety-Vest`) train trên bộ ghép: bộ cũ + Ultralytics Construction-PPE + SH17 (`weights/ppe_26s_sh17`). Đối chứng: YOLO26s và YOLO11s 10 lớp train trên bộ cũ. **Đã chốt `ppe_26s_sh17` ngày 28/12/2026** bằng số đo trên tập ảnh phòng lab (đáp án là nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào) | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
 | Theo dõi người | Không (cổng) | **ByteTrack / BoT-SORT** của Ultralytics, chỉ theo dõi lớp người | Khác `DE_TAI.md` cũ vì phòng lab có nhiều người đi lại |
 | Thông báo | WebSocket | WebSocket (kênh chính) + **Telegram Bot API** (kênh phụ, gọi bằng `httpx`) | Token trong `.env` |
 | Biên bản | — | **ReportLab** + font TTF Be Vietnam Pro (giấy phép OFL) để có tiếng Việt | Font đặt ở `assets/fonts/` kèm tệp giấy phép |
@@ -280,7 +280,7 @@ lam_dem: {tu: "22:00", den: "06:00"}
 giam_sat:
   bat: false
   nguon: "1"                      # số webcam hoặc tệp video; camera IP: URL RTSP có mật khẩu đặt GIAM_SAT_SOURCE trong .env
-  model: weights/ppe_26s_sh17/weights/best.pt   # tạm chọn; DA4 chốt bằng tập ảnh phòng lab
+  model: weights/ppe_26s_sh17/weights/best.pt   # đã chốt 28/12/2026 bằng tập ảnh phòng lab (DA4)
   backend: openvino                # pytorch | openvino (2026-12-28, mục 13); openvino ghim CPU, đặt torch 1 luồng cho cả
                                    # tiến trình: cổng chế độ cũ khuon_mat_bao_ho (YOLO PyTorch) chạy cùng lúc sẽ chậm hơn
   imgsz: 640
@@ -464,3 +464,22 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 - 8 video được xem lại từng đoạn và đặt tên theo nội dung: `du_do_01`, `thao_mu_01`, `thao_ao_01`, `quay_lung_01`, `dong_nguoi_01`, `de_nham_01`, `de_nham_02`, `khong_do_01`. Danh sách, mô tả, tên cũ ở `data/lab_video/danh_sach_video.csv`; `nhat_ky_buoi_A.csv` giữ làm lịch sử.
 - Cắt tối đa 15 ảnh mỗi video, rải đều cả video. Khoảng tin cậy tính bằng bootstrap theo video, bảng chi tiết theo từng video.
 - Giới hạn của tập lab: 1 buổi, 1 vị trí camera, 1 nhóm 4–5 người cùng quần áo; không có đèn yếu, không có mũ lưỡi trai. Camera đặt cao ở góc phòng, chúc mạnh, người trong hình nghiêng chéo, trong khi 3 mô hình train không xoay ảnh (`degrees=0`, `perspective=0`). Nếu điểm thấp, ưu tiên chỉnh góc camera trước khi tinh chỉnh mô hình.
+
+**2026-12-28 (chốt mô hình bảo hộ, DA4 mục E):**
+- **Chốt `ppe_26s_sh17`** cho giám sát phòng lab. Chấm trên `lab_test` 115 ảnh, 8 video (`docs/bao_cao/ket_qua_goc/so_sanh_yolo_20261228.md`), đầu ra không NMS; Recall tính ở conf 0,35, IoU ≥ 0,5:
+
+| Mô hình | mAP50 TB 3 lớp | Recall Person | Recall Hardhat | Recall Safety-Vest |
+|---|---|---|---|---|
+| `ppe_s` | 0,528 | 0,414 | 0,464 | 0,421 |
+| `ppe_26s` | 0,498 | 0,532 | 0,464 | 0,112 |
+| **`ppe_26s_sh17`** | **0,747** | **0,555** | **0,696** | **0,598** |
+
+- Đạt cả hai điều kiện giữ mô hình (mAP50 trung bình và Recall `Hardhat` đều cao nhất). Hiệu Recall `Hardhat`, khoảng tin cậy 95% theo video: so với `ppe_s` 0,232 [0,138; 0,333], so với `ppe_26s` 0,232 [0,153; 0,333]; đều không chứa 0.
+- **Tình trạng đáp án: nhãn do công cụ AI tạo, chưa có người soát.** Khung `Person` từ YOLO11x (COCO); mũ, áo từ YOLOE và dò màu; trợ lý AI xem ảnh rồi chọn, sửa. Không dùng 3 mô hình được chấm để tạo nhãn. Cả 115 ảnh được Submit trong Label Studio mà không sửa khung nào. Vì vậy không được ghi là "đáp án do người kiểm tra"; các con số có thể đổi khi soát lại. Khi soát xong phải chạy lại `scripts/xuat_nhan_lab.py` và `scripts/so_sanh_yolo.py`.
+- Hạn chế: `ppe_26s_sh17` vẫn sót khoảng 45% người, 30% mũ, 40% áo ở conf 0,35. Sót áo hoặc mũ có thể thành báo oan ở DA5. Báo sai ít: 13 mũ (9 ở cảnh `de_nham`), 1 áo.
+- Đề xuất, **chưa làm**: chỉnh góc camera (đặt ở cạnh phòng, chúc nhẹ) rồi quay vài video kiểm tra trước DA5.
+- **Giữ đầu ra không NMS và conf 0,35.** Có NMS nhỉnh hơn ở `Hardhat` (hiệu F1 0,023, khoảng tin cậy [0,001; 0,061]) nhưng sát 0 và đáp án chưa soát; xem lại sau khi chỉnh camera.
+
+**2026-12-28 (đóng DA4):**
+- **Đáp án `lab_test`:** nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào. Nhãn không đổi nên không chấm lại; các con số và lựa chọn `ppe_26s_sh17` ở khối trên giữ nguyên. Tình trạng này thay câu "chưa có người soát" ở khối trên. Cách tạo nhãn nháp và giới hạn của tập lab vẫn như đã ghi.
+- **Không đo tốc độ ở DA4, chuyển sang DA5:** đo khi module giám sát hoàn chỉnh và chạy cùng cổng, bằng video phòng lab, lúc máy rảnh. Mốc tham khảo: YOLO dưới khoảng 100 ms mỗi khung. Hiện **chưa có số tốc độ chính thức** (`docs/VIEC_TREO.md` việc 12).

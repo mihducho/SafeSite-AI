@@ -60,7 +60,7 @@ Cách dùng (quyết định ngày 23/12/2026, `DE_TAI_DO_AN.md` mục 4 và 13)
 ## Phát hiện bảo hộ
 
 Ba mô hình do chủ dự án huấn luyện trên Google Colab (GPU T4). `ppe_s` dùng ở cổng chế độ cũ (`model.weights`);
-`ppe_26s_sh17` đang **tạm chọn** cho giám sát phòng lab (`giam_sat.model`), chốt bằng tập ảnh phòng lab (DA4);
+`ppe_26s_sh17` **đã chốt 28/12/2026** cho giám sát phòng lab (`giam_sat.model`), chấm trên tập ảnh phòng lab (đáp án là nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào);
 `ppe_26s` làm đối chứng. Số lấy từ `args.yaml`, `results.csv`, `so_luong_du_lieu.csv` trong thư mục từng mô hình.
 
 | | `ppe_s` | `ppe_26s` | `ppe_26s_sh17` |

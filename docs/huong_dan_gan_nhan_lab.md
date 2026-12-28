@@ -6,6 +6,9 @@ trên máy: git bỏ qua mọi thư mục `data/lab_*`.
 Tập chấm điểm là `data/lab_test`: **8 video** của buổi A ngày 28/12/2026, không xét ánh sáng. Tên, cảnh, mô tả từng video ở
 `data/lab_video/danh_sach_video.csv`. Buổi A đã đóng, không quay thêm.
 
+> **Tình trạng 28/12/2026:** đáp án là nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào. Đã xuất nhãn và
+> chấm điểm. Chỉ cần làm lại mục 4–6 nếu sau này sửa nhãn.
+
 `lab_test` **không bao giờ** dùng để train hay chỉnh tham số. Nhãn gợi ý chỉ có `Person`; mũ và áo phải vẽ tay: nếu gợi ý bằng một
 mô hình, người gán dễ giữ nguyên lỗi của nó và điểm của chính mô hình đó cao giả.
 
@@ -77,8 +80,18 @@ C:\label_studio\Scripts\label-studio start
 5. Mở từng ảnh, sửa box `Person` gợi ý, vẽ mũ và áo, bấm **Submit**. Ảnh không có ai vẫn bấm **Submit** để có tệp nhãn rỗng.
    **Đếm người trong từng ảnh:** gợi ý `Person` sót nhiều người và hay gộp hai người vào một box (camera nghiêng). Box gộp thì xoá,
    vẽ lại mỗi người một box; người bị sót thì vẽ thêm.
-6. **Export → YOLO**, giải nén: chép thư mục `labels` và tệp `classes.txt` vào `data\lab_test\`. Thứ tự lớp trong
-   `classes.txt` khác mô hình cũng không sao, script tra theo tên.
+6. Xuất nhãn ra `data\lab_test\labels` và `data\lab_test\classes.txt`:
+
+   ```powershell
+   .venv\Scripts\python.exe scripts\xuat_nhan_lab.py
+   ```
+
+   - Script chỉ **đọc** dữ liệu của Label Studio, không cần bấm Export. Mặc định lấy project `lab_test_115` trong
+     `C:\label_studio\du_lieu\label_studio.sqlite3`; khác thì thêm `--du-an <tên project>` hoặc `--csdl <đường dẫn>`.
+   - **Ghi đè** tệp nhãn cũ. Muốn giữ bản cũ để so thì chép thư mục `labels` sang chỗ khác trước.
+   - Dừng và nêu tên ảnh nếu: còn ảnh chưa Submit, một ảnh có hai đáp án, khung chưa chọn nhãn, khung bị xoay hoặc khung rỗng.
+   - Đọc dòng cuối: "Ảnh đã sửa khung" và "Ảnh giữ y nguyên khung nháp máy tạo". Giữ y nguyên không chứng tỏ đã soát: chỉ ghi "đáp
+     án do người kiểm tra" khi đã thật sự xem từng ảnh.
 
 ## 5. Quy ước nhãn (chốt 28/12/2026: gán theo VẬT)
 
@@ -103,4 +116,5 @@ theo vị trí của mũ, áo trên người.
 .venv\Scripts\python.exe scripts\so_sanh_yolo.py --tap data\lab_test
 ```
 
-Kết quả: `docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngày>.md` và `.csv`.
+Kết quả: `docs/bao_cao/ket_qua_goc/so_sanh_yolo_<ngày>.md` và `.csv`. Trích điểm ở đâu cũng phải ghi rõ tình trạng đáp án:
+nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào.
