@@ -1,0 +1,48 @@
+buoi_A:
+  ten: "Buổi A - tập lab_test (chấm điểm, không bao giờ dùng để train)"
+  thu_muc: data/lab_video/buoi_A
+  nhat_ky: data/lab_video/nhat_ky_buoi_A.csv
+  thong_tin: data/lab_video/thong_tin_buoi_A.json
+  anh_sang:            # thứ tự quay
+    - ma: den_du
+      ten: "Đèn đủ"
+      huong_dan: "Bật hết đèn trong phòng, rèm để như bình thường."
+    - ma: cuaso
+      ten: "Ánh sáng cửa sổ"
+      huong_dan: "Tắt đèn, mở rèm, ánh sáng ban ngày chiếu từ bên hông. Mọi người đổi áo ngoài."
+    - ma: den_yeu
+      ten: "Đèn yếu"
+      huong_dan: "Tắt bớt đèn hoặc kéo rèm. Xem màn hình: hình PHẢI còn màu. Mọi người đổi áo ngoài."
+  canh:                # thứ tự quay trong mỗi kiểu ánh sáng
+    - ma: du_do
+      ten: "Đủ đồ"
+      giay: 60
+      nhac: "Ai cũng đủ mũ, áo. 0-15s đứng vạch 5 m rồi đi ngang; 15-30s tới vạch 2 m, lùi về 5 m; 30-45s đi chéo, đứng nói chuyện ở 3,5 m; 45-60s một người cúi xem bàn."
+    - ma: thao_mu
+      ten: "Tháo mũ"
+      giay: 60
+      nhac: "Bắt đầu đủ đồ ở vạch 3,5 m. 10s A tháo mũ cầm tay; 20s A đặt mũ lên bàn; 30s B tháo mũ kẹp nách, đi tới 2 m; 40s A đội lại; 50s đứng yên nhìn camera."
+    - ma: thao_ao
+      ten: "Tháo áo"
+      giay: 60
+      nhac: "10s A cởi áo vắt vai; 25s B cởi áo, vắt lên ghế; 35s A mặc áo khoác trùm kín áo phản quang, B mặc lại; 50s cả hai đi lại."
+    - ma: quay_lung
+      ten: "Quay lưng, khó nhìn"
+      giay: 60
+      nhac: "A đủ đồ, B thiếu mũ. 0-15s quay lưng đi ra 5 m; 15-30s đứng nghiêng; 30-45s cúi nhặt đồ; 45-60s ngồi xổm rồi đứng lên quay mặt lại."
+    - ma: dong_nguoi
+      ten: "Đông người"
+      giay: 60
+      nhac: "P1 bấm Enter rồi chạy vào. 2 đủ đồ, 1 thiếu mũ, 1 thiếu áo. 0-15s đứng sát vai ở 3,5 m; 15-35s đi chéo; 35-50s đứng trước sau che nhau; 50-60s tản ra."
+    - ma: de_nham
+      ten: "Đồ dễ nhầm"
+      giay: 60
+      nhac: "A: mũ xe máy + áo phản quang; B: mũ lưỡi trai + áo cam thường; C: đội mũ bảo hộ, tay cầm thêm 1 mũ. 0-20s đi lại; 20-40s lần lượt tới 2 m, quay đầu; 40-60s đứng hàng ở 3,5 m."
+    - ma: trong
+      ten: "Khu trống"
+      giay: 30
+      nhac: "Không ai trong hình. Bàn: 2 mũ bảo hộ + 1 mũ xe máy. Ghế: 1 áo vắt lưng ghế. Sàn: 1 áo gấp."
+  phan_vai:            # người diễn gợi ý cho từng cảnh; P1 ngồi laptop
+    den_du:  {du_do: "P2,P3", thao_mu: "P3,P4", thao_ao: "P4,P5", quay_lung: "P2,P5", dong_nguoi: "P1,P2,P3,P4,P5", de_nham: "P2,P3,P4", trong: ""}
+    cuaso:   {du_do: "P4,P5", thao_mu: "P5,P2", thao_ao: "P2,P3", quay_lung: "P3,P4", dong_nguoi: "P1,P2,P3,P4,P5", de_nham: "P3,P4,P5", trong: ""}
+    den_yeu: {du_do: "P3,P4", thao_mu: "P2,P5", thao_ao: "P5,P3", quay_lung: "P4,P2", dong_nguoi: "P1,P2,P3,P4,P5", de_nham: "P5,P2,P3", trong: ""}

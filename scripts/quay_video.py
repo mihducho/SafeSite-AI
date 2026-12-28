@@ -9,7 +9,6 @@ buoi_A -> lab_test, buoi_B -> lab_tinh_chinh, buoi_C -> lab_test_phong_hoc (xem 
 URL camera va mat khau khong bao gio duoc in ra.
 """
 import argparse
-import re
 import sys
 import time
 from pathlib import Path
@@ -20,27 +19,12 @@ import cv2  # noqa: E402
 
 from scripts.mariadb_cli import in_duoc_tieng_viet  # noqa: E402
 from src.checkpoint.camera import CameraError, open_capture, parse_source  # noqa: E402
+from src.checkpoint.ghi_video import LoiGhiVideo, mo_ghi, tep_tiep_theo  # noqa: E402
 from src.checkpoint.nguon_rtsp import an_trong_chuoi, an_url, chon_nguon  # noqa: E402
 from src.config import ROOT, load_settings  # noqa: E402
 from src.evaluation.tap_lab import ANH_SANG, BUOI_TAP, CANH  # noqa: E402
 
 CUA_SO = "Quay video (Enter: quay, q: thoat)"
-
-
-def tep_tiep_theo(thu_muc: Path, anh_sang: str, canh: str) -> Path:
-    """<anh sang>_<canh>_<so lon nhat + 1>.mp4: khong bao gio ghi de video cu."""
-    mau = re.compile(rf"{anh_sang}_{canh}_(\d+)\.mp4")
-    so = [int(m.group(1)) for p in thu_muc.glob("*.mp4") if (m := mau.fullmatch(p.name))]
-    return thu_muc / f"{anh_sang}_{canh}_{max(so, default=0) + 1:02d}.mp4"
-
-
-def mo_ghi(tep: Path, fps: float, co: tuple[int, int]) -> cv2.VideoWriter:
-    """MP4 H.264 bang Media Foundation cua Windows (Windows mo duoc ngay); khong co thi dung mp4v."""
-    for api, ma in ((cv2.CAP_MSMF, "H264"), (cv2.CAP_FFMPEG, "mp4v")):
-        g = cv2.VideoWriter(str(tep), api, cv2.VideoWriter_fourcc(*ma), fps, co)
-        if g.isOpened():
-            return g
-    sys.exit(f"Lỗi: không tạo được tệp video {tep}")
 
 
 def main() -> None:
@@ -127,6 +111,8 @@ def main() -> None:
                 break
     except KeyboardInterrupt:
         print("Dừng sớm.")
+    except LoiGhiVideo as e:
+        sys.exit(f"Lỗi: {e}")
     finally:
         cap.release()
         if ghi is not None:

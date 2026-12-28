@@ -4,6 +4,7 @@
 
 buoi_A -> data\\lab_test\\images, buoi_B -> data\\lab_tinh_chinh\\images, buoi_C -> data\\lab_test_phong_hoc\\images.
 Ten anh <ten video>_<giay>.jpg (giu ten video de biet canh). Anh da co thi bo qua ca video do, khong ghi de.
+Co nhat ky cua buoi (nhat_ky_<buoi>.csv canh thu muc buoi, do quay_buoi.py ghi) thi moi canh chi lay ban TOT co so lon nhat.
 """
 import argparse
 import sys
@@ -16,6 +17,7 @@ import numpy as np  # noqa: E402
 
 from scripts.mariadb_cli import in_duoc_tieng_viet  # noqa: E402
 from src.config import ROOT  # noqa: E402
+from src.evaluation.buoi_quay import LoiNhatKy, chon_ban_tot, doc_nhat_ky, dong_cuoi  # noqa: E402
 from src.evaluation.tap_lab import BUOI_TAP, canh_cua_anh  # noqa: E402
 
 
@@ -53,6 +55,29 @@ def trich(video: Path, moi_giay: float, toi_da: int, khac_min: float) -> list[tu
     return chon_deu(giu, toi_da)
 
 
+def chon_video(buoi: Path) -> list[Path]:
+    """Video can cat. Khong co nhat ky (quay bang quay_video.py): lay het. Co nhat ky: bo tep hong, tep khong ro tot hay hong, va
+    ban cu cua cung mot canh; in ro tung lua chon."""
+    video = sorted(buoi.glob("*.mp4"))
+    nhat_ky = buoi.parent / f"nhat_ky_{buoi.name}.csv"
+    if not nhat_ky.is_file():
+        return video
+    dong = doc_nhat_ky(nhat_ky)
+    cuoi, lay = dong_cuoi(dong), chon_ban_tot(dong, {v.name for v in video})
+    print(f"Theo nhật ký {nhat_ky.name}: lấy {len(lay)} video, mỗi cảnh một bản tốt.")
+    for v in video:
+        r = cuoi.get(v.name)
+        if r is None:
+            print(f"  CẢNH BÁO: {v.name} có trên đĩa nhưng không có trong nhật ký, không cắt. Muốn dùng thì thêm một dòng vào nhật ký.")
+        elif r["hong"] == "co":
+            print(f"  {v.name}: ghi là hỏng, bỏ qua" + (f" ({r['ghi_chu']})" if r["ghi_chu"] else ""))
+        elif lay[r["anh_sang"], r["canh"]] != v.name:
+            print(f"  {v.name}: cảnh này đã có bản mới hơn, lấy {lay[r['anh_sang'], r['canh']]}")
+    for ten in sorted(t for t, r in cuoi.items() if r["hong"] == "khong" and not (buoi / t).is_file()):
+        print(f"  CẢNH BÁO: nhật ký ghi {ten} là tốt nhưng không thấy tệp")
+    return sorted(buoi / t for t in lay.values())
+
+
 def main() -> None:
     in_duoc_tieng_viet()
     ap = argparse.ArgumentParser(description="Cắt ảnh từ video phòng lab")
@@ -66,11 +91,20 @@ def main() -> None:
         sys.exit("Lỗi: --moi-giay phải lớn hơn 0 và --toi-da-moi-video từ 1 trở lên")
     if a.ra is None and a.buoi.name not in BUOI_TAP:
         sys.exit(f"Lỗi: tên buổi phải là {', '.join(BUOI_TAP)} (hoặc chỉ rõ --ra)")
-    video = sorted(a.buoi.glob("*.mp4"))
-    if not video:
+    if not any(a.buoi.glob("*.mp4")):
         sys.exit(f"Lỗi: không có tệp .mp4 trong {a.buoi}")
+    try:
+        video = chon_video(a.buoi)
+    except LoiNhatKy as e:
+        sys.exit(f"Lỗi: {e}")
+    if not video:
+        sys.exit("Lỗi: nhật ký không có bản tốt nào để cắt")
     ra = (a.ra or ROOT / "data" / BUOI_TAP[a.buoi.name]) / "images"
     ra.mkdir(parents=True, exist_ok=True)
+    lay = {v.stem for v in video}
+    cu = sorted({p.stem.rsplit("_", 1)[0] for p in ra.glob("*.jpg")} & ({v.stem for v in a.buoi.glob("*.mp4")} - lay))
+    if cu:
+        print(f"  CẢNH BÁO: {ra} đang có ảnh cắt từ bản không còn được chọn: {', '.join(cu)}. Script không tự xoá; hãy tự bỏ ra.")
     tong, theo_canh = 0, {}
     for v in video:
         if any(ra.glob(f"{v.stem}_*.jpg")):

@@ -4,6 +4,7 @@ URL RTSP co mat khau chi nam trong .env. Moi cau in ra man hinh, log, bao cao ph
 """
 import os
 import re
+from urllib.parse import unquote
 
 BIEN_FFMPEG = "OPENCV_FFMPEG_CAPTURE_OPTIONS"
 MAU_URL = "rtsp://admin:<mật khẩu>@<IP camera>:554/cam/realmonitor?channel=1&subtype=0"
@@ -11,6 +12,7 @@ MAU_URL = "rtsp://admin:<mật khẩu>@<IP camera>:554/cam/realmonitor?channel=1
 
 def an_url(nguon) -> str:
     """rtsp://admin:matkhau@192.168.1.5:554/cam?x=1 -> rtsp://admin:****@192.168.1.5:554/... ; so webcam, tep: giu nguyen.
+    Ten dang nhap dai (co the la so SN cua camera) thi che bot: 5602...J123 -> 560***.
     Phan sau dia chi may luon bo (co camera dat mat khau trong tham so ?pwd=)."""
     s = str(nguon)
     if "://" not in s:
@@ -19,7 +21,8 @@ def an_url(nguon) -> str:
     tai_khoan = ""
     if "@" in con_lai:  # dau @ cuoi: mat khau chua ma hoa co the chua @ hoac /
         dang_nhap, con_lai = con_lai.rsplit("@", 1)
-        tai_khoan = dang_nhap.split(":", 1)[0] + ":****@" if ":" in dang_nhap else "****@"
+        ten = dang_nhap.split(":", 1)[0]
+        tai_khoan = (ten[:3] + "***" if len(ten) > 8 else ten) + ":****@" if ":" in dang_nhap else "****@"
     may, co_duong_dan, _ = con_lai.partition("/")
     may = may.split("?", 1)[0]
     return f"{giao_thuc}://{tai_khoan}{may}" + ("/..." if co_duong_dan else "")
@@ -31,9 +34,10 @@ def an_trong_chuoi(chuoi, nguon=None) -> str:
     if nguon is not None and "://" in str(nguon):
         s = s.replace(str(nguon), an_url(nguon))
         dang_nhap = str(nguon).split("://", 1)[1].rpartition("@")[0]
-        mat_khau = dang_nhap.partition(":")[2]
-        if mat_khau:
-            s = s.replace(mat_khau, "****")
+        ten, _, mat_khau = dang_nhap.partition(":")
+        for lo in {mat_khau, unquote(mat_khau), *([ten] if len(ten) > 8 else [])}:
+            if lo:
+                s = s.replace(lo, "****")
     return re.sub(r"\b\w+://[^\s'\"]+", lambda m: an_url(m.group(0)), s)
 
 

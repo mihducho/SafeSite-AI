@@ -30,6 +30,8 @@ Xem thử mô hình để chỉnh vị trí camera (`s` chụp ảnh, `q` thoát
 
 ## 2. Quay
 
+Quay cả buổi A: dùng `scripts\quay_buoi.py`, xem `docs/huong_dan_quay_buoi.md`. Quay lẻ một đoạn:
+
 ```powershell
 .venv\Scripts\python.exe scripts\quay_video.py --nguon env --buoi buoi_A --anh-sang den_du --canh thao_mu --giay 20
 ```
