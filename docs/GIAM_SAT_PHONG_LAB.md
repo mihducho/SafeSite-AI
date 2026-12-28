@@ -1,6 +1,6 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2, 3 và 4 (28–29/12/2026). Mới có phần lõi và chương trình chạy thử; chưa nối vào ứng dụng web (`giam_sat.bat: false`).
+DA5a bước 2 đến 5 (28–29/12/2026). Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Chưa có trang web để xem; mới có API chỉ đọc.
 
 ## Luồng xử lý
 
@@ -75,6 +75,8 @@ Chỉ chạy khi có `--su-kien` (cần kèm `--nhan-ten`).
 | `chua_ro` | Vẫn thấy người nhưng không kết luận được quá `dong_sau_giay` | Lần cuối còn thấy thiếu |
 | `doi_danh_tinh` | Mã đang mang tên A được nhận ra là B | Lần cuối còn thấy thiếu |
 | `dung_chuong_trinh` | Hết video hoặc tắt chương trình | Lần cuối còn thấy thiếu |
+| `mat_hinh` | Ứng dụng web: không có hình quá `dong_sau_giay`, hoặc camera, chương trình bị lỗi | Lần cuối còn thấy thiếu |
+| `tat_dot_ngot` | Ứng dụng web: sự kiện còn mở từ lần chạy trước (mất điện, bị tắt ngang), đóng lúc khởi động | Lần cuối còn thấy thiếu **đã lưu** vào CSDL, nên có thể sớm hơn thật |
 
 **Danh tính của sự kiện**
 
@@ -85,7 +87,7 @@ Chỉ chạy khi có `--su-kien` (cần kèm `--nhan-ten`).
 
 **Chống lặp** (`chong_lap_phut`, tính từ lúc món đó hết thiếu)
 
-- Cùng người, cùng món, đã đội hoặc mặc lại rồi lại thiếu: không tạo sự kiện mới, chỉ ghi thời điểm vào `lap_lai_giay` của sự kiện cũ. Vẫn còn thiếu khi hết thời gian chống lặp thì tạo sự kiện mới.
+- Cùng người, cùng món, đã đội hoặc mặc lại rồi lại thiếu: không tạo sự kiện mới, chỉ ghi vào sự kiện cũ: thời điểm ở `lap_lai_giay`, thời điểm kèm **đúng món thiếu của lần đó** ở `lap_lai` (ví dụ sự kiện thiếu mũ và áo, sau đó chỉ tháo mũ thì lần lặp chỉ ghi mũ). Vẫn còn thiếu khi hết thời gian chống lặp thì tạo sự kiện mới.
 - Vi phạm bị gián đoạn (mất dấu, chưa rõ): nối lại sự kiện cũ.
 - Sự kiện `chua_ro` được nhận ra là người đang có sự kiện mở, hoặc vừa đóng cùng món: gộp vào sự kiện có trước, xoá tệp của sự kiện sau.
 - `chua_ro` tính theo mã theo dõi, tối đa `gioi_han_chua_ro_moi_phut` sự kiện mỗi phút cho cả camera. Phần vượt được in ra và đếm ở cuối.
@@ -97,6 +99,61 @@ Chỉ chạy khi có `--su-kien` (cần kèm `--nhan-ten`).
 - **Ảnh:** khung lúc xác nhận, khung đỏ, mã công nhân hoặc "Chưa rõ danh tính", món thiếu, thời gian. Mặt mọi người khác bị làm mờ; không tìm thấy mặt thì mờ cả vùng đầu. Danh tính đổi thì nhãn trên ảnh được viết lại.
 - **Clip:** 5 giây trước và 5 giây sau lúc xác nhận, 5 khung/giây, rộng tối đa 1280. Lấy từ bộ đệm JPEG giới hạn theo giây và theo `bo_dem_mb`. Clip **không** làm mờ mặt ai và không vẽ khung.
 - **Ghi ở luồng riêng.** Lỗi ghi hiện ở cột `loi_minh_chung`, sự kiện vẫn còn. Clip ghi xong được mở lại để kiểm tra mã hoá: không phải H.264 thì cảnh báo, vì Edge không phát được `mp4v`.
+
+## Chạy trong ứng dụng web (`app/giam_sat_service.py`)
+
+**Bật.** Đặt trong `.env` rồi khởi động lại ứng dụng:
+
+```text
+GIAM_SAT_ENABLED=1
+GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
+```
+
+- `GIAM_SAT_ENABLED` được ưu tiên hơn `giam_sat.bat`. Không đặt cả hai thì giám sát tắt.
+- Nguồn hình lấy theo thứ tự: `GIAM_SAT_SOURCE`, cột `camera_giam_sat.nguon`, `giam_sat.nguon`. Mật khẩu camera chỉ đặt trong `.env`; bảng `camera_giam_sat` từ chối URL có mật khẩu, còn log và API chỉ hiện URL đã ẩn.
+- Lần chạy đầu tự tạo một dòng `camera_giam_sat` để trống, tức là theo `.env` và `settings.yaml`. Cột `bat` = 0 thì tắt giám sát; cột này không bật được khi `.env` và `settings.yaml` đang tắt.
+
+**Không ảnh hưởng cổng**
+
+- Giám sát chạy ở luồng riêng, mô hình và bộ tìm mặt riêng, nạp sau khi cổng khởi động xong (chờ tối đa 60 giây).
+- Nguồn trùng camera của cổng thì báo lỗi và không mở. Cổng đổi sang camera giám sát đang dùng thì giám sát nhường.
+- Nạp YOLO làm OpenCV và torch của cả tiến trình về 1 luồng, nên sau khi nạp phải đặt lại số luồng như lúc giám sát tắt.
+
+**Khi có lỗi.** Lỗi hiện ở `GET /api/giam-sat/trang-thai`, rồi tự thử lại:
+
+| Lỗi | Xử lý |
+|---|---|
+| Camera | Đọc lại theo `camera.reconnect_delay_s`. Không có khung nào trong 60 giây thì đóng và mở lại từ đầu |
+| Mô hình, cấu hình, CSDL lúc khởi động | Thử lại sau 15 giây |
+| CSDL lúc đang chạy | Giữ thay đổi trong bộ nhớ, thử lại theo thứ tự; tối đa 500 sự kiện, quá thì bỏ và đếm ở `so_bi_bo` |
+| Ổ đĩa | Giữ ảnh, clip của tối đa 10 sự kiện để thử ghi lại; không ghi được thì đếm ở `so_tep_mat`, sự kiện vẫn còn |
+
+- Mất hình quá `dong_sau_giay` thì đóng sự kiện đang mở với lý do `mat_hinh`. Có hình lại thì mọi người phải được nhận tên lại bằng khuôn mặt.
+- Tắt bằng Ctrl+C: đóng sự kiện, ghi nốt ảnh, clip và CSDL rồi mới thoát.
+- **Nên khởi động bằng `.\web`.** Nếu tự gõ lệnh `uvicorn` thì phải kèm `--timeout-graceful-shutdown 3` như trong `web.bat`. Thiếu tham số này, sau khi có người xem clip bằng Edge, Ctrl+C không tắt được ứng dụng (lỗi của Python 3.13 trên Windows khi trình duyệt ngắt kết nối giữa chừng). Sự kiện vẫn được đóng và lưu.
+- Thêm công nhân hoặc mẫu khuôn mặt thì giám sát nhận được ngay, không phải khởi động lại.
+
+**Lưu sự kiện** (`app/services/vi_pham.py`, bảng `su_kien_vi_pham`)
+
+- Lưu lúc mở, khi đổi danh tính hoặc món, và lúc đóng. Mỗi sự kiện có `khoa` ngẫu nhiên, nên ghi lại sau lỗi không tạo dòng trùng.
+- Thứ tự: lưu dòng sự kiện, ghi tệp qua tệp tạm, rồi mới lưu đường dẫn. `anh`, `clip` là đường dẫn tương đối, để trống khi tệp chưa ghi xong.
+- Tệp: `data/giam_sat/<YYYY-MM-DD>/<HHMMSS>_<12 ký tự đầu của khoa>.jpg` hoặc `.mp4`, không đưa lên git.
+- Sự kiện bị gộp: xoá dòng và tệp của sự kiện sau, ghi vào `chi_tiet.da_gop` của sự kiện được giữ.
+- `chi_tiet.moc_luc` là giờ thực của giây 0, dùng để đổi các mốc giây trong `chi_tiet` ra giờ.
+
+**Xoá theo thời hạn.** Lúc khởi động và mỗi ngày một lần, kể cả khi giám sát tắt:
+
+- Xoá ảnh, clip của sự kiện bắt đầu quá `luu_anh_ngay` (90 ngày). Dòng sự kiện vẫn còn, đường dẫn về trống.
+- Xoá tệp minh chứng không còn sự kiện nào trỏ tới trong các thư mục ngày đã quá hạn, và tệp tạm ghi dở.
+- Chỉ xoá tệp nằm trong `data/giam_sat/`.
+
+**Ai xem được** (API: `docs/bao_cao/03_API_VA_GIAO_DIEN.md`, mục "Giám sát, vi phạm")
+
+| Vai trò | Trạng thái giám sát | Sự kiện, ảnh | Clip |
+|---|---|---|---|
+| Quản trị, ban chỉ huy, giám sát an toàn | Có | Có | Có |
+| Tổ trưởng | Không | Chỉ công nhân tổ mình, không có sự kiện chưa rõ danh tính | Không, vì clip không làm mờ mặt |
+| Nhân sự, bảo vệ | Không | Không | Không |
 
 ## Tham số (`configs/settings.yaml`, khối `giam_sat`)
 
@@ -208,6 +265,39 @@ Video `den_du_dong_nguoi_02.mp4`, không dùng khi viết code, không chỉnh t
 - **Hạn chế:** trong lần giả lập, sự kiện ghi kết thúc ở giây 39,6 dù mũ bị bỏ tới hết video. Đi chéo nhiều làm thời lượng ghi ngắn hơn thật.
 - Đây là giả lập trên kết quả phát hiện, chưa phải cảnh quay thật.
 
+## Thử trực tiếp camera Imou, 29/12/2026
+
+Chủ dự án chạy `xem_giam_sat.py` với camera Imou, 1 người.
+
+- 356 khung, đúng 1 sự kiện: CN008 thiếu mũ và áo. Áo cầm trên tay không bị tính là đang mặc. Clip H.264.
+- Có 3 lần lặp. Chủ dự án xác nhận đúng là 3 lần tháo đồ thật.
+- Không phải số đo tốc độ chính thức.
+
+## Chạy thử trong ứng dụng web, 29/12/2026
+
+Ứng dụng thật, CSDL SQLite tạm, không mở webcam hay camera. Nguồn giám sát là video 01 của buoi_B, nguồn cổng là video `du_do_01.mp4`, chạy cùng lúc. Chỉ chấm vòng đầu của video.
+
+- **Đúng 2 sự kiện:** CN008 thiếu mũ, CN007 thiếu áo. Cả hai có ảnh và clip 10 giây; Edge mở được ảnh, phát hết và tua được clip qua API.
+- **Tắt khi sự kiện đang mở:** ứng dụng thoát sau 1,2 giây, sự kiện đóng với lý do `dung_chuong_trinh`, clip ghi phần đã có (6,8 giây).
+- **Bị tắt ngang khi sự kiện đang mở:** lần khởi động sau đóng sự kiện với lý do `tat_dot_ngot`; ảnh còn, clip chưa kịp ghi thì mất.
+
+| Đo được | Giám sát tắt | Giám sát bật |
+|---|---|---|
+| Cổng, khung/giây (trung vị) | 29,8 | 29,8 |
+| Giám sát, khung/giây (trung vị; thấp nhất) | – | 4,3; 3,1 (đặt 5) |
+| Số luồng OpenCV; torch | 4; 1 | 4; 1 |
+
+- **Máy chưa kịp 5 khung/giây khi chạy cùng cổng.** Lúc thấp nhất 3,1 khung/giây đã sát mức khoảng 3 khung/giây mà dưới đó mũ, áo luôn ra `CHUA_RO` (xem mục Tham số).
+- Đây là một lần chạy bằng video, không phải số đo tốc độ chính thức (việc 12).
+- Video này đã dùng để chỉnh quy tắc, nên đây không phải đánh giá độc lập.
+
+## Kiểm tra độc lập bước 5, 29/12/2026
+
+Chạy `GiamSatService` cùng `GateService` trên video `den_du_dong_nguoi_02.mp4`, CSDL tạm. Giả lập CN008 không đội mũ từ giây 5.
+
+- **Kết quả:** đúng 1 sự kiện của CN008, 1 lần nối lại, đủ ảnh và clip.
+- **Tốc độ:** cổng 29,7 khung/giây; giám sát giữa 4,5, thấp nhất 3,3. Không phải số đo tốc độ chính thức.
+
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; bảng CSDL, API, WebSocket, trang web; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).
+Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; WebSocket, luồng hình và trang web giám sát; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).

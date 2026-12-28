@@ -208,6 +208,7 @@ def app_config(database_url: str = TEST_DB, tmp: str | None = None) -> AppConfig
     s["paths"]["face_samples"] = tmp / "anh_mau_mat"
     s["paths"]["frontend_dist"] = tmp / "frontend_dist"
     s["paths"]["ho_so"] = tmp / "ho_so"  # DA3: tep scan ho so an toan
+    s["paths"]["giam_sat"] = tmp / "giam_sat"  # DA5: anh, clip vi pham
     return AppConfig(settings=s, database_url=database_url, secret_key="khoa-test", admin_password=PASSWORD,
                      gate_enabled=False)
 

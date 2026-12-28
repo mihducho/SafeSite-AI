@@ -15,6 +15,7 @@ from src.giam_sat.trang_thai_nguoi import DU, SAI_SO, THIEU
 DA_XAC_DINH, CHUA_RO_TEN = "da_xac_dinh", "chua_ro"
 # ly do dong
 DU_DO, MAT_DAU, CHUA_RO_DO, DOI_DANH_TINH, DUNG = "du_do", "mat_dau", "chua_ro", "doi_danh_tinh", "dung_chuong_trinh"
+MAT_HINH = "mat_hinh"  # camera khong co hinh qua dong_sau_giay (dich vu web)
 # loai thay doi
 MO, CAP_NHAT, DONG, NOI_LAI, GOP, LAP, GIOI_HAN = "mở", "cập nhật", "đóng", "nối lại", "gộp", "lặp", "giới hạn"
 
@@ -41,6 +42,7 @@ class SuKien:
     ly_do_dong: str | None = None
     so_lan_noi_lai: int = 0
     lap_lai: list[float] = field(default_factory=list)  # lan thieu lai trong chong_lap_phut, khong tao su kien moi
+    lap_mon: list[tuple[float, str]] = field(default_factory=list)  # nhu lap_lai, kem mon thieu cua lan do
 
     @property
     def dang_mo(self) -> bool:
@@ -61,6 +63,7 @@ class SuKien:
             "chi_tiet": {
                 "xac_nhan_giay": lam_tron(self.xac_nhan), "ly_do_dong": self.ly_do_dong, "ma_theo_doi": list(self.ma_theo_doi),
                 "so_lan_noi_lai": self.so_lan_noi_lai, "lap_lai_giay": [lam_tron(v) for v in self.lap_lai],
+                "lap_lai": [{"giay": lam_tron(v), "mon": k} for v, k in self.lap_mon],
                 "mon": {k: {"bat_dau_giay": lam_tron(m.bat_dau), "thay_cuoi_giay": lam_tron(m.thay_cuoi),
                             "ket_thuc_giay": lam_tron(m.ket_thuc), "ly_do": m.ly_do} for k, m in self.mon.items()}}}
 
@@ -72,6 +75,7 @@ class ThayDoi:
     su_kien: SuKien | None  # None: GIOI_HAN
     ma: int | None = None
     gop_vao: int | None = None
+    mon: str | None = None  # LAP: mon thieu cua lan nay
 
 
 @dataclass
@@ -115,12 +119,17 @@ class QuanLySuKien:
         self._ma = {k: m for k, m in self._ma.items() if giay - m.thay_luc <= self.cua_so_lap}
         return ra
 
-    def ket_thuc(self, giay: float) -> list[ThayDoi]:
-        """Dung chuong trinh / het video: dong moi su kien con mo."""
+    @property
+    def dang_giu(self) -> set[int]:
+        """So cua cac su kien con co the doi (dang mo, hoac dong chua qua chong_lap_phut)."""
+        return {e.so for e in self._sk}
+
+    def ket_thuc(self, giay: float, ly_do: str = DUNG) -> list[ThayDoi]:
+        """Dung chuong trinh, het video, mat hinh: dong moi su kien con mo."""
         ra: list[ThayDoi] = []
         for e in self._sk:
             if e.dang_mo:
-                self._dong(e, DUNG, giay, ra)
+                self._dong(e, ly_do, giay, ra)
         return ra
 
     # --- danh tinh ---
@@ -192,6 +201,7 @@ class QuanLySuKien:
         giu.khoa |= bo.khoa
         giu.ma_theo_doi += [x for x in bo.ma_theo_doi if x not in giu.ma_theo_doi]
         giu.lap_lai = sorted(giu.lap_lai + bo.lap_lai)
+        giu.lap_mon = sorted(giu.lap_mon + bo.lap_mon)
         giu.so_lan_noi_lai += bo.so_lan_noi_lai
         self._sk.remove(bo)
         ra += [ThayDoi(giay, GOP, bo, ma, giu.so), ThayDoi(giay, CAP_NHAT, giu, ma)]
@@ -274,7 +284,8 @@ class QuanLySuKien:
                 if k not in m.da_bao_lap:
                     m.da_bao_lap.add(k)
                     cu[k].lap_lai.append(giay)
-                    ra.append(ThayDoi(giay, LAP, cu[k], ma))
+                    cu[k].lap_mon.append((giay, k))
+                    ra.append(ThayDoi(giay, LAP, cu[k], ma, mon=k))
             return
         if m.ten is None:
             while self._chua_ro_luc and giay - self._chua_ro_luc[0] >= 60 - SAI_SO:

@@ -9,9 +9,11 @@
                    bo trong -> sinh ngau nhien, in ra man hinh 1 lan
   GATE_SOURCE      (tuy chon) ghi de nguon hinh cua cong: so webcam, URL dien thoai, file video
   GATE_ENABLED     (tuy chon) 0 = khong chay vong lap cong (chi xem web, chay test)
+  GIAM_SAT_SOURCE  (tuy chon) nguon hinh giam sat phong lab: URL RTSP co mat khau chi dat o day
+  GIAM_SAT_ENABLED (tuy chon) 1 = chay giam sat trong ung dung web, 0 = tat; khong dat = theo giam_sat.bat
 """
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from starlette.config import Config
@@ -32,6 +34,8 @@ class AppConfig:
     demo_password: str | None = None
     gate_source: str | None = None
     gate_enabled: bool = True
+    giam_sat_source: str | None = field(default=None, repr=False)  # co the chua mat khau camera
+    giam_sat_enabled: bool | None = None  # None: theo giam_sat.bat trong settings.yaml
     secret_from_env: bool = True  # False: SECRET_KEY ngau nhien moi lan chay (khoi dong lai thi phai dang nhap lai)
 
 
@@ -59,6 +63,7 @@ def load_app_config(env_file: str | Path = ENV_FILE, settings_path: str | Path =
     env = Config(env_file if env_file.exists() else None)
     secret = env("SECRET_KEY", default="")
     gate_source = env("GATE_SOURCE", default="").strip()
+    giam_sat = env("GIAM_SAT_ENABLED", default="").strip().lower()
     return AppConfig(
         settings=load_settings(settings_path),
         database_url=normalize_database_url(env("DATABASE_URL", default=DEFAULT_DATABASE_URL)),
@@ -68,6 +73,8 @@ def load_app_config(env_file: str | Path = ENV_FILE, settings_path: str | Path =
         demo_password=env("DEMO_PASSWORD", default="") or None,
         gate_source=gate_source or None,
         gate_enabled=env("GATE_ENABLED", cast=str, default="1").strip().lower() not in ("0", "false", "no", "off"),
+        giam_sat_source=env("GIAM_SAT_SOURCE", default="").strip() or None,
+        giam_sat_enabled=giam_sat in ("1", "true", "yes", "on") if giam_sat else None,
         secret_from_env=bool(secret),
     )
 

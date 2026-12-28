@@ -63,6 +63,12 @@ def load_gallery(db: Session, min_samples: int, model_version: str = "sface_2021
     return {wid: np.stack(v) for wid, v in gallery.items()}
 
 
+def mau_theo_ma(db: Session, gallery: dict[int, np.ndarray]) -> tuple[dict[str, np.ndarray], dict[str, int]]:
+    """Doi khoa worker_id cua gallery sang ma cong nhan (CN008) cho giam sat. Tra ve ({ma: mau}, {ma: worker_id})."""
+    ma = dict(db.execute(select(Worker.id, Worker.code).where(Worker.id.in_(list(gallery)))).all())
+    return {ma[i]: v for i, v in sorted(gallery.items()) if i in ma}, {c: i for i, c in ma.items()}
+
+
 class NhanDien:
     def __init__(self, face_cfg: dict):
         self.cfg = face_cfg

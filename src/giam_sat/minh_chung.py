@@ -2,11 +2,16 @@
 
 Vong xu ly chi nen JPEG khung thu nho vao bo dem; tim mat, lam mo, ve anh va ghi clip chay o mot luong rieng. Loi ghi chi thanh
 KetQuaGhi.loi, khong lam mat su kien.
+
+cho_phep = True (dich vu web): tep cua mot su kien chi duoc ghi sau khi duoc_ghi(so), tuc la sau khi CSDL da co su kien do; ghi loi thi
+tu thu lai. Phan phai cho nam trong bo nho, toi da GIU_CHO su kien, day thi bo su kien cu nhat va bao loi.
 """
+import os
 import queue
 import threading
+import time
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -21,6 +26,12 @@ RONG_TOI_DA = 1280
 JPEG_CLIP, JPEG_ANH = 80, 92
 SUC_CHUA_VIEC = 32   # viec cho ghi; day thi bao loi, khong chan vong xu ly
 GIU_ANH_GOC = 30     # so anh da lam mo, chua co chu, giu de viet lai nhan khi danh tinh doi
+GIU_CHO = 10         # so su kien co anh, clip dang cho CSDL hoac cho ghi lai
+THU_LAI_GIAY = 5.0   # ghi loi: thu lai sau bay nhieu giay, moi lan gap doi, toi da THU_LAI_TOI_DA
+THU_LAI_TOI_DA = 300.0
+NHO_SU_KIEN = 1000   # so su kien gan nhat con nho duong dan
+DUOI = {"anh": "jpg", "clip": "mp4"}
+SE_THU_LAI = "sẽ thử lại"
 NOI_MAT = 0.25       # noi khung mat truoc khi lam mo
 H264 = (b"h264", b"avc1", b"H264")
 CHUA_RO_DANH_TINH = "Chưa rõ danh tính"
@@ -30,7 +41,7 @@ CHUA_RO_DANH_TINH = "Chưa rõ danh tính"
 class KetQuaGhi:
     so: int
     loai: str         # "anh" | "clip"
-    tep: str | None   # ten tep; None = khong ghi duoc
+    tep: str | None   # duong dan tinh tu thu_muc; None = khong ghi duoc
     loi: str | None = None
 
 
@@ -158,16 +169,31 @@ def ghi_clip(tep: Path, khung: list[tuple[float, bytes]], fps: float) -> str | N
         tam.unlink(missing_ok=True)
 
 
-class MinhChung:
-    """them_khung() moi khung, TRUOC khi goi mo() cho khung do. tim_mat: FaceDetector RIENG, chi luong ghi dung."""
+def ten_tep(so: int) -> str:
+    return f"su_kien_{so:03d}"
 
-    def __init__(self, thu_muc: Path, settings: dict, tim_mat):
+
+@dataclass
+class _DangCho:
+    viec: dict = field(default_factory=dict)  # "anh" -> ten tren anh; "clip" -> cac khung
+    thu_lai: float = 0.0
+    so_lan_loi: int = 0
+
+
+class MinhChung:
+    """them_khung() moi khung, TRUOC khi goi mo() cho khung do. tim_mat: FaceDetector RIENG, chi luong ghi dung.
+    dat_ten(so): duong dan khong duoi, tinh tu thu_muc."""
+
+    def __init__(self, thu_muc: Path, settings: dict, tim_mat, dat_ten=ten_tep, cho_phep: bool = False):
         gs = settings["giam_sat"]
-        self.thu_muc, self.ppe, self.tim_mat = thu_muc, settings["ppe"], tim_mat
+        self.thu_muc, self.ppe, self.tim_mat, self.dat_ten, self.cho_phep = thu_muc, settings["ppe"], tim_mat, dat_ten, cho_phep
         self.fps, self.sau = gs["fps"], gs["clip_sau_giay"]
         self.bo_dem = BoDem(gs["clip_truoc_giay"], gs["bo_dem_mb"])
         self._cho: dict[int, tuple[float, list]] = {}  # clip chua du doan sau: so -> (het luc, khung)
-        self._goc: OrderedDict[int, tuple] = OrderedDict()  # chi luong ghi dung
+        self._ten: dict[int, str] = {}      # so -> dat_ten(so)
+        self._duoc: dict[int, bool] = {}    # su kien da co trong CSDL
+        self._goc: OrderedDict[int, tuple] = OrderedDict()       # chi luong ghi dung
+        self._dang_cho: OrderedDict[int, _DangCho] = OrderedDict()  # chi luong ghi dung
         self._viec: queue.Queue = queue.Queue(SUC_CHUA_VIEC)
         self._xong: queue.Queue = queue.Queue()
         self._luong = threading.Thread(target=self._chay, name="ghi-minh-chung", daemon=True)
@@ -182,11 +208,24 @@ class MinhChung:
                 self._gui_clip(so)
 
     def mo(self, so: int, giay: float, khung: np.ndarray, moi_nguoi: np.ndarray, vi_tri: int, ten: str | None, mon, thoi_gian: str) -> None:
+        self._ten[so] = self.dat_ten(so)
+        for kho in (self._ten, self._duoc):
+            for cu in list(kho)[:-NHO_SU_KIEN]:
+                kho.pop(cu, None)
         self._gui(so, "anh", self._ghi_anh, khung, moi_nguoi, vi_tri, ten, list(mon), thoi_gian)
         self._cho[so] = (giay + self.sau, list(self.bo_dem.khung))
 
     def doi_ten(self, so: int, ten: str | None) -> None:
         self._gui(so, "anh", self._viet_lai, ten)
+
+    def duoc_ghi(self, so: int) -> None:
+        """CSDL da co su kien nay (goi tu luong nao cung duoc)."""
+        self._duoc[so] = True
+
+    def gui_het(self) -> None:
+        """Camera mat hinh: ghi moi clip voi phan da co, khong cho du doan sau."""
+        for so in list(self._cho):
+            self._gui_clip(so)
 
     def huy(self, so: int) -> None:
         """Su kien da gop vao su kien khac: bo anh, clip cua no."""
@@ -228,46 +267,112 @@ class MinhChung:
 
     # --- luong ghi ---
     def _chay(self) -> None:
-        while (viec := self._viec.get()) is not None:
-            so, loai, ham, tham_so = viec
+        while True:
             try:
-                kq = ham(so, *tham_so)
-            except Exception as e:  # loi minh chung khong duoc dung luong ghi hay lam mat su kien
-                kq = KetQuaGhi(so, loai, None, f"{type(e).__name__}: không ghi được {loai}")
-            if kq is not None:
-                self._xong.put(kq)
+                viec = self._viec.get(timeout=0.2 if self.cho_phep else None)
+            except queue.Empty:
+                viec = ()
+            if viec is None:
+                break
+            if viec:
+                self._lam(*viec)
+            self._lam_viec_cho()
+        self._lam_viec_cho(cuoi=True)
+
+    def _lam(self, so, loai, ham, tham_so) -> None:
+        try:
+            kq = ham(so, *tham_so)
+        except Exception as e:  # loi minh chung khong duoc dung luong ghi hay lam mat su kien
+            kq = KetQuaGhi(so, loai, None, f"{type(e).__name__}: không ghi được {loai}")
+        if kq is not None:
+            self._xong.put(kq)
+
+    def _viet(self, so, loai: str, du_lieu, *them) -> KetQuaGhi:
+        return self._viet_anh(so, du_lieu, *them) if loai == "anh" else self._viet_clip(so, du_lieu)
+
+    def _luu(self, so, loai: str, du_lieu, *them) -> KetQuaGhi | None:
+        if not self.cho_phep:
+            return self._viet(so, loai, du_lieu, *them)
+        if so in self._dang_cho or so not in self._duoc:
+            self._giu(so, loai, du_lieu)
+            return None
+        try:
+            return self._viet(so, loai, du_lieu, *them)
+        except Exception as e:
+            cho = self._giu(so, loai, du_lieu)
+            return self._hen_lai(so, loai, cho, e)
+
+    def _giu(self, so, loai, du_lieu) -> _DangCho:
+        cho = self._dang_cho.setdefault(so, _DangCho())
+        cho.viec[loai] = du_lieu
+        while len(self._dang_cho) > GIU_CHO:
+            cu, bo = self._dang_cho.popitem(last=False)
+            for x in bo.viec:
+                self._xong.put(KetQuaGhi(cu, x, None, f"chờ ghi quá nhiều sự kiện, đã bỏ {x}"))
+        return cho
+
+    def _hen_lai(self, so, loai, cho: _DangCho, e: Exception) -> KetQuaGhi:
+        cho.thu_lai = time.monotonic() + min(THU_LAI_TOI_DA, THU_LAI_GIAY * 2 ** cho.so_lan_loi)
+        cho.so_lan_loi += 1
+        return KetQuaGhi(so, loai, None, f"{type(e).__name__}: không ghi được {loai}, {SE_THU_LAI}")
+
+    def _lam_viec_cho(self, cuoi: bool = False) -> None:
+        for so, cho in list(self._dang_cho.items()):
+            if so in self._duoc and (cuoi or time.monotonic() >= cho.thu_lai):
+                for loai in list(cho.viec):
+                    try:
+                        kq = self._viet(so, loai, cho.viec[loai])
+                    except Exception as e:
+                        self._xong.put(self._hen_lai(so, loai, cho, e))
+                        break
+                    del cho.viec[loai]
+                    self._xong.put(kq)
+            if cuoi:
+                for loai in cho.viec:
+                    self._xong.put(KetQuaGhi(so, loai, None, f"dừng khi chưa ghi được {loai}"))
+            if cuoi or not cho.viec:
+                del self._dang_cho[so]
 
     def _ghi_anh(self, so, khung, moi_nguoi, vi_tri, ten, mon, thoi_gian) -> KetQuaGhi:
         mo = lam_mo_nguoi_khac(khung, moi_nguoi, vi_tri, self.tim_mat, self.ppe)
         self._goc[so] = (cv2.imencode(".jpg", mo, [cv2.IMWRITE_JPEG_QUALITY, 95])[1], moi_nguoi[vi_tri], mon, thoi_gian)
         while len(self._goc) > GIU_ANH_GOC:
             self._goc.popitem(last=False)
-        return self._luu_anh(so, ghi_nhan(mo, moi_nguoi[vi_tri], ten, mon, thoi_gian))
+        return self._luu(so, "anh", ten, mo)
 
     def _viet_lai(self, so, ten) -> KetQuaGhi | None:
+        return self._luu(so, "anh", ten)
+
+    def _ghi_clip(self, so, khung) -> KetQuaGhi | None:
+        return self._luu(so, "clip", khung)
+
+    def _viet_anh(self, so, ten, mo: np.ndarray | None = None) -> KetQuaGhi:
+        """mo: anh vua lam mo; khong co thi lay ban nen trong _goc."""
+        rel, tep = self._tep(so, "anh")
         if so not in self._goc:
-            tep = self._tep(so, "jpg")
-            return KetQuaGhi(so, "anh", tep.name if tep.exists() else None, "không cập nhật được tên trên ảnh")
+            return KetQuaGhi(so, "anh", rel if tep.exists() else None, "không cập nhật được tên trên ảnh")
         b, box, mon, thoi_gian = self._goc[so]
-        return self._luu_anh(so, ghi_nhan(cv2.imdecode(b, cv2.IMREAD_COLOR), box, ten, mon, thoi_gian))
+        anh = ghi_nhan(cv2.imdecode(b, cv2.IMREAD_COLOR) if mo is None else mo, box, ten, mon, thoi_gian)
+        tam = tep.with_suffix(".tam.jpg")
+        try:
+            tam.write_bytes(cv2.imencode(".jpg", anh, [cv2.IMWRITE_JPEG_QUALITY, JPEG_ANH])[1].tobytes())
+            os.replace(tam, tep)
+        finally:
+            tam.unlink(missing_ok=True)
+        return KetQuaGhi(so, "anh", rel)
 
-    def _luu_anh(self, so, anh) -> KetQuaGhi:
-        tep = self._tep(so, "jpg")
-        tep.write_bytes(cv2.imencode(".jpg", anh, [cv2.IMWRITE_JPEG_QUALITY, JPEG_ANH])[1].tobytes())
-        return KetQuaGhi(so, "anh", tep.name)
-
-    def _ghi_clip(self, so, khung) -> KetQuaGhi:
-        tep = self._tep(so, "mp4")
-        return KetQuaGhi(so, "clip", tep.name, ghi_clip(tep, khung, self.fps))
+    def _viet_clip(self, so, khung) -> KetQuaGhi:
+        rel, tep = self._tep(so, "clip")
+        return KetQuaGhi(so, "clip", rel, ghi_clip(tep, khung, self.fps))
 
     def _xoa(self, so) -> None:
         self._goc.pop(so, None)
-        for duoi in ("jpg", "mp4"):
-            self._tep(so, duoi).unlink(missing_ok=True)
+        self._dang_cho.pop(so, None)
+        for loai in DUOI:
+            self._tep(so, loai)[1].unlink(missing_ok=True)
 
-    def _tep(self, so: int, duoi: str) -> Path:
-        return self.thu_muc / f"{ten_tep(so)}.{duoi}"
-
-
-def ten_tep(so: int) -> str:
-    return f"su_kien_{so:03d}"
+    def _tep(self, so: int, loai: str) -> tuple[str, Path]:
+        rel = f"{self._ten.get(so) or self.dat_ten(so)}.{DUOI[loai]}"
+        tep = self.thu_muc / rel
+        tep.parent.mkdir(parents=True, exist_ok=True)
+        return rel, tep

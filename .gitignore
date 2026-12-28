@@ -17,6 +17,8 @@ data/anh_luot/
 data/anh_mau_mat/
 # DA3: tep scan chung chi, giay kham suc khoe (du lieu suc khoe, nhay cam), hop dong
 data/ho_so/
+# DA5: anh, clip minh chung vi pham (co mat nguoi that; clip khong lam mo mat)
+data/giam_sat/
 # Ho so Edge rieng cua man hinh cong (cong.bat): cookie dang nhap, khong commit
 data/edge_cong/
 .env

@@ -423,6 +423,7 @@ Giá trị đọc từ tệp ngày 02/11/2026.
 | `demo.*` | thư mục video, đáp án, cổng `cong_gia_v1`, imgsz 640, `sample_fps` 11.7, 6 video | Cấu hình `demo.bat` |
 | `paths.check_images` | `data/anh_luot` | Ảnh lượt kiểm tra |
 | `paths.face_samples` | `data/anh_mau_mat` | Ảnh mặt của mẫu |
+| `paths.giam_sat` | `data/giam_sat` | DA5: ảnh, clip minh chứng vi phạm |
 | `paths.frontend_dist` | `frontend/dist` | Giao diện đã build |
 | `paths.eval_videos` / `eval_answers` / `eval_runs` | `data/eval`, `data/eval/dap_an.csv`, `runs/eval` | Đánh giá |
 | `paths.enroll_images`, `face_gallery`, `face_thumbs` | `data/anh_dang_ky`, `data/face/mau_mat.npz`, `data/face/anh_mau` | Chỉ dùng cho script dòng lệnh, không dùng trong ứng dụng web |
@@ -439,6 +440,8 @@ Giá trị đọc từ tệp ngày 02/11/2026.
 | `ADMIN_PASSWORD` | `<ẩn>` | Mật khẩu quản trị. Chỉ có tác dụng khi chạy `scripts/seed_demo.py`; đăng nhập so với `users.password_hash`. |
 | `GATE_SOURCE` | không đặt | Tuỳ chọn: ghi đè nguồn camera, dùng cho URL có mật khẩu |
 | `GATE_ENABLED` | không đặt (mặc định bật) | Tuỳ chọn: `0` để không chạy vòng lặp cổng |
+| `GIAM_SAT_SOURCE` | `<ẩn>` | DA5: nguồn hình giám sát phòng lab, có mật khẩu camera |
+| `GIAM_SAT_ENABLED` | không đặt (mặc định tắt) | DA5: `1` để chạy giám sát trong ứng dụng web; được ưu tiên hơn `giam_sat.bat` |
 
 ### 8.3. Tham số lưu trong CSDL
 

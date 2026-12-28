@@ -17,12 +17,16 @@ DA3 (migration 0004_ho_so_an_toan, DE_TAI_DO_AN.md muc 6.3, 7): nha_thau; teams.
 nguyen); workers.ngay_sinh / nhom_huan_luyen / kham_6_thang; loai_chung_chi, chung_chi, kham_suc_khoe (du lieu suc khoe:
 nhay cam), hop_dong. Tep scan luu o paths.ho_so (data/ho_so, khong dua vao git), cot tep_scan la duong dan tuong doi.
 DA3 muc 5 (migration 0004b_cap_phat_bao_ho): cap_phat_bao_ho.
+
+DA5 (migration 0005_giam_sat): camera_giam_sat, su_kien_vi_pham. Anh, clip luu o paths.giam_sat (data/giam_sat, khong dua
+vao git), cot anh / clip la duong dan tuong doi.
 """
+import re
 from datetime import date, datetime, time
 
 from sqlalchemy import (JSON, Boolean, Date, Float, ForeignKey, Integer, LargeBinary, String, Text, Time, UniqueConstraint,
                         event, false, inspect, text)
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db import Base, UTCDateTime, utcnow
 
@@ -373,6 +377,56 @@ class CapPhatBaoHo(Base):
     ghi_chu: Mapped[str | None] = mapped_column(Text)
     nguoi_tao: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_cap_phat_bao_ho_nguoi_tao"))
     tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class CameraGiamSat(Base):
+    """DA5: camera giam sat. Cot cau hinh NULL = theo .env / settings.yaml. GIAM_SAT_SOURCE trong .env luon duoc uu tien hon nguon.
+    bat = 0: tat rieng camera nay; cot nay khong tu bat duoc giam sat (viec do o .env / settings.yaml)."""
+    __tablename__ = "camera_giam_sat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ten: Mapped[str] = mapped_column(String(50))
+    nguon: Mapped[str | None] = mapped_column(String(500))  # so webcam / tep video / URL KHONG mat khau
+    xoay: Mapped[int | None] = mapped_column(Integer)       # NULL = 0
+    vung: Mapped[list | None] = mapped_column(JSON(none_as_null=True))         # NULL = giam_sat.vung
+    do_bat_buoc: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # NULL = ppe.required
+    bat: Mapped[bool | None] = mapped_column(Boolean)
+
+    @validates("nguon")
+    def _nguon_khong_mat_khau(self, _key, nguon):
+        if nguon and "://" in nguon and re.search(r"@|[?&](pwd|pass|password|passwd|token)=", nguon, re.I):
+            raise ValueError("URL camera có mật khẩu: đặt GIAM_SAT_SOURCE trong file .env, không lưu vào CSDL")
+        return nguon
+
+
+class SuKienViPham(Base):
+    """DA5: 1 su kien vi pham (DE_TAI_DO_AN.md muc 6.7, 7). khoa: sinh luc mo su kien, de ghi lai sau loi CSDL khong tao trung.
+    nguoi_xac_minh, xac_minh_luc: DA6 dung. Xoa cong nhan: su kien con, worker_id va nguoi_ai_doan ve NULL."""
+    __tablename__ = "su_kien_vi_pham"
+    __table_args__ = (UniqueConstraint("khoa", name="uq_su_kien_vi_pham_khoa"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    khoa: Mapped[str] = mapped_column(String(32))
+    camera_id: Mapped[int] = mapped_column(ForeignKey("camera_giam_sat.id", name="fk_su_kien_vi_pham_camera_id"))
+    loai: Mapped[str] = mapped_column(String(20))       # thieu_bao_ho / chua_cham_cong / nguoi_la
+    worker_id: Mapped[int | None] = mapped_column(ForeignKey("workers.id", ondelete="SET NULL",
+                                                             name="fk_su_kien_vi_pham_worker_id"), index=True)
+    danh_tinh: Mapped[str] = mapped_column(String(15))  # da_xac_dinh / chua_ro
+    diem: Mapped[float | None] = mapped_column(Float)
+    nguoi_ai_doan: Mapped[int | None] = mapped_column(ForeignKey("workers.id", ondelete="SET NULL",
+                                                                 name="fk_su_kien_vi_pham_nguoi_ai_doan"))
+    mon_thieu: Mapped[list] = mapped_column(JSON)
+    bat_dau_luc: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    ket_thuc_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # NULL = dang mo
+    anh: Mapped[str | None] = mapped_column(String(255))
+    clip: Mapped[str | None] = mapped_column(String(255))
+    trang_thai: Mapped[str] = mapped_column(String(20), default="cho_xac_minh", index=True)  # cho_xac_minh / dung / bao_nham
+    nguoi_xac_minh: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_su_kien_vi_pham_nguoi_xac_minh"))
+    xac_minh_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    chi_tiet: Mapped[dict] = mapped_column(JSON)
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    camera: Mapped[CameraGiamSat] = relationship()
+    worker: Mapped["Worker | None"] = relationship(foreign_keys=[worker_id])
+    ai_doan: Mapped["Worker | None"] = relationship(foreign_keys=[nguoi_ai_doan])
 
 
 # --- Bang chi co tren MariaDB (DA1, DE_TAI_DO_AN.md muc 7): vector mau de tim bang VECTOR INDEX ---

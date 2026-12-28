@@ -19,6 +19,9 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
     `scripts/khoi_tao_danh_muc.py` (chạy lại không nhân đôi).
   - `0004b_cap_phat_bao_ho` (DA3 mục 5): bảng `cap_phat_bao_ho` (món, cỡ, số lượng, ngày cấp, hạn thay, đã ký nhận,
     ghi chú, người tạo). Không chuyển dữ liệu. `downgrade` xoá bảng (dữ liệu cấp phát mất: sao lưu trước).
+  - `0005_giam_sat` (DA5): bảng `camera_giam_sat` (cột cấu hình NULL = theo `.env` / `settings.yaml`) và `su_kien_vi_pham`
+    (chỉ mục `bat_dau_luc`, `worker_id`, `trang_thai`; xoá công nhân thì sự kiện còn, `worker_id` về NULL). Không đụng bảng cũ,
+    không chuyển dữ liệu. `downgrade` xoá hai bảng (sự kiện vi phạm mất: sao lưu trước), tệp trong `data/giam_sat/` còn nguyên.
 - Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".

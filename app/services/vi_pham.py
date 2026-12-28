@@ -1,0 +1,316 @@
+"""Luu su kien vi pham vao CSDL va don anh, clip qua han (DA5; docs/GIAM_SAT_PHONG_LAB.md).
+
+HangChoGhi: hang cho co gioi han va MOT luong ghi. Moi su kien co mot khoa ngau nhien sinh luc mo; ghi lai cung khoa thi cap nhat dong cu, nen
+CSDL loi giua chung khong tao trung. Hang cho giu trang thai MOI NHAT cua tung su kien, theo thu tu su kien vao hang.
+Tep anh, clip chi duoc ghi sau khi dong su kien da commit (khi_da_luu), va duong dan chi vao CSDL sau khi ghi tep xong.
+"""
+import logging
+import re
+import threading
+import uuid
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import or_, select
+from sqlalchemy.exc import InterfaceError, InternalError, OperationalError
+from sqlalchemy.exc import TimeoutError as HetKetNoi
+
+from app.db import Database, utcnow
+from app.models import SuKienViPham, Worker
+from src.giam_sat.minh_chung import NHO_SU_KIEN
+from src.giam_sat.su_kien import DA_XAC_DINH, GIOI_HAN, GOP, SuKien, ThayDoi
+
+log = logging.getLogger("uvicorn.error")
+CHO_XAC_MINH = "cho_xac_minh"
+TAT_DOT_NGOT = "tat_dot_ngot"   # ly do dong: su kien con mo tu lan chay truoc
+SO_CHO_TOI_DA = 500             # so su kien co thay doi dang cho
+CHO_LAI_GIAY = (1.0, 2.0, 5.0, 10.0, 30.0)
+LOI_KET_NOI = (OperationalError, InterfaceError, InternalError, HetKetNoi, OSError)  # tam thoi: thu lai mai
+THU_TOI_DA = 5                  # loi khac: thu bay nhieu lan roi bo, de khong chan cac su kien sau
+TEN_TEP = re.compile(r"\d{6}_[0-9a-f]{12}\.(jpg|mp4)")
+
+
+@dataclass
+class _Viec:
+    luu: dict | None = None                       # moi truong can ghi cua su kien
+    tep: dict = field(default_factory=dict)       # {"anh" | "clip": duong dan tuong doi}
+    xoa: bool = False
+    so_lan_loi: int = 0
+
+
+class HangChoGhi:
+    def __init__(self, db: Database, khi_da_luu=lambda khoa: None, toi_da: int = SO_CHO_TOI_DA):
+        self.db, self.khi_da_luu, self.toi_da = db, khi_da_luu, toi_da
+        self.loi: str | None = None
+        self.so_bi_bo = 0
+        self._cho: OrderedDict[str, _Viec] = OrderedDict()
+        self._dang_ghi = False
+        self._khoa = threading.Condition()
+        self._dung = False
+        self._luong = threading.Thread(target=self._chay, name="giam-sat-csdl", daemon=True)
+
+    def start(self) -> "HangChoGhi":
+        self._luong.start()
+        return self
+
+    @property
+    def so_cho(self) -> int:
+        with self._khoa:
+            return len(self._cho) + self._dang_ghi
+
+    def luu(self, khoa: str, du_lieu: dict) -> None:
+        self._them(khoa, luu=du_lieu)
+
+    def tep(self, khoa: str, loai: str, duong_dan: str) -> None:
+        self._them(khoa, tep={loai: duong_dan})
+
+    def xoa(self, khoa: str) -> None:
+        self._them(khoa, xoa=True)
+
+    def _them(self, khoa: str, luu=None, tep=None, xoa=False) -> None:
+        with self._khoa:
+            v = self._cho.get(khoa)
+            if v is None:
+                if len(self._cho) >= self.toi_da and not xoa:
+                    self.so_bi_bo += 1
+                    if self.so_bi_bo == 1:
+                        log.warning("Giam sat: qua %d su kien dang cho luu, bat dau bo thay doi moi", self.toi_da)
+                    return
+                v = self._cho[khoa] = _Viec()
+            self._gop(v, luu, tep or {}, xoa)
+            self._khoa.notify_all()
+
+    @staticmethod
+    def _gop(v: _Viec, luu, tep: dict, xoa: bool) -> None:
+        v.luu = luu if luu is not None else v.luu
+        v.tep |= tep
+        v.xoa = v.xoa or xoa
+
+    def cho_xong(self, giay: float) -> bool:
+        """Doi ghi het hang cho, toi da `giay`."""
+        with self._khoa:
+            return self._khoa.wait_for(lambda: not self._cho and not self._dang_ghi, giay)
+
+    def dong(self) -> None:
+        """Dung luong ghi. Thay doi con lai trong hang cho bi mat (goi cho_xong truoc)."""
+        with self._khoa:
+            self._dung = True
+            self._khoa.notify_all()
+        self._luong.join(15)
+
+    # --- luong ghi ---
+    def _chay(self) -> None:
+        lan = 0
+        while True:
+            with self._khoa:
+                self._khoa.wait_for(lambda: self._cho or self._dung)
+                if self._dung:
+                    return
+                khoa, v = self._cho.popitem(last=False)
+                self._dang_ghi = True
+            loi = None
+            try:
+                self._ghi(khoa, v)
+                if v.luu is not None and not v.xoa:
+                    self.khi_da_luu(khoa)
+            except Exception as e:  # khong ghi cau loi goc: co the chua dia chi, tai khoan CSDL
+                loi = e
+            with self._khoa:
+                self._dang_ghi = False
+                if loi is None:
+                    self.loi, lan = None, 0
+                else:
+                    lan += 1
+                    self._that_bai(khoa, v, loi)
+                self._khoa.notify_all()
+            if loi is not None:
+                with self._khoa:
+                    self._khoa.wait_for(lambda: self._dung, CHO_LAI_GIAY[min(lan, len(CHO_LAI_GIAY)) - 1])
+
+    def _that_bai(self, khoa: str, v: _Viec, e: Exception) -> None:
+        if self.loi is None:
+            log.warning("Giam sat: chua luu duoc su kien vao CSDL (%s), se thu lai", type(e).__name__)
+        self.loi = f"Chưa lưu được sự kiện vào CSDL ({type(e).__name__}), đang thử lại"
+        v.so_lan_loi += not isinstance(e, LOI_KET_NOI)
+        if v.so_lan_loi >= THU_TOI_DA:
+            self.so_bi_bo += 1
+            log.error("Giam sat: bo mot thay doi cua su kien sau %d lan loi (%s)", THU_TOI_DA, type(e).__name__)
+            return
+        moi = self._cho.get(khoa)  # thay doi den trong luc dang ghi la ban moi hon
+        if moi is not None:
+            self._gop(v, moi.luu, moi.tep, moi.xoa)
+        self._cho[khoa] = v
+        self._cho.move_to_end(khoa, last=False)
+
+    def _ghi(self, khoa: str, v: _Viec) -> None:
+        with self.db.session() as s:
+            dong = s.scalar(select(SuKienViPham).where(SuKienViPham.khoa == khoa))
+            if v.xoa:
+                if dong is not None:
+                    s.delete(dong)
+                    s.commit()
+                return
+            if v.luu is not None:
+                gia_tri = dict(v.luu)
+                for ten in ("worker_id", "nguoi_ai_doan"):
+                    if gia_tri[ten] is not None and s.get(Worker, gia_tri[ten]) is None:
+                        gia_tri[ten] = None  # cong nhan vua bi xoa
+                if dong is None:
+                    dong = SuKienViPham(khoa=khoa, trang_thai=CHO_XAC_MINH)
+                    s.add(dong)
+                for ten, x in gia_tri.items():
+                    setattr(dong, ten, x)
+            if dong is None:
+                return  # su kien da gop
+            for ten, duong_dan in v.tep.items():
+                setattr(dong, ten, duong_dan)
+            s.commit()
+
+
+class NoiLuuViPham:
+    """Noi luu cua XuLySuKien (src/giam_sat/ghi_su_kien.py) cho dich vu web.
+
+    moc(): gio UTC cua giay 0; doc luc mo su kien roi giu nguyen cho su kien do. id_cua_ma: {ma cong nhan: worker_id}."""
+
+    def __init__(self, hang: HangChoGhi, camera_id: int, tz, id_cua_ma: dict[str, int], moc, khi_tep=lambda k: None):
+        self.hang, self.camera_id, self.tz, self.id_cua_ma, self.moc, self.khi_tep = hang, camera_id, tz, id_cua_ma, moc, khi_tep
+        self._khoa: dict[int, str] = {}
+        self._moc: dict[int, datetime] = {}
+        self._ten: dict[int, str] = {}
+        self._da_gop: dict[int, list] = {}
+        self._so: dict[str, int] = {}
+
+    def so_cua(self, khoa: str) -> int | None:
+        return self._so.get(khoa)
+
+    def dat_ten(self, so: int) -> str:
+        """Duong dan tuong doi khong duoi: 2026-12-29/091530_<12 ky tu dau cua khoa>."""
+        return self._ten[so]
+
+    def gio(self, giay: float) -> str:
+        return f"{(self.moc() + timedelta(seconds=giay)).astimezone(self.tz):%d/%m/%Y %H:%M:%S}"
+
+    def thay_doi(self, d: ThayDoi) -> None:
+        e = d.su_kien
+        if d.loai == GIOI_HAN:
+            return
+        if e.so not in self._khoa:
+            self._them(e, d.giay)
+        if d.loai == GOP:
+            self._da_gop.setdefault(d.gop_vao, []).append(
+                {"giay": round(d.giay, 2), "bat_dau_giay": round(e.bat_dau, 2), "mon_thieu": list(e.mon),
+                 "ma_theo_doi": list(e.ma_theo_doi)})
+            self._da_gop[d.gop_vao] += self._da_gop.pop(e.so, [])
+            self.hang.xoa(self._khoa[e.so])
+            return
+        self.hang.luu(self._khoa[e.so], self._du_lieu(e))
+
+    def tep(self, k) -> None:
+        if k.tep is not None and k.so in self._khoa:
+            self.hang.tep(self._khoa[k.so], k.loai, k.tep)
+        self.khi_tep(k)
+
+    def xong(self) -> None:
+        pass
+
+    def _them(self, e: SuKien, giay: float) -> None:
+        khoa, moc = uuid.uuid4().hex, self.moc()
+        self._khoa[e.so], self._so[khoa], self._moc[e.so] = khoa, e.so, moc
+        self._ten[e.so] = f"{(moc + timedelta(seconds=giay)).astimezone(self.tz):%Y-%m-%d/%H%M%S}_{khoa[:12]}"
+        for cu in list(self._khoa)[:-NHO_SU_KIEN]:
+            self._so.pop(self._khoa.pop(cu), None)
+            for kho in (self._moc, self._ten, self._da_gop):
+                kho.pop(cu, None)
+
+    def _du_lieu(self, e: SuKien) -> dict:
+        d, moc = e.du_lieu(), self._moc[e.so]
+        luc = lambda giay: None if giay is None else moc + timedelta(seconds=giay)  # noqa: E731
+        return {"camera_id": self.camera_id, "loai": d["loai"], "worker_id": self.id_cua_ma.get(e.ma_cong_nhan),
+                "danh_tinh": d["danh_tinh"], "diem": d["diem"], "nguoi_ai_doan": self.id_cua_ma.get(e.nguoi_ai_doan),
+                "mon_thieu": d["mon_thieu"], "bat_dau_luc": luc(e.bat_dau), "ket_thuc_luc": luc(e.ket_thuc),
+                "chi_tiet": {**d["chi_tiet"], "moc_luc": moc.isoformat(), "da_gop": list(self._da_gop.get(e.so, []))}}
+
+
+# ---------- luc khoi dong va hang ngay ----------
+def dong_su_kien_do_dang(db: Database) -> int:
+    """Su kien con mo do lan truoc tat dot ngot: dong voi ly do tat_dot_ngot. Gio ket thuc = lan cuoi con thay thieu DA LUU."""
+    with db.session() as s:
+        ds = s.scalars(select(SuKienViPham).where(SuKienViPham.ket_thuc_luc.is_(None))).all()
+        for e in ds:
+            ct = dict(e.chi_tiet or {})
+            mon = {k: dict(m) for k, m in (ct.get("mon") or {}).items()}
+            for m in mon.values():
+                if m.get("ket_thuc_giay") is None:
+                    m["ket_thuc_giay"], m["ly_do"] = m.get("thay_cuoi_giay"), TAT_DOT_NGOT
+            cuoi = max((m["ket_thuc_giay"] for m in mon.values() if m.get("ket_thuc_giay") is not None), default=None)
+            e.ket_thuc_luc = e.bat_dau_luc
+            if cuoi is not None and ct.get("moc_luc"):
+                e.ket_thuc_luc = max(e.bat_dau_luc, datetime.fromisoformat(ct["moc_luc"]) + timedelta(seconds=cuoi))
+            e.chi_tiet = {**ct, "mon": mon, "ly_do_dong": TAT_DOT_NGOT}
+        s.commit()
+        return len(ds)
+
+
+def tep_trong(goc: Path, rel: str) -> Path | None:
+    """Duong dan tuyet doi cua tep trong `goc`; None neu tro ra ngoai."""
+    goc = Path(goc).resolve()
+    tep = (goc / rel).resolve()
+    return tep if goc in tep.parents else None
+
+
+def don_minh_chung(db: Database, goc: Path, luu_ngay: int, tz, nay: datetime | None = None,
+                   tam_truoc: datetime | None = None) -> dict[str, int]:
+    """Xoa anh, clip cua su kien bat dau qua luu_ngay ngay (giu dong su kien, duong dan ve NULL), tep khong con dong nao tro toi trong thu
+    muc ngay da qua han, va tep tam ghi do truoc tam_truoc (mac dinh: truoc `nay` 1 gio). Chi dung toi tep trong `goc`."""
+    if luu_ngay < 1:
+        raise ValueError(f"giam_sat.luu_anh_ngay = {luu_ngay}: cần từ 1 ngày trở lên")
+    nay = nay or utcnow()
+    tam_truoc = tam_truoc or nay - timedelta(hours=1)
+    han, goc = nay - timedelta(days=luu_ngay), Path(goc)
+    dem = {"su_kien": 0, "tep": 0, "tam": 0, "loi": 0}
+
+    def xoa(tep: Path, loai: str) -> bool:
+        try:
+            tep.unlink()
+        except FileNotFoundError:
+            return True
+        except OSError:  # vd dang co nguoi xem: de lan sau
+            dem["loi"] += 1
+            return False
+        dem[loai] += 1
+        return True
+
+    with db.session() as s:
+        for e in s.scalars(select(SuKienViPham).where(SuKienViPham.bat_dau_luc < han, or_(SuKienViPham.anh.is_not(None),
+                                                                                          SuKienViPham.clip.is_not(None)))).all():
+            for loai in ("anh", "clip"):
+                rel = getattr(e, loai)
+                if rel is None:
+                    continue
+                tep = tep_trong(goc, rel)
+                if tep is None:
+                    log.warning("Giam sat: su kien %d co duong dan %s ngoai thu muc minh chung, khong xoa tep", e.id, loai)
+                if tep is None or xoa(tep, "tep"):
+                    setattr(e, loai, None)
+            dem["su_kien"] += e.anh is None and e.clip is None
+        s.commit()
+    if goc.is_dir():
+        for thu_muc in [p for p in goc.iterdir() if p.is_dir() and not p.is_symlink()]:
+            try:
+                ngay = date.fromisoformat(thu_muc.name)
+            except ValueError:
+                continue
+            try:
+                for tep in list(thu_muc.iterdir()):
+                    if ".tam." in tep.name:
+                        if tep.stat().st_mtime < tam_truoc.timestamp():
+                            xoa(tep, "tam")
+                    elif ngay < han.astimezone(tz).date() and TEN_TEP.fullmatch(tep.name):
+                        xoa(tep, "tep")
+                if ngay < nay.astimezone(tz).date() and not any(thu_muc.iterdir()):
+                    thu_muc.rmdir()
+            except OSError:  # tep, thu muc vua bi doi boi luong ghi
+                dem["loi"] += 1
+    return dem

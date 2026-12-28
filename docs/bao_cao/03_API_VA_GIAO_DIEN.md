@@ -135,6 +135,18 @@ Quy tắc màu điều kiện: `docs/NGHIEP_VU_HO_SO_AN_TOAN.md`. Lỗi dữ li�
 
 `PATCH /api/cong-nhan/{id}` nhận thêm `ngay_sinh`, `nhom_huan_luyen` (1–6), `kham_6_thang` (cần `suc_khoe.chi_tiet`). Đổi `kham_6_thang` tính lại ngày khám tiếp của lần khám mới nhất. `GET /api/cong-nhan` trả thêm `dieu_kien` {mau, ly_do} hôm nay, lọc `dieu_kien`, `nha_thau`.
 
+### Giám sát, vi phạm (DA5)
+
+Chỉ đọc; xác minh vi phạm và lập biên bản làm ở DA6. Ảnh, clip trả kèm `Cache-Control: no-store`; clip trả từng đoạn theo `Range` nên tua được. Tổ trưởng chỉ thấy sự kiện của công nhân tổ mình (tổ khác hoặc chưa rõ danh tính: 403), `nguoi_ai_doan` và `clip` luôn `null`.
+
+| Phương thức | Đường dẫn | Chức năng | Quyền |
+|---|---|---|---|
+| GET | `/api/giam-sat/trang-thai` | `trang_thai` (`tat`, `dang_khoi_dong`, `dang_chay`, `loi`), `loi`, `mat_camera`, `khung_giay`, `so_nguoi`, `so_cho_luu` (sự kiện có thay đổi chờ lưu), `so_bi_bo` (thay đổi không lưu được), `so_tep_mat` (ảnh, clip không ghi được), `camera_id`, `nguon` (đã ẩn mật khẩu) | `giam_sat.xem` |
+| GET | `/api/vi-pham` | Danh sách, mới nhất trước. Tham số: `ngay`, `trang_thai` (`cho_xac_minh`, `dung`, `bao_nham`), `cong_nhan_id`, `danh_tinh` (`da_xac_dinh`, `chua_ro`), `mon` (`hardhat`, `vest`), `trang`, `so_dong` | `vi_pham.xem` |
+| GET | `/api/vi-pham/{id}` | Chi tiết: thêm thời gian từng món `mon`, các lần lặp `lap_lai` {luc, mon}, `so_lan_noi_lai`, `so_su_kien_da_gop` | `vi_pham.xem` |
+| GET | `/api/vi-pham/{id}/anh` | Ảnh minh chứng, đã làm mờ mặt người khác. Hết thời hạn lưu hoặc chưa ghi xong: 404 | `vi_pham.xem` |
+| GET | `/api/vi-pham/{id}/clip` | Clip minh chứng, **không** làm mờ mặt | `vi_pham.xem`; tổ trưởng: 403 |
+
 ### Luồng thời gian thực
 
 | Phương thức | Đường dẫn | Chức năng | Quyền |

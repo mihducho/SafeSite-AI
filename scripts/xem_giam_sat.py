@@ -29,6 +29,7 @@ from src.checkpoint.camera import CameraError, CameraReader, open_capture, parse
 from src.checkpoint.ghi_video import LoiGhiVideo, mo_ghi  # noqa: E402
 from src.checkpoint.nguon_rtsp import an_trong_chuoi, an_url, chon_nguon  # noqa: E402
 from src.config import ROOT, load_settings  # noqa: E402
+from src.giam_sat.nguon_khung import khung_tu_camera  # noqa: E402
 
 CUA_SO = "Giam sat phong lab (q: thoat)"
 THU_MUC = ROOT / "runs" / "giam_sat"
@@ -52,41 +53,21 @@ def khung_tu_tep(cap, fps_xu_ly: float):
         i += 1
 
 
-def khung_tu_camera(doc: CameraReader, fps_xu_ly: float):
-    """(giay ke tu luc bat dau, khung moi nhat), khong qua fps_xu_ly; chua co khung moi -> (giay, None)."""
-    cu, t0, ke_tiep = 0, time.monotonic(), 0.0
-    while True:
-        cho = ke_tiep - time.monotonic()
-        if cho > 0:
-            time.sleep(cho)
-        moi = doc.wait_new(cu, timeout=0.5)
-        nay = time.monotonic()
-        if moi is None:
-            time.sleep(0.01)
-            yield nay - t0, None
-            continue
-        cu, ke_tiep = moi[0], nay + 1 / fps_xu_ly
-        yield nay - t0, moi[1]
-
-
 def doc_mau(settings: dict) -> dict:
     """{ma cong nhan: vector mau} cua cong nhan dang lam, da dong y, du mau (dieu kien nhu o cong). Chi doc CSDL."""
-    from sqlalchemy import select, text
+    from sqlalchemy import text
 
     from app.config import load_app_config
     from app.db import Database
-    from app.models import Worker
-    from app.services.nhan_dien import NhanDien
+    from app.services.nhan_dien import NhanDien, mau_theo_ma
     db = Database(load_app_config().database_url)
     try:
         with db.session() as s:
             if db.engine.dialect.name in ("mysql", "mariadb"):
                 s.execute(text("SET TRANSACTION READ ONLY"))  # CSDL tu choi moi lenh ghi trong phien nay
-            mau = NhanDien(settings["face"]).gallery(s)
-            ma = dict(s.execute(select(Worker.id, Worker.code).where(Worker.id.in_(list(mau)))).all())
+            return mau_theo_ma(s, NhanDien(settings["face"]).gallery(s))[0]
     finally:
         db.engine.dispose()
-    return {ma[i]: v for i, v in sorted(mau.items())}
 
 
 class GhiKetQua:
@@ -131,83 +112,68 @@ def _thoi_gian(giay: float) -> str:
 
 
 class GhiSuKien:
-    """su_kien/: danh_sach.csv, moi su kien mot JSON (ghi lai moi khi doi), anh va clip (MinhChung). moc: gio thuc cua giay 0,
-    chi co voi camera."""
+    """su_kien/: danh_sach.csv, moi su kien mot JSON (ghi lai moi khi doi), anh va clip. Noi luu cua XuLySuKien.
+    moc: gio thuc cua giay 0, chi co voi camera."""
 
     COT = ["so", "loai", "trang_thai", "ma_cong_nhan", "danh_tinh", "nguoi_ai_doan", "diem", "mon_thieu", "bat_dau_giay", "ket_thuc_giay",
            "ly_do_dong", "anh", "clip", "loi_minh_chung"]
 
     def __init__(self, thu_muc: Path, settings: dict, camera: str, tim_mat, moc: datetime | None = None):
+        from src.giam_sat.ghi_su_kien import XuLySuKien
         from src.giam_sat.minh_chung import MinhChung
-        from src.giam_sat.su_kien import QuanLySuKien
         thu_muc.mkdir(parents=True)
-        self.thu_muc, self.camera, self.moc, self.giay = thu_muc, camera, moc, 0.0
-        self.quan_ly, self.minh_chung = QuanLySuKien(settings), MinhChung(thu_muc, settings, tim_mat)
-        self._sk, self._tep, self._ten_anh = {}, {}, {}  # theo so su kien
-        self._ghi_danh_sach()
+        self.thu_muc, self.camera, self.moc = thu_muc, camera, moc
+        self.xu_ly = XuLySuKien(settings, MinhChung(thu_muc, settings, tim_mat), self)
+        self._sk, self._tep = {}, {}  # theo so su kien
+        self.xong()
 
     def khung(self, giay: float, khung, r) -> None:
-        self.giay = giay
-        self.minh_chung.them_khung(giay, khung)
-        self._ap_dung(self.quan_ly.cap_nhat(r, giay), khung, r)
-        self._nhan_tep(self.minh_chung.lay_xong())
+        self.xu_ly.khung(giay, khung, r)
 
     def dong(self) -> None:
-        self._ap_dung(self.quan_ly.ket_thuc(self.giay))
-        self._nhan_tep(self.minh_chung.dong())
+        self.xu_ly.dong()
         loi = sum(any(t.get("loi", {}).values()) for t in self._tep.values())
         print(f"Sự kiện: {len(self._sk)}. Đoạn thiếu đồ chưa rõ danh tính bị bỏ vì vượt giới hạn mỗi phút: "
-              f"{self.quan_ly.so_bi_gioi_han}. Sự kiện có lỗi ảnh, clip: {loi}.")
+              f"{self.xu_ly.quan_ly.so_bi_gioi_han}. Sự kiện có lỗi ảnh, clip: {loi}.")
 
-    def _ap_dung(self, cac_doi, khung=None, r=None) -> None:
+    # --- noi luu cua XuLySuKien ---
+    def thay_doi(self, d) -> None:
         from src.giam_sat.su_kien import GIOI_HAN, GOP, MO
-        for d in cac_doi:
-            e = d.su_kien
-            if d.loai == GIOI_HAN:
-                print(f"{_thoi_gian(d.giay)}  GIỚI HẠN: mã #{d.ma} thiếu đồ, chưa rõ danh tính, không tạo sự kiện "
-                      "(đã đủ số sự kiện chưa rõ trong một phút)", flush=True)
-                continue
-            self._in(d)
-            if d.loai == GOP:
-                self.minh_chung.huy(e.so)
-                for kho in (self._sk, self._tep, self._ten_anh):
-                    kho.pop(e.so, None)
-                self._json(e.so).unlink(missing_ok=True)
-                continue
-            self._sk[e.so] = e
-            if d.loai == MO:
-                n = next(n for n in r.kq.nguoi if n.ma == d.ma)
-                self._tep[e.so], self._ten_anh[e.so] = {"anh": None, "clip": None, "loi": {}}, e.ma_cong_nhan
-                self.minh_chung.mo(e.so, d.giay, khung, r.kq.moi_nguoi, n.vi_tri, e.ma_cong_nhan, e.mon, self._gio(d.giay))
-            elif self._ten_anh[e.so] != e.ma_cong_nhan:
-                self._ten_anh[e.so] = e.ma_cong_nhan
-                self.minh_chung.doi_ten(e.so, e.ma_cong_nhan)
-            self._ghi(e.so)
-        if cac_doi:
-            self._ghi_danh_sach()
+        e = d.su_kien
+        if d.loai == GIOI_HAN:
+            print(f"{_thoi_gian(d.giay)}  GIỚI HẠN: mã #{d.ma} thiếu đồ, chưa rõ danh tính, không tạo sự kiện "
+                  "(đã đủ số sự kiện chưa rõ trong một phút)", flush=True)
+            return
+        self._in(d)
+        if d.loai == GOP:
+            for kho in (self._sk, self._tep):
+                kho.pop(e.so, None)
+            self._json(e.so).unlink(missing_ok=True)
+            return
+        self._sk[e.so] = e
+        if d.loai == MO:
+            self._tep[e.so] = {"anh": None, "clip": None, "loi": {}}
+        self._ghi(e.so)
 
     def _in(self, d) -> None:
         from src.giam_sat.ve import TEN_MON
         e = d.su_kien
         them = f", gộp vào sự kiện {d.gop_vao}" if d.gop_vao else f", lý do: {e.ly_do_dong}" if e.ly_do_dong and d.loai == "đóng" else ""
         print(f"{_thoi_gian(d.giay)}  {d.loai.upper()} sự kiện {e.so}: {e.ma_cong_nhan or 'Chưa rõ'}, thiếu "
-              f"{', '.join(TEN_MON.get(m, m).lower() for m in e.mon)}{them}", flush=True)
+              f"{', '.join(TEN_MON.get(m, m).lower() for m in ([d.mon] if d.mon else e.mon))}{them}", flush=True)
 
-    def _nhan_tep(self, ds) -> None:
-        for k in ds:
-            t = self._tep.get(k.so)
-            if t is None or k.loai == "xoa":  # su kien da gop
-                continue
-            if k.tep is not None or k.loai not in t:
-                t[k.loai] = k.tep
-            t["loi"][k.loai] = k.loi
-            if k.loi:
-                print(f"CẢNH BÁO sự kiện {k.so}: {k.loi}", flush=True)
-            self._ghi(k.so)
-        if ds:
-            self._ghi_danh_sach()
+    def tep(self, k) -> None:
+        t = self._tep.get(k.so)
+        if t is None:  # su kien da gop
+            return
+        if k.tep is not None or k.loai not in t:
+            t[k.loai] = k.tep
+        t["loi"][k.loai] = k.loi
+        if k.loi:
+            print(f"CẢNH BÁO sự kiện {k.so}: {k.loi}", flush=True)
+        self._ghi(k.so)
 
-    def _gio(self, giay: float) -> str:
+    def gio(self, giay: float) -> str:
         return f"{_thoi_gian(giay)} của video" if self.moc is None else f"{self.moc + timedelta(seconds=giay):%d/%m/%Y %H:%M:%S}"
 
     def _luc(self, giay: float | None) -> str | None:
@@ -226,7 +192,8 @@ class GhiSuKien:
     def _ghi(self, so: int) -> None:
         self._json(so).write_text(json.dumps(self._du_lieu(so), ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def _ghi_danh_sach(self) -> None:
+    def xong(self) -> None:
+        """Ghi lai danh_sach.csv."""
         with open(self.thu_muc / "danh_sach.csv", "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f)
             w.writerow(self.COT)

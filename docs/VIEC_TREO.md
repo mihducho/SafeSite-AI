@@ -196,7 +196,7 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Quyền và tổ chỉ lấy một lần lúc kết nối. Đã thử trên CSDL SQLite tạm: khoá tài khoản thì API trả 401 ngay, nhưng WebSocket đang mở vẫn nhận
   sự kiện; đổi vai trò hoặc đổi tổ thì vẫn lọc theo quyền và tổ cũ. Chỉ hết khi kết nối đóng (tải lại trang, đóng tab, tắt ứng dụng).
 - Đăng xuất và `/stream/gate` đang phát cũng chỉ kiểm quyền lúc mở (đọc code, chưa thử).
-- Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket.
+- Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket. DA5a bước 5 chưa gửi sự kiện vi phạm qua WebSocket nên việc này để bước 6.
 
 ### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ: **không còn thành sự kiện (DA5a bước 4, 29/12/2026)**
 
@@ -215,7 +215,12 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - **Kiểm tra độc lập 29/12/2026** trên video 02 (2 người, đi chéo nhiều lần): sai tên 0, chưa rõ 54% (`docs/GIAM_SAT_PHONG_LAB.md`).
 - **Còn lại:** chưa thử từ 3 người trở lên và người lạ. Quy tắc chỉ chạy khi có nhận tên (`--nhan-ten`).
 
-### 20. Clip vi phạm không làm mờ mặt: giới hạn người xem và thời hạn lưu (xử lý ở DA5a bước 5)
+### 20. Clip vi phạm không làm mờ mặt: giới hạn người xem và thời hạn lưu: **đã xử lý ở DA5a bước 5 (29/12/2026)**
 
 - **Quyết định 29/12/2026 (chủ dự án):** clip minh chứng giữ nguyên hình, không làm mờ mặt người không liên quan. Ảnh minh chứng vẫn làm mờ.
-- **Bước 5 phải làm:** chỉ người có quyền mới xem được clip; xoá clip theo thời hạn lưu (`giam_sat.luu_anh_ngay`, hiện 90 ngày).
+- **Đã làm, người xem:** cần quyền `vi_pham.xem`. Tổ trưởng chỉ xem được ảnh của công nhân tổ mình, không xem được clip. Nhân sự, bảo vệ không
+  xem được. Test đủ 6 vai trò: `tests/test_vi_pham_api.py`.
+- **Đã làm, thời hạn:** lúc khởi động và mỗi ngày một lần, kể cả khi giám sát tắt, xoá ảnh, clip của sự kiện quá `giam_sat.luu_anh_ngay` (90 ngày);
+  dòng sự kiện vẫn còn. Test bằng giờ giả và thư mục tạm; chưa chạy đủ 90 ngày thật.
+- **Còn lại:** chỉ áp dụng cho `data/giam_sat/`. Ảnh, clip do `scripts/xem_giam_sat.py --luu` ghi vào `runs/giam_sat/` không tự xoá, phải xoá tay.
+  Từ DA6, ảnh trong biên bản đã lập phải được giữ cùng biên bản (`DE_TAI_DO_AN.md`), nên quy tắc xoá phải sửa lại lúc đó.

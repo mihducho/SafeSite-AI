@@ -55,7 +55,7 @@ class OpenUrlTest(unittest.TestCase):
             text = f.read_text(encoding="utf-8")
             with self.subTest(file=f.name):
                 self.assertNotIn("VideoCapture", text)
-                if f.name != "gate_service.py":
+                if f.name not in ("gate_service.py", "giam_sat_service.py"):
                     self.assertIsNone(re.search(r"CameraReader\(", text))
 
 
