@@ -3,40 +3,81 @@
 Moi trinh duyet ket noi co 1 hang doi (asyncio.Queue). FastAPI chay trong 1 event loop (asyncio), con GateWorker chay
 trong thread nen: thread khong duoc dung truc tiep vao hang doi cua event loop, nen publish_threadsafe() gui coroutine
 publish() sang event loop bang asyncio.run_coroutine_threadsafe (loop lay luc ung dung khoi dong).
+
+Loc nguoi nhan (docs/VIEC_TREO.md muc 15): moi loai su kien can 1 ma quyen, khai bao o QUYEN_SU_KIEN. Muc quyen "to_minh"
+(to truong) chi nhan su kien cua to minh. Ma to la tham so rieng cua publish(), KHONG nam trong noi dung gui trinh duyet.
 """
 import asyncio
+import logging
+from dataclasses import dataclass
+
+from app.models import User
+from app.quyen import CO, MAN_HINH_CONG, TO, pham_vi_to, quyen_cua
+
+log = logging.getLogger("uvicorn.error")
+
+# Noi DUY NHAT khai bao: loai su kien -> ma quyen can co (app/quyen.py). Loai khong co o day -> khong gui cho ai.
+QUYEN_SU_KIEN = {
+    "luot": MAN_HINH_CONG,
+    "trang_thai": MAN_HINH_CONG,
+}
+
+
+@dataclass(frozen=True)
+class NguoiNhan:
+    """Thong tin toi thieu de loc, chep ra luc ket noi (khong giu User hay phien CSDL)."""
+    quyen: dict[str, str]  # {ma quyen: muc CO / TO}
+    to: int | None         # pham_vi_to: None = moi to
+
+    @classmethod
+    def tu_tai_khoan(cls, user: User) -> "NguoiNhan":
+        return cls(quyen=quyen_cua(user), to=pham_vi_to(user))
+
+    def duoc_nhan(self, ma_quyen: str, to: int | None) -> bool:
+        muc = self.quyen.get(ma_quyen)
+        if muc == TO:
+            return to is not None and to == self.to
+        return muc == CO
 
 
 class Broadcaster:
     def __init__(self, queue_size: int = 100):
         self.queue_size = queue_size
         self.loop: asyncio.AbstractEventLoop | None = None
-        self._queues: set[asyncio.Queue] = set()
+        self._queues: dict[asyncio.Queue, NguoiNhan] = {}
 
     def bind(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
 
-    def subscribe(self) -> asyncio.Queue:
+    def subscribe(self, nguoi: NguoiNhan) -> asyncio.Queue:
         q: asyncio.Queue = asyncio.Queue(maxsize=self.queue_size)
-        self._queues.add(q)
+        self._queues[q] = nguoi
         return q
 
     def unsubscribe(self, q: asyncio.Queue) -> None:
-        self._queues.discard(q)
+        self._queues.pop(q, None)
 
     @property
     def clients(self) -> int:
         return len(self._queues)
 
-    async def publish(self, event: dict) -> None:
-        """Chay trong event loop. Trinh duyet doc cham, hang doi day -> bo su kien cu nhat."""
-        for q in list(self._queues):
+    async def publish(self, event: dict, to: int | None = None) -> None:
+        """Chay trong event loop. to: id to cua su kien, chi de loc (None = khong ro to: nguoi bi gioi han theo to khong
+        nhan). Trinh duyet doc cham, hang doi day -> bo su kien cu nhat."""
+        ma_quyen = QUYEN_SU_KIEN.get(event.get("loai"))
+        if ma_quyen is None:
+            log.warning("SafeGate: loai su kien %r chua khai bao trong QUYEN_SU_KIEN (app/events.py), khong gui cho ai",
+                        event.get("loai"))
+            return
+        for q, nguoi in list(self._queues.items()):
+            if not nguoi.duoc_nhan(ma_quyen, to):
+                continue
             if q.full():
                 q.get_nowait()
             q.put_nowait(event)
 
-    def publish_threadsafe(self, event: dict):
+    def publish_threadsafe(self, event: dict, to: int | None = None):
         """Goi tu thread khac (GateWorker). Tra ve Future (test cho duoc), loop chua chay thi bo qua."""
         if self.loop is None or self.loop.is_closed():
             return None
-        return asyncio.run_coroutine_threadsafe(self.publish(event), self.loop)
+        return asyncio.run_coroutine_threadsafe(self.publish(event, to), self.loop)

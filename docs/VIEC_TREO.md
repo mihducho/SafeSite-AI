@@ -175,13 +175,25 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 
 - Đặt ở cạnh phòng, chúc nhẹ để người đứng thẳng trong hình. Buổi A đã đóng: không quay thêm vào `buoi_A`.
 
-### 15. Lọc sự kiện WebSocket theo quyền và tổ (trước DA5)
+### 15. Lọc sự kiện WebSocket theo quyền và tổ: **xong 28/12/2026 (DA5a bước 1)**
 
-- `app/routers/ws.py` chỉ kiểm quyền `man_hinh_cong.xem` một lần lúc kết nối; `app/events.py` gửi mọi sự kiện cho mọi kết nối. Khi DA5
-  thêm sự kiện giám sát thì người không có quyền, hoặc tổ trưởng tổ khác, cũng nhận được.
+- **Trước đây:** `app/routers/ws.py` chỉ kiểm quyền `man_hinh_cong.xem` một lần lúc kết nối; `app/events.py` gửi mọi sự kiện cho mọi kết nối.
+- **Đã làm:** `QUYEN_SU_KIEN` trong `app/events.py` là nơi duy nhất khai báo loại sự kiện → mã quyền. Loại chưa khai báo không gửi cho ai và
+  ghi log cảnh báo. Quyền mức "tổ mình" chỉ nhận tin đúng tổ; tin thiếu mã tổ thì không nhận.
+- **Khi thêm loại sự kiện mới:** khai báo vào `QUYEN_SU_KIEN`, và truyền mã tổ qua tham số `to` của `publish` / `publish_threadsafe`
+  (không đặt vào nội dung sự kiện).
+- Test: `tests/test_su_kien.py`.
 
-### 16. `/stream/gate` giữ 1 kết nối CSDL suốt thời gian xem (trước DA5)
+### 16. `/stream/gate` giữ 1 kết nối CSDL suốt thời gian xem: **xong 28/12/2026 (DA5a bước 1)**
 
-- `app/routers/stream.py` kiểm quyền qua `yeu_cau` → `current_user` → `get_db`; phiên CSDL chỉ đóng khi luồng hình kết thúc. Nhiều người
-  xem lâu có thể dùng hết kết nối.
-- Đã thử 28/12/2026 trên CSDL SQLite tạm: 3 người xem giữ 3 kết nối; giới hạn mặc định 5 + 10.
+- **Nguyên nhân:** phiên của `get_db` chỉ đóng khi luồng hình kết thúc. Giới hạn mặc định 5 + 10 kết nối.
+- **Đã làm:** `stream_gate` đóng phiên ngay sau khi kiểm quyền, trước khi phát hình. Đo với 3 luồng đang phát (SQLite dạng tệp): code cũ giữ 3
+  kết nối, code mới 0. Luồng hình của camera giám sát sau này cũng phải làm như vậy.
+- Test: `tests/test_su_kien.py`.
+
+### 17. Khoá tài khoản hoặc đổi quyền khi WebSocket đang mở: vẫn nhận tin (phát hiện 28/12/2026)
+
+- Quyền và tổ chỉ lấy một lần lúc kết nối. Đã thử trên CSDL SQLite tạm: khoá tài khoản thì API trả 401 ngay, nhưng WebSocket đang mở vẫn nhận
+  sự kiện; đổi vai trò hoặc đổi tổ thì vẫn lọc theo quyền và tổ cũ. Chỉ hết khi kết nối đóng (tải lại trang, đóng tab, tắt ứng dụng).
+- Đăng xuất và `/stream/gate` đang phát cũng chỉ kiểm quyền lúc mở (đọc code, chưa thử).
+- Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket.

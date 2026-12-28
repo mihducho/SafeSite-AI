@@ -1,3 +1,4 @@
+> Bản cũ, chỉ dùng để tham khảo yêu cầu. DA5 được làm theo từng bước nhỏ, bắt đầu từ DA5a bước 1.
 **DA5: giám sát bảo hộ trong phòng lab bằng camera AI.** Giảng viên yêu cầu: giám sát đặt trong **phạm vi phòng lab** để giảm nhận nhầm, và phải biết **chính xác ai vi phạm**.
 Một webcam USB gắn trên gậy cao khoảng 2–2,5 m nhìn về khu phòng lab. Hệ thống theo dõi từng người, biết người đó đang thiếu mũ hay áo, gắn tên bằng khuôn mặt (ưu tiên những người đã chấm công vào ở cổng), và tạo **sự kiện vi phạm** có ảnh, clip. Giai đoạn này dừng ở việc **tạo và hiển thị sự kiện**; xác minh, thông báo, biên bản là DA6.
 

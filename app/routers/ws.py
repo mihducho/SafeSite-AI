@@ -1,11 +1,13 @@
 """WebSocket /ws/events (DE_TAI.md muc 8): moi luot kiem tra xong -> 1 su kien {"loai": "luot", ...};
 trang thai cong doi (khoi dong, loi, CHO/KIEM_TRA) -> {"loai": "trang_thai", ...}. Can dang nhap (cookie phien) va
-quyen man_hinh_cong.xem (DA2: kiem tra trong ham vi WebSocket khong dung dependency HTTP; khong du -> dong 1008)."""
+quyen man_hinh_cong.xem (DA2: kiem tra trong ham vi WebSocket khong dung dependency HTTP; khong du -> dong 1008).
+Su kien nao toi nguoi nao: app/events.py loc theo quyen va to, lay MOT LAN luc ket noi."""
 import asyncio
 
 from fastapi import APIRouter, WebSocket
 
 from app.auth import session_user
+from app.events import NguoiNhan
 from app.quyen import MAN_HINH_CONG, duoc_dung
 
 router = APIRouter()
@@ -15,16 +17,22 @@ def status_event(gate) -> dict:
     return {"loai": "trang_thai", **gate.status()}
 
 
+def nguoi_ket_noi(websocket: WebSocket) -> NguoiNhan | None:
+    """Quyen va to cua nguoi dang ket noi; None = khong duoc xem. Phien CSDL va User khong ra khoi ham nay."""
+    with websocket.app.state.db.session() as db:
+        user = session_user(websocket.session, db)
+        return NguoiNhan.tu_tai_khoan(user) if duoc_dung(user, MAN_HINH_CONG) else None
+
+
 @router.websocket("/ws/events")
 async def events_ws(websocket: WebSocket):
     state = websocket.app.state
-    with state.db.session() as db:
-        user = session_user(websocket.session, db)
-    if user is None or not duoc_dung(user, MAN_HINH_CONG):
+    nguoi = nguoi_ket_noi(websocket)
+    if nguoi is None:
         await websocket.close(code=1008, reason="Chua dang nhap hoac khong co quyen")  # 1008: vi pham chinh sach
         return
     await websocket.accept()
-    q = state.events.subscribe()
+    q = state.events.subscribe(nguoi)
 
     async def send_events():
         await websocket.send_json(status_event(state.gate))  # trang thai hien tai ngay khi ket noi
