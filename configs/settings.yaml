@@ -201,6 +201,14 @@ giam_sat:
   clip_sau_giay: 5
   luu_anh_ngay: 90
   so_nguoi_toi_da: 5
+  vung: null                  # vung giam sat, ty le 0-1: [[x, y], ...] tu 3 diem; null = ca khung
+  # DA5a buoc 2, docs/GIAM_SAT_PHONG_LAB.md. Moi gia tri duoi day: tam, chinh tren buoi_B
+  cao_nguoi_toi_thieu: 0.2    # box nguoi thap hon bay nhieu lan chieu cao khung = qua nho; tam, chinh tren buoi_B
+  mep_khung: 0.005            # box cach mep tren / duoi <= ty le nay cua chieu cao khung = cham mep; tam, chinh tren buoi_B
+  cao_rong_thay_than: 1.5     # box cham mep duoi ma cao/rong < gia tri nay = than bi khuat, khong xet ao; tam, chinh tren buoi_B
+  so_khung_hop_le_toi_thieu: 8   # trong cua_so_giay (fps 5: toi da 16 khung); it hon = chua ro; tam, chinh tren buoi_B
+  phu_cua_so: 0.8             # khung hop le phai trai tren it nhat phan nay cua cua so; tam, chinh tren buoi_B
+  xoa_ma_sau_giay: 10         # khong thay ma nguoi qua bay nhieu giay thi xoa du lieu; tam, chinh tren buoi_B
 vi_pham:
   cua_so_ngay: 30
   dia_diem: "Phòng lab"

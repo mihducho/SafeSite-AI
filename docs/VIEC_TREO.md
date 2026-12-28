@@ -197,3 +197,14 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   sự kiện; đổi vai trò hoặc đổi tổ thì vẫn lọc theo quyền và tổ cũ. Chỉ hết khi kết nối đóng (tải lại trang, đóng tab, tắt ứng dụng).
 - Đăng xuất và `/stream/gate` đang phát cũng chỉ kiểm quyền lúc mở (đọc code, chưa thử).
 - Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket.
+
+### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ (xử lý ở DA5a bước 3)
+
+- Chạy thử buoi_B 28/12/2026 (`docs/GIAM_SAT_PHONG_LAB.md`): báo thiếu áo ở giây 17,0–19,2 trong khi người đó vẫn mặc áo.
+- Phải xử lý trước khi gắn tên và lưu vi phạm.
+
+### 19. Giám sát: mã người bị đổi khi hai người đi chéo (xử lý ở DA5a bước 3)
+
+- Cùng video: giây 98 `#2` thành mã mới `#6`; khoảng giây 107 `#1` và `#6` đổi cho nhau. IoU ngay trước và sau chỉ khoảng 0,22–0,24, dưới
+  `iou_cat_nhau` = 0,3 nên không bắt được.
+- Phải xử lý trước khi gắn tên và lưu vi phạm: đổi mã sau khi gắn tên thì vi phạm bị ghi nhầm người.
