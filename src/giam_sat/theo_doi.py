@@ -29,6 +29,7 @@ class KetQuaKhung:
     do_cls: np.ndarray = field(default_factory=lambda: np.zeros(0, int))
     so_trong_vung: int = 0                       # truoc khi gioi han
     dong_nguoi: bool = False
+    theo_doi: list[Nguoi] = field(default_factory=list)  # moi nguoi co ma, KE CA ngoai vung va qua so_nguoi_toi_da
 
 
 def tao_bo_theo_doi(ten_tep: str):
@@ -72,7 +73,7 @@ class TheoDoi:
         # box diem thap (khi conf_theo_lop ha nguong Person) chi dang tin khi khop voi nguoi dang theo doi
         giu = [i for i in range(len(xyxy)) if conf[i] >= self.conf or i in ma_cua_box]
         moi_nguoi = xyxy[giu]
-        nguoi = [Nguoi(ma_cua_box[i], k, xyxy[i]) for k, i in enumerate(giu) if i in ma_cua_box]
+        nguoi = tat_ca = [Nguoi(ma_cua_box[i], k, xyxy[i]) for k, i in enumerate(giu) if i in ma_cua_box]
         if self.vung is not None:
             da_giac = zone_to_pixels(self.vung, rong, cao)
             nguoi = [n for n in nguoi if point_in_zone(person_feet_point(n.xyxy), da_giac)]
@@ -80,7 +81,7 @@ class TheoDoi:
         if so_trong_vung > self.so_nguoi_toi_da:
             nguoi = sorted(nguoi, key=lambda n: -_dien_tich(n.xyxy))[:self.so_nguoi_toi_da]
         return KetQuaKhung((cao, rong), nguoi, moi_nguoi, d.xyxy[~la_nguoi].reshape(-1, 4), d.cls[~la_nguoi],
-                           so_trong_vung, so_trong_vung > self.so_nguoi_toi_da)
+                           so_trong_vung, so_trong_vung > self.so_nguoi_toi_da, tat_ca)
 
     def _bo_box_trung(self, xyxy: np.ndarray, conf: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """suppress_contained tren cac box dat nguong chung; box diem thap khong duoc loai box diem cao."""

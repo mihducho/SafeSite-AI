@@ -65,7 +65,9 @@ MAC_DINH_DO_AN = {
                  "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "iou_cat_nhau": 0.3,
                  "chong_lap_phut": 5, "clip_truoc_giay": 5, "clip_sau_giay": 5, "luu_anh_ngay": 90, "so_nguoi_toi_da": 5,
                  "vung": None, "cao_nguoi_toi_thieu": 0.2, "mep_khung": 0.005, "cao_rong_thay_than": 1.5,
-                 "so_khung_hop_le_toi_thieu": 8, "phu_cua_so": 0.8, "xoa_ma_sau_giay": 10},
+                 "so_khung_hop_le_toi_thieu": 8, "phu_cua_so": 0.8, "xoa_ma_sau_giay": 10,
+                 "kiem_tra_lai_giay": 2.0, "iou_nghi_ngo": 0.1, "ty_le_sat_nhau": 0.1, "tach_ro_giay": 0.6,
+                 "cho_nguoi_lai_giay": 6.0, "mat_dau_giay": 1.0},
     "vi_pham": {"cua_so_ngay": 30, "dia_diem": "Phòng lab", "don_vi": "Ban chỉ huy công trường",
                 "telegram": {"bat": False, "chat_id_nhom": None, "so_lan_thu": 5}},
 }

@@ -209,6 +209,13 @@ giam_sat:
   so_khung_hop_le_toi_thieu: 8   # trong cua_so_giay (fps 5: toi da 16 khung); it hon = chua ro; tam, chinh tren buoi_B
   phu_cua_so: 0.8             # khung hop le phai trai tren it nhat phan nay cua cua so; tam, chinh tren buoi_B
   xoa_ma_sau_giay: 10         # khong thay ma nguoi qua bay nhieu giay thi xoa du lieu; tam, chinh tren buoi_B
+  # DA5a buoc 3 (chi dung khi nhan ten): gan danh tinh, chong nham khi hai nguoi lai gan nhau. Gia tri tam
+  kiem_tra_lai_giay: 2.0      # da co danh tinh: kiem tra lai khuon mat bay nhieu giay mot lan
+  iou_nghi_ngo: 0.1           # hai box IoU >= gia tri nay = doan nghi ngo: bo danh tinh, mu / ao ve chua ro
+  ty_le_sat_nhau: 0.1         # mot ma bien mat khi cach box nguoi khac <= ty le nay cua be ngang box hep hon = nghi ngo
+  tach_ro_giay: 0.6           # IoU < iou_nghi_ngo / 2 lien tuc bay nhieu giay = da tach ro, het nghi ngo
+  cho_nguoi_lai_giay: 6.0     # nguoi bien mat canh nguoi khac khong tro lai sau bay nhieu giay = da di, het nghi ngo
+  mat_dau_giay: 1.0           # ma mat qua bay nhieu giay roi hien lai: bat dau tu chua ro
 vi_pham:
   cua_so_ngay: 30
   dia_diem: "Phòng lab"

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from src.detection.detect import find_class_ids
+from src.giam_sat.nghi_ngo import iou
 from src.giam_sat.theo_doi import KetQuaKhung
 from src.ppe.compliance import assign_kwargs, assign_ppe, rules_from_config
 
@@ -39,15 +40,6 @@ class DoiTrangThai:
     trang_thai: str
 
 
-def iou(a, b) -> float:
-    w = min(a[2], b[2]) - max(a[0], b[0])
-    h = min(a[3], b[3]) - max(a[1], b[1])
-    if w <= 0 or h <= 0:
-        return 0.0
-    giao = float(w * h)
-    return giao / (float((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1])) - giao)
-
-
 class XetBaoHo:
     def __init__(self, settings: dict, names: dict):
         self.gs, self.ppe = settings["giam_sat"], settings["ppe"]
@@ -74,6 +66,15 @@ class XetBaoHo:
         for ma in [ma for ma, dl in self._nguoi.items() if giay - dl.thay_luc > self.gs["xoa_ma_sau_giay"]]:
             del self._nguoi[ma]
         return ra, doi
+
+    def dat_lai(self, cac_ma, giay: float) -> list[DoiTrangThai]:
+        """Quen het cac khung cu cua nhung ma nay, moi mon ve CHUA_RO (dau / cuoi doan nghi ngo, ma mat lau roi hien lai)."""
+        doi = []
+        for ma in sorted(set(cac_ma) & self._nguoi.keys()):
+            dl = self._nguoi[ma]
+            doi += [DoiTrangThai(giay, ma, ten, CHUA_RO) for ten, m in dl.mon.items() if m.trang_thai != CHUA_RO]
+            dl.mon = {ten: _Mon() for ten in dl.mon}
+        return doi
 
     def thay_duoc(self, mon: str, n, kq: KetQuaKhung) -> bool:
         """Khung nay co nhin duoc cho deo `mon` khong; khong thi "khong thay mon do" khong phai bang chung la thieu."""

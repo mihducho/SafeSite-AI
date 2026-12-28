@@ -1,9 +1,11 @@
-"""Chay thu giam sat phong lab (DA5a): theo doi nguoi, xet mu va ao. Chua nhan khuon mat, chua luu vi pham.
+"""Chay thu giam sat phong lab (DA5a): theo doi nguoi, xet mu va ao, gan ma cong nhan bang khuon mat. Chua luu vi pham.
 
   .venv\\Scripts\\python.exe scripts\\xem_giam_sat.py --nguon env                                   (camera Imou, GIAM_SAT_SOURCE trong .env)
   .venv\\Scripts\\python.exe scripts\\xem_giam_sat.py --nguon data\\lab_video\\buoi_B\\ten.mp4 --luu    (tep video, ghi ket qua)
 
---luu ghi vao runs\\giam_sat\\<gio>_<nguon>\\ (khong vao git): ket_qua.mp4 va doi_trang_thai.csv. Phim q: thoat.
+--nhan-ten: gan ma cong nhan (CN008) hoac "Chua ro". Doc mau khuon mat tu CSDL trong .env, CHI DOC; khong co tham so nay thi khong
+mo CSDL. --luu ghi vao runs\\giam_sat\\<gio>_<nguon>\\ (khong vao git): ket_qua.mp4, doi_trang_thai.csv va (khi
+--nhan-ten) doi_danh_tinh.csv. Phim q: thoat.
 Tep video: lay khung theo giam_sat.fps va thoi gian cua video, nen chay lai cho cung ket qua. Camera: luon lay khung moi nhat.
 URL camera va mat khau khong bao gio duoc in ra.
 """
@@ -64,20 +66,46 @@ def khung_tu_camera(doc: CameraReader, fps_xu_ly: float):
         yield nay - t0, moi[1]
 
 
-class GhiKetQua:
-    """ket_qua.mp4 (dung thoi gian: khung cham thi lap lai khung truoc) va doi_trang_thai.csv (ghi ngay tung dong)."""
+def doc_mau(settings: dict) -> dict:
+    """{ma cong nhan: vector mau} cua cong nhan dang lam, da dong y, du mau (dieu kien nhu o cong). Chi doc CSDL."""
+    from sqlalchemy import select, text
 
-    def __init__(self, thu_muc: Path, fps: float):
+    from app.config import load_app_config
+    from app.db import Database
+    from app.models import Worker
+    from app.services.nhan_dien import NhanDien
+    db = Database(load_app_config().database_url)
+    try:
+        with db.session() as s:
+            if db.engine.dialect.name in ("mysql", "mariadb"):
+                s.execute(text("SET TRANSACTION READ ONLY"))  # CSDL tu choi moi lenh ghi trong phien nay
+            mau = NhanDien(settings["face"]).gallery(s)
+            ma = dict(s.execute(select(Worker.id, Worker.code).where(Worker.id.in_(list(mau)))).all())
+    finally:
+        db.engine.dispose()
+    return {ma[i]: v for i, v in sorted(mau.items())}
+
+
+class GhiKetQua:
+    """ket_qua.mp4 (dung thoi gian: khung cham thi lap lai khung truoc) va cac CSV (ghi ngay tung dong)."""
+
+    def __init__(self, thu_muc: Path, fps: float, nhan_ten: bool = False):
         thu_muc.mkdir(parents=True)
         self.thu_muc, self.fps, self._video, self._so = thu_muc, fps, None, 0
         self._tep = open(thu_muc / "doi_trang_thai.csv", "w", newline="", encoding="utf-8-sig")
         self._csv = csv.writer(self._tep)
         self._csv.writerow(["giay", "ma_nguoi", "mon", "trang_thai"])
+        self._tep_ten = open(thu_muc / "doi_danh_tinh.csv", "w", newline="", encoding="utf-8-sig") if nhan_ten else None
+        if nhan_ten:
+            csv.writer(self._tep_ten).writerow(["giay", "ma_nguoi", "ma_cong_nhan", "ly_do"])
 
-    def ghi(self, giay: float, anh, doi) -> None:
+    def ghi(self, giay: float, anh, doi, doi_danh_tinh=()) -> None:
         for d in doi:
             self._csv.writerow([f"{d.giay:.2f}", d.ma, d.mon, d.trang_thai])
         self._tep.flush()
+        if self._tep_ten is not None:
+            csv.writer(self._tep_ten).writerows([f"{d.giay:.2f}", d.ma, d.danh_tinh or "", d.ly_do] for d in doi_danh_tinh)
+            self._tep_ten.flush()
         k = min(1.0, RONG_VIDEO / anh.shape[1])
         co = tuple(round(v * k) // 2 * 2 for v in anh.shape[1::-1])  # H.264 can so chan
         if self._video is None:
@@ -89,6 +117,8 @@ class GhiKetQua:
 
     def dong(self) -> None:
         self._tep.close()
+        if self._tep_ten is not None:
+            self._tep_ten.close()
         if self._video is not None:
             self._video.release()
 
@@ -98,13 +128,14 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Chạy thử giám sát phòng lab: theo dõi người, xét mũ và áo")
     ap.add_argument("--nguon", required=True, help="env (GIAM_SAT_SOURCE trong .env) | số webcam | tệp video")
     ap.add_argument("--luu", action="store_true", help="Ghi video kết quả và CSV các lần đổi trạng thái vào runs/giam_sat/")
+    ap.add_argument("--nhan-ten", action="store_true", help="Gắn mã công nhân bằng khuôn mặt (chỉ đọc CSDL trong .env)")
     ap.add_argument("--khong-hien", action="store_true", help="Không mở cửa sổ xem (dừng bằng Ctrl+C)")
     a = ap.parse_args()
     s = load_settings()
     fps = s["giam_sat"]["fps"]
 
     from src.giam_sat.theo_doi import TheoDoi
-    from src.giam_sat.trang_thai_nguoi import XetBaoHo
+    from src.giam_sat.quy_trinh import QuyTrinh
     from src.giam_sat.ve import ve
     nguon = cap = doc = ghi = None
     ms, cac_ma, dem_doi, bao_mat = [], set(), 0, False
@@ -116,27 +147,41 @@ def main() -> None:
         print("Đang nạp mô hình...", flush=True)
         theo_doi = TheoDoi(s)
         theo_doi.detector.warmup()
-        xet = XetBaoHo(s, theo_doi.detector.names)
+        nhan_ten = None
+        if a.nhan_ten:
+            from sqlalchemy.exc import SQLAlchemyError
+
+            from src.face.recognizers.factory import nguong_nhan_dang
+            from src.giam_sat.danh_tinh import tao_nhan_ten, tao_so_khop
+            try:
+                mau = doc_mau(s)
+            except SQLAlchemyError as e:  # khong in cau loi goc: co the chua dia chi, tai khoan CSDL
+                sys.exit(f"Lỗi: không đọc được mẫu khuôn mặt từ CSDL ({type(e).__name__}). MariaDB đã chạy chưa? "
+                         "Bỏ --nhan-ten để chạy không cần CSDL.")
+            if not mau:
+                sys.exit("Lỗi: CSDL chưa có công nhân nào đang làm, đã đồng ý và đủ mẫu khuôn mặt.")
+            print(f"Mẫu khuôn mặt: {', '.join(mau)}", flush=True)
+            nhan_ten = tao_nhan_ten(s, tao_so_khop(mau, *nguong_nhan_dang(s["face"])))
+        chay = QuyTrinh(s, theo_doi, nhan_ten)
         print(f"Đang mở {an_url(nguon)} ...", flush=True)
         if cap is None:
             doc = CameraReader(nguon, {**s["camera"], "rotate": 0}).start()
         if a.luu:
-            ghi = GhiKetQua(THU_MUC / f"{datetime.now():%Y%m%d_%H%M%S}_{src.label}", fps)
+            ghi = GhiKetQua(THU_MUC / f"{datetime.now():%Y%m%d_%H%M%S}_{src.label}", fps, a.nhan_ten)
         if not a.khong_hien:
             cv2.namedWindow(CUA_SO, cv2.WINDOW_NORMAL)
         for giay, khung in khung_tu_tep(cap, fps) if doc is None else khung_tu_camera(doc, fps):
             if khung is not None:
                 bao_mat = False
                 t = time.perf_counter()
-                kq = theo_doi(khung)
-                trang_thai, doi = xet.cap_nhat(kq, giay)
+                r = chay(khung, giay)
                 ms.append((time.perf_counter() - t) * 1000)
-                cac_ma.update(trang_thai)
-                dem_doi += len(doi)
+                cac_ma.update(r.trang_thai)
+                dem_doi += len(r.doi)
                 if ghi is not None or not a.khong_hien:
-                    anh = ve(khung, kq, trang_thai, theo_doi.vung, f"{giay:.1f} giây   {ms[-1]:.0f} ms")
+                    anh = ve(khung, r.kq, r.trang_thai, theo_doi.vung, f"{giay:.1f} giây   {ms[-1]:.0f} ms", r.danh_tinh)
                 if ghi is not None:
-                    ghi.ghi(giay, anh, doi)
+                    ghi.ghi(giay, anh, r.doi, r.doi_danh_tinh)
                 if not a.khong_hien:
                     if len(ms) == 1:
                         k = min(1.0, 1280 / anh.shape[1], 720 / anh.shape[0])

@@ -15,6 +15,7 @@ XAM = (130, 130, 130)
 DEN = (0, 0, 0)
 TEN_MON = {MU: "Mũ", AO: "Áo"}
 TEN_TRANG_THAI = {CHUA_RO: "chưa rõ", DU: "đủ", THIEU: "thiếu"}
+CHUA_RO_TEN = "Chưa rõ"
 PHONG_CHU = ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")  # deu co du dau tieng Viet
 
 
@@ -51,11 +52,14 @@ def mau_nguoi(trang_thai: dict[str, str]) -> tuple:
     return RED if THIEU in gia_tri else GREEN if gia_tri and all(v == DU for v in gia_tri) else XAM
 
 
-def nhan(ma: int, trang_thai: dict[str, str]) -> str:
-    return "  ".join([f"#{ma}", *(f"{TEN_MON.get(m, m)}: {TEN_TRANG_THAI[v]}" for m, v in trang_thai.items())])
+def nhan(ma: int, trang_thai: dict[str, str], ten: str | None = None) -> str:
+    dau = f"#{ma} {ten}" if ten else f"#{ma}"
+    return "  ".join([dau, *(f"{TEN_MON.get(m, m)}: {TEN_TRANG_THAI[v]}" for m, v in trang_thai.items())])
 
 
-def ve(khung: np.ndarray, kq: KetQuaKhung, trang_thai: dict[int, dict[str, str]], vung=None, dong: str = "") -> np.ndarray:
+def ve(khung: np.ndarray, kq: KetQuaKhung, trang_thai: dict[int, dict[str, str]], vung=None, dong: str = "",
+       danh_tinh: dict[int, str | None] | None = None) -> np.ndarray:
+    """danh_tinh: {ma: ma cong nhan hoac None = "Chưa rõ"}; None ca dict = khong hien danh tinh."""
     anh = khung.copy()
     cao, rong = anh.shape[:2]
     k = max(cao, rong) / 1280
@@ -66,7 +70,8 @@ def ve(khung: np.ndarray, kq: KetQuaKhung, trang_thai: dict[int, dict[str, str]]
         x1, y1, x2, y2 = (int(v) for v in n.xyxy)
         cv2.rectangle(anh, (x1, y1), (x2, y2), mau_nguoi(trang_thai[n.ma]), net)
     for n in kq.nguoi:  # nhan ve sau cung: khong bi khung cua nguoi khac de len
-        o = o_chu(nhan(n.ma, trang_thai[n.ma]), co, mau_nguoi(trang_thai[n.ma]))
+        ten = None if danh_tinh is None else danh_tinh.get(n.ma) or CHUA_RO_TEN
+        o = o_chu(nhan(n.ma, trang_thai[n.ma], ten), co, mau_nguoi(trang_thai[n.ma]))
         _dan(anh, o, int(n.xyxy[0]), int(n.xyxy[1]) - o.shape[0])
     if kq.dong_nguoi:
         dong = f"{dong}  ĐÔNG NGƯỜI: {kq.so_trong_vung} người, chỉ xét {len(kq.nguoi)}".strip()

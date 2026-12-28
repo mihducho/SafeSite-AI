@@ -198,13 +198,16 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Đăng xuất và `/stream/gate` đang phát cũng chỉ kiểm quyền lúc mở (đọc code, chưa thử).
 - Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket.
 
-### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ (xử lý ở DA5a bước 3)
+### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ (xử lý ở DA5a bước 4)
 
 - Chạy thử buoi_B 28/12/2026 (`docs/GIAM_SAT_PHONG_LAB.md`): báo thiếu áo ở giây 17,0–19,2 trong khi người đó vẫn mặc áo.
-- Phải xử lý trước khi gắn tên và lưu vi phạm.
+- Bước 3 (29/12/2026) chưa sửa: chạy lại vẫn báo oan ở đúng đoạn đó. Phải xử lý trước khi lưu vi phạm.
 
-### 19. Giám sát: mã người bị đổi khi hai người đi chéo (xử lý ở DA5a bước 3)
+### 19. Giám sát: mã người bị đổi khi hai người đi chéo: **đã xử lý ở DA5a bước 3 (29/12/2026)**
 
 - Cùng video: giây 98 `#2` thành mã mới `#6`; khoảng giây 107 `#1` và `#6` đổi cho nhau. IoU ngay trước và sau chỉ khoảng 0,22–0,24, dưới
   `iou_cat_nhau` = 0,3 nên không bắt được.
-- Phải xử lý trước khi gắn tên và lưu vi phạm: đổi mã sau khi gắn tên thì vi phạm bị ghi nhầm người.
+- **Đã làm:** bộ theo dõi vẫn có thể đổi mã, nhưng khi hai người lại gần nhau (`iou_nghi_ngo` = 0,1, hoặc một người biến mất sát người kia) thì cả hai
+  bỏ tên, mũ và áo về `CHUA_RO`, tách rõ rồi mới nhận lại bằng khuôn mặt. Chạy lại cùng video: không khung nào sai tên.
+- **Còn lại:** buoi_B đã dùng để thiết kế quy tắc nên không phải đánh giá độc lập; cần video mới (có ≥ 3 người, có người lạ, đứng sát nhau
+  lâu). Quy tắc chỉ chạy khi có nhận tên (`--nhan-ten`).
