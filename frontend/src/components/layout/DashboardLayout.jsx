@@ -1,16 +1,18 @@
 import { forwardRef, useCallback, useEffect, useState } from 'react'
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import { useQuery } from '@tanstack/react-query'
 import { Dropdown } from 'react-bootstrap'
 import {
-  Award, Building2, CalendarDays, CalendarRange, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo,
-  LogOut, MonitorPlay, PanelLeftClose, PanelLeftOpen, ScrollText, Settings2, UserCog, Users, UsersRound,
+  Award, Building2, CalendarDays, CalendarRange, Cctv, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo,
+  LogOut, MonitorPlay, PanelLeftClose, PanelLeftOpen, ScrollText, Settings2, TriangleAlert, UserCog, Users, UsersRound,
 } from 'lucide-react'
-import { selectUser, clearUser } from '../../store/authSlice.js'
-import { dangXuat, layViecCanXuLy } from '../../api/endpoints.js'
+import { selectUser } from '../../store/authSlice.js'
+import { layViecCanXuLy } from '../../api/endpoints.js'
+import { dangXuatMoiTab } from '../../lib/phien.js'
 import { Q, QUYEN_TRANG, coQuyen } from '../../lib/quyen.js'
 import DoiMatKhauModal from '../common/DoiMatKhauModal.jsx'
+import ThongBaoViPham from '../vipham/ThongBaoViPham.jsx'
 import { useWebConfig } from '../../hooks/useWebConfig.js'
 import { useGateStatus, useWsState } from '../../lib/events.js'
 import { dongHo } from '../../lib/format.js'
@@ -22,6 +24,10 @@ const NAV = [
   { group: 'Chính', items: [
     { to: '/', icon: LayoutDashboard, label: 'Tổng quan', end: true },
     { to: '/man-hinh-cong', icon: MonitorPlay, label: 'Màn hình cổng' },
+  ] },
+  { group: 'An toàn', items: [
+    { to: '/giam-sat', icon: Cctv, label: 'Giám sát' },
+    { to: '/vi-pham', icon: TriangleAlert, label: 'Vi phạm' },
   ] },
   { group: 'Quản lý', items: [
     { to: '/cong-nhan', icon: Users, label: 'Công nhân' },
@@ -101,7 +107,6 @@ export default function DashboardLayout() {
   const [doiMk, setDoiMk] = useState(false)
   const user = useSelector(selectUser)
   const nav = navCua(user)
-  const dispatch = useDispatch()
   const navigate = useNavigate()
   const location = useLocation()
   const [title, crumb] = pageTitle(location.pathname)
@@ -123,10 +128,9 @@ export default function DashboardLayout() {
   }
 
   const handleLogout = useCallback(async () => {
-    try { await dangXuat() } catch { /* bỏ qua lỗi mạng: vẫn xoá phiên phía giao diện */ }
-    dispatch(clearUser())
+    await dangXuatMoiTab()
     navigate('/login', { replace: true })
-  }, [dispatch, navigate])
+  }, [navigate])
 
   return (
     <div className={`app${collapsed ? ' collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
@@ -188,6 +192,7 @@ export default function DashboardLayout() {
           <Outlet />
         </main>
         {doiMk && <DoiMatKhauModal onClose={() => setDoiMk(false)} />}
+        <ThongBaoViPham />
       </div>
     </div>
   )

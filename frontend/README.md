@@ -2,7 +2,7 @@
 
 Giao diện web quản lý chấm công SafeGate: React 18 + Vite 6, react-router 6, react-bootstrap (Bootstrap 5),
 TanStack Query, axios. Mọi dữ liệu lấy từ backend FastAPI (thư mục gốc dự án) qua REST API, WebSocket `/ws/events` và
-luồng hình MJPEG `/stream/gate`. Giao diện Jinja2 cũ vẫn giữ làm dự phòng ở `/cu/`.
+luồng hình MJPEG `/stream/gate`, `/stream/giam-sat`. Giao diện Jinja2 cũ vẫn giữ làm dự phòng ở `/cu/`.
 
 ## Hai cách chạy
 
@@ -56,6 +56,8 @@ Biến màu, cỡ chữ và các thành phần dùng chung ở `src/styles/globa
 | `/cong-nhan`, `/cong-nhan/:id` | Danh sách công nhân; chi tiết: đồng ý, mẫu khuôn mặt (chụp từ camera cổng, tải ảnh lên), lịch sử, bảng công |
 | `/to-doi` | Tổ đội |
 | `/lich-su` | Lịch sử lượt kiểm tra (lọc, phân trang, ảnh, chi tiết lượt, đánh giá đúng / báo nhầm, chấm thủ công) |
+| `/giam-sat` | Giám sát phòng lab (DA5): hình trực tiếp có khung và tên, tình trạng, vi phạm hôm nay |
+| `/vi-pham`, `/vi-pham/:id` | Vi phạm (DA5): bộ lọc nằm trên địa chỉ trang, phân trang; chi tiết có ảnh, clip, thời gian từng món, các lần lặp |
 | `/bang-cong`, `/bang-cong-thang` | Bảng công ngày (chấm công thủ công, bắt buộc lý do) / tháng (xuất Excel) |
 | `/cau-hinh-ca` | Ca làm |
 | `/cau-hinh-cong` | Nguồn camera, góc xoay, khởi động lại cổng, xem trước, vẽ vùng kiểm tra |
@@ -72,11 +74,12 @@ src/
 ├── lib/format.js         # ngày dd/mm/yyyy, giờ 24 giờ theo giờ Việt Nam, ô giờ HH:MM
 ├── lib/labels.js         # nhãn + màu trạng thái (xanh = đạt/ghi công, đỏ = không đạt, vàng = không xác định)
 ├── lib/toast.js          # thông báo nhỏ dùng chung
+├── lib/phien.js          # đăng xuất ở mọi tab: các tab tự đóng WebSocket và luồng hình
 ├── hooks/useWebConfig.js # tham số từ settings.yaml qua /api/cau-hinh-web
 ├── components/           # khung quản lý (sidebar, thanh trên), logo, toast, hộp xác nhận, bảng + chi tiết lượt,
-│                         # chấm công thủ công, thành phần dùng chung (ui.jsx)
+│                         # chấm công thủ công, thành phần dùng chung (ui.jsx); vipham/: chi tiết và thông báo nổi vi phạm
 └── pages/                # từng trang
-tests/giao_dien.spec.js   # kiểm thử giao diện (Playwright)
+tests/*.spec.js           # kiểm thử giao diện (Playwright)
 ```
 
 ## Kiểm thử giao diện
@@ -87,9 +90,16 @@ Cần backend đang chạy (chế độ demo ở cổng 8000, hoặc đặt `SAF
 $env:SAFEGATE_PASSWORD = "<ADMIN_PASSWORD trong .env>"; npm run test:ui; Remove-Item Env:SAFEGATE_PASSWORD
 ```
 
+`phan_quyen`, `ho_so`, `giam_sat` cần 6 tài khoản demo: chạy backend trên CSDL có chữ `test` hoặc `demo`, cổng khác 8000 (cách chuẩn bị ở
+đầu từng tệp). `giam_sat` dùng dữ liệu vi phạm giả trong trình duyệt, không ghi vào CSDL.
+
+```powershell
+$env:SAFEGATE_URL = "http://127.0.0.1:8010"; $env:DEMO_PASSWORD = "<mật khẩu demo>"; npx playwright test giam_sat
+```
+
 ## Lưu ý
 
 - **Giọng đọc**: Web Speech API (giọng `vi`), ưu tiên giọng cài sẵn trong máy. Dùng **Microsoft Edge** (có giọng "Microsoft An").
   Trình duyệt chặn phát tiếng khi chưa bấm gì: bấm "Bật âm thanh" trên màn hình cổng. Không có giọng tiếng Việt thì phát tiếng bíp.
-- **Hình camera**: luôn qua backend `/stream/gate`, không mở thẳng URL DroidCam (chỉ nhận 1 kết nối). Khi gỡ khỏi trang, thẻ ảnh
+- **Hình camera**: luôn qua backend `/stream/gate`, `/stream/giam-sat`, không mở thẳng URL camera (DroidCam chỉ nhận 1 kết nối). Khi gỡ khỏi trang, thẻ ảnh
   được đổi sang ảnh trống để trình duyệt đóng luồng MJPEG (nếu không, chuyển trang vài lần sẽ hết 6 kết nối tới máy chủ).

@@ -25,8 +25,9 @@ from test_giam_sat import AO, CAO, CHUA_RO, DU, MU, RONG, THIEU, cai_dat, nguoi 
 
 from src.face.analyze import head_box  # noqa: E402
 from src.face.face_detector import Faces  # noqa: E402
+from src.face.match import MatchResult  # noqa: E402
 from src.giam_sat import minh_chung as mc  # noqa: E402
-from src.giam_sat.danh_tinh import GAN, MAT_DAU, MAU_THUAN, NGHI_NGO, TRUNG, DoiDanhTinh  # noqa: E402
+from src.giam_sat.danh_tinh import GAN, MAT_DAU, MAU_THUAN, NGHI_NGO, TRUNG, DoiDanhTinh, NhanTen  # noqa: E402
 from src.giam_sat.nghi_ngo import NghiNgo  # noqa: E402
 from src.giam_sat.quy_trinh import KetQua  # noqa: E402
 from src.giam_sat.su_kien import (CAP_NHAT, CHUA_RO_DO, DOI_DANH_TINH, DONG, DU_DO, DUNG, GIOI_HAN, GOP, LAP, MO, NOI_LAI,  # noqa: E402
@@ -302,6 +303,255 @@ class DanhTinhSuKienTest(SuKienCase):
         self.assertEqual(self.ql.so_bi_gioi_han, 2)
         self.chay(60, {k: THIEU_MU for k in range(1, 6)})  # het phut, van con thieu: duoc tao
         self.assertEqual((len(self.con()), self.ql.so_bi_gioi_han), (5, 0))
+
+
+class LapLaiTest(SuKienCase):
+    """Da dem 1 lan lap thi chi dem tiep khi da thay nguoi do DU mon do. Su kien that ngay 29/12: thao mu 1 lan, bi dem 3 lan."""
+
+    def lap_lan_dau(self):
+        """CN_A thieu mu, doi lai (dong su kien), thao lan hai (dem 1 lan lap)."""
+        self.gan(1, "CN_A", {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        self.chay(5, {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        self.dem(MU)
+
+    def dem(self, *mon):
+        """Van 1 su kien; cac mon da dem lap, theo thu tu."""
+        e = self.mot()
+        self.assertEqual([k for _, k in e.lap_mon], list(mon))
+        self.assertEqual((len(e.lap_lai), self.loai().count(LAP)), (len(mon),) * 2)
+
+    def test_chua_ro_giua_lan_lap_khong_dem_them(self):
+        self.lap_lan_dau()
+        for so_khung in (1, 3, 60):  # 60 khung = 12 giay, lau hon dong_sau_giay
+            for _ in range(so_khung):
+                self.khung({1: KHONG_RO})
+            self.chay(5, {1: THIEU_MU})
+        self.dem(MU)
+
+    def test_mat_dau_giua_lan_lap_khong_dem_them(self):
+        self.lap_lan_dau()
+        self.chay(2, {})
+        self.chay(5, {1: THIEU_MU})
+        self.dem(MU)
+
+    def test_doi_ma_giua_lan_lap_khong_dem_them(self):
+        self.lap_lan_dau()
+        self.khung({2: THIEU_MU}, doi=[(1, None, TRUNG), (2, "CN_A", GAN)])
+        self.chay(5, {2: THIEU_MU})
+        self.dem(MU)
+
+    def test_doan_nghi_ngo_giua_lan_lap_khong_dem_them(self):
+        self.lap_lan_dau()
+        self.khung({1: KHONG_RO}, doi=[(1, None, NGHI_NGO)], nghi={1}, xoa={1})
+        self.chay(2, {1: DU_CA}, nghi={1})  # luc nghi ngo, DU co the la cua nguoi khac: khong tinh
+        self.khung({1: KHONG_RO}, xoa={1})
+        self.gan(1, "CN_A", {1: THIEU_MU})
+        self.chay(5, {1: THIEU_MU})
+        self.dem(MU)
+
+    def test_nguoi_chua_ro_ten_cung_theo_quy_tac_nay(self):
+        self.chay(5, {1: THIEU_MU})
+        self.chay(1, {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        self.khung({1: KHONG_RO})
+        self.chay(5, {1: THIEU_MU})
+        self.dem(MU)
+
+    def test_thao_3_lan_that_co_doi_lai_van_dem_3(self):
+        self.gan(1, "CN_A", {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        for i in range(3):
+            self.chay(1, {1: DU_CA})
+            self.khung({1: KHONG_RO})
+            self.chay(4, {1: THIEU_MU})
+            self.khung({1: KHONG_RO})
+            self.chay(4, {1: THIEU_MU})
+            self.dem(*[MU] * (i + 1))
+
+    def test_doi_lai_o_ma_cu_roi_thao_o_ma_moi_van_dem(self):
+        self.lap_lan_dau()
+        self.chay(1, {1: DU_CA})
+        self.khung({2: THIEU_MU}, doi=[(1, None, TRUNG), (2, "CN_A", GAN)])
+        self.chay(5, {2: THIEU_MU})
+        self.dem(MU, MU)
+
+    def test_mu_va_ao_dem_rieng(self):
+        self.gan(1, "CN_A", {1: DU_CA})
+        self.chay(5, {1: tt(THIEU, THIEU)})
+        self.chay(1, {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        self.dem(MU)
+        self.chay(5, {1: tt(THIEU, THIEU)})
+        self.dem(MU, AO)
+        self.chay(1, {1: THIEU_MU})  # mac lai ao, mu van thieu
+        self.khung({1: tt(CHUA_RO, DU)})
+        self.chay(5, {1: tt(THIEU, THIEU)})
+        self.dem(MU, AO, AO)
+
+    def test_gop_giu_trang_thai_dang_lap(self):
+        """Dang lap thi mat ten, mo su kien chua ro, nhan lai ten nen gop: van la lan lap da dem."""
+        self.lap_lan_dau()
+        self.khung({1: KHONG_RO}, doi=[(1, None, NGHI_NGO)], nghi={1}, xoa={1})
+        self.khung({1: KHONG_RO}, xoa={1})
+        self.chay(5, {1: THIEU_MU})
+        self.gan(1, "CN_A", {1: THIEU_MU})
+        self.assertEqual(self.loai().count(GOP), 1)
+        self.dem(MU)
+        self.chay(1, {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        self.dem(MU, MU)
+
+    def test_gop_giu_trang_thai_cua_su_kien_bi_gop(self):
+        """Lan lap da dem o su kien chua ro (2); gop vao su kien 1 roi thi khong dem lai lan do."""
+        self.gan(1, "CN_A", {1: DU_CA})
+        self.chay(5, {1: THIEU_MU})
+        self.chay(1, {1: DU_CA})
+        self.khung({}, doi=[(1, None, MAT_DAU)])
+        self.chay(5, {2: tt(THIEU, THIEU)})
+        self.chay(12, {2: tt(DU, CHUA_RO)})           # ao chua ro qua 10 giay: su kien 2 dong
+        self.chay(5, {2: tt(THIEU, CHUA_RO)})         # lap mu, dem o su kien 2
+        self.chay(5, {2: tt(CHUA_RO, THIEU)})         # ao thieu lai: noi lai su kien 2
+        self.gan(2, "CN_A", {2: tt(CHUA_RO, THIEU)})
+        self.assertEqual((self.loai().count(NOI_LAI), self.loai().count(GOP)), (1, 1))
+        self.dem(MU)
+        self.khung({2: tt(CHUA_RO, DU)})
+        self.assertFalse(self.mot().dang_mo)
+        self.chay(5, {2: THIEU_MU})
+        self.dem(MU)
+        self.chay(1, {2: DU_CA})
+        self.chay(5, {2: THIEU_MU})
+        self.dem(MU, MU)
+
+    def test_gop_giu_lan_thay_du_muon_hon(self):
+        """Doi mu lai sau lan lap da dem, hai su kien gop, roi lai thieu mu: la lan lap moi, du DU thay o su kien nao trong hai su kien."""
+        for du_o in (1, 2):
+            with self.subTest(du_o_su_kien=du_o):
+                self.dung()
+                self.gan(1, "CN_A", {1: DU_CA})
+                self.chay(5, {1: tt(THIEU, THIEU)})
+                self.chay(1, {1: DU_CA})
+                self.chay(5, {1: THIEU_MU})
+                if du_o == 1:
+                    self.chay(1, {1: DU_CA})
+                self.khung({}, doi=[(1, None, MAT_DAU)])
+                self.chay(5, {2: tt(CHUA_RO, THIEU)})  # ma 2 chua co ten: su kien 2 thieu ao
+                if du_o == 2:
+                    self.chay(1, {2: tt(DU, THIEU)})
+                self.gan(2, "CN_A", {2: tt(CHUA_RO, THIEU)})
+                self.assertEqual(self.loai().count(GOP), 1)
+                self.khung({2: tt(CHUA_RO, DU)})
+                self.dem(MU)
+                self.chay(5, {2: THIEU_MU})
+                self.dem(MU, MU)
+
+    def test_gop_hai_su_kien_da_dem_cung_mot_lan_thao(self):
+        """Ma 2 dang mang ten CN_A: lan thao mu duoc dem o su kien cua CN_A. Ma 2 mat ten: chinh lan thao do lai duoc dem o su kien chua ro
+        cua ma 2. Gop hai su kien thi chi con 1 lan; co doi lai o giua thi van la 2 lan."""
+        for giay_mang_ten, doi_lai in ((3.2, False), (8, False), (3.2, True)):
+            with self.subTest(giay_mang_ten=giay_mang_ten, doi_lai=doi_lai):
+                self.dung()
+                self.chay(5, {2: tt(THIEU, THIEU)})
+                self.chay(12, {2: tt(DU, CHUA_RO)})  # ao chua ro qua 10 giay: su kien 1 (chua ro ten) dong
+                self.gan(1, "CN_A", {1: DU_CA, 2: KHONG_RO})
+                self.chay(5, {1: THIEU_MU, 2: KHONG_RO})
+                self.chay(1, {1: DU_CA, 2: KHONG_RO})  # su kien 2 (CN_A) dong
+                self.khung({2: KHONG_RO}, doi=[(1, None, MAT_DAU), (2, "CN_A", GAN)])
+                luc = [self.giay + 3]
+                self.chay(giay_mang_ten, {2: tt(THIEU, CHUA_RO)})
+                self.khung({2: tt(DU if doi_lai else THIEU, CHUA_RO)}, doi=[(2, None, MAU_THUAN)])
+                if doi_lai:
+                    luc.append(self.giay + 3)
+                self.chay(4, {2: tt(THIEU, CHUA_RO)})
+                self.chay(4, {2: tt(CHUA_RO, THIEU)})  # ao thieu lai: noi lai su kien 1
+                self.gan(2, "CN_A", {2: tt(CHUA_RO, THIEU)})
+                self.assertEqual([self.loai().count(k) for k in (LAP, NOI_LAI, GOP)], [2, 1, 1])
+                np.testing.assert_allclose(self.mot().lap_lai, luc)
+                self.assertEqual({k for _, k in self.mot().lap_mon}, {MU})
+
+
+class HaiMaMotSuKienTest(SuKienCase):
+    """Hai ma cung tro toi mot su kien: ma 1 tung bi nhan nham la CN_A (tro qua khoa), ma 2 la CN_A that (tro qua ten). Ten do NhanTen that
+    sinh ra. Loi thay khi kiem tra doc lap 29/12: ma 2 DU, ma 1 THIEU cung luc thi moi khung dem them mot lan lap."""
+
+    def dung(self, **gs):
+        super().dung(**gs)
+        self.nt, self.ten, self.cuoi = NhanTen(cai_dat(**{**SK, **gs}), None, None, None, None), [], {}
+        self.nt.mat_cua = lambda *a: None  # khong tim mat tren anh: ket qua so khop dua thang vao _quan_sat
+
+    def nhin(self, trang_thai: dict, *mat, nghi=(), xoa=()):
+        """mat [(ma, cong nhan ma khuon mat o khung nay khop)]."""
+        moi = {m for m in trang_thai if self.giay - self.cuoi.get(m, -9) > SK["mat_dau_giay"]}  # nhu TheoDoiNghiNgo
+        self.cuoi.update(dict.fromkeys(trang_thai, self.giay))
+        nn = NghiNgo(frozenset(nghi), frozenset(xoa) | moi)
+        doi = self.nt.cap_nhat(None, SimpleNamespace(nguoi=[SimpleNamespace(ma=m) for m in trang_thai]), self.giay, nn)[1]
+        for ma, ai in mat:
+            self.nt._quan_sat(ma, MatchResult(ai, 0.6), self.giay, doi)
+        doi = [(d.ma, d.danh_tinh, d.ly_do) for d in doi]
+        self.ten += doi
+        self.khung(trang_thai, doi=doi, nghi=nn.dang_nghi, xoa=nn.xoa)
+
+    def toi(self, giay: float, trang_thai: dict):
+        while self.giay < giay - 1e-6:
+            self.nhin(trang_thai)
+
+    def hai_ma(self, ly_do: str):
+        """Giay 0-10 ma 1 mang ten CN_A, thieu mu; doi lai thi su kien dong. Giay 18 ma 2 (du do) vao hinh. Giay 22 ma 1 mat ten vi ly_do.
+        Giay 25 ma 2 duoc gan CN_A, con ma 1 thieu mu toi giay 60."""
+        self.dung()
+        ca_hai, ma_1_thieu = {1: DU_CA, 2: DU_CA}, {1: THIEU_MU, 2: DU_CA}
+        for _ in range(3):
+            self.nhin({1: THIEU_MU}, (1, "CN_A"))
+        self.toi(10, {1: THIEU_MU})
+        self.toi(18, {1: DU_CA})
+        self.toi(21.6, ca_hai)
+        for ai in ("CN_A", "CN_A", "CN_B"):
+            self.nhin(ca_hai, (2, "CN_A") if ly_do == TRUNG else (1, ai))
+        self.toi(24.6, ca_hai)
+        for trang_thai in (ca_hai, ca_hai, ma_1_thieu):
+            self.nhin(trang_thai, (2, "CN_A"))
+        self.toi(60, ma_1_thieu)
+        self.assertEqual(self.ten, [(1, "CN_A", GAN), (1, None, ly_do), *[(2, None, TRUNG)] * (ly_do == TRUNG), (2, "CN_A", GAN)])
+
+    def test_ma_nay_du_ma_kia_thieu_chi_dem_1_lan(self):
+        for ly_do in (TRUNG, MAU_THUAN):
+            with self.subTest(ly_do=ly_do):
+                self.hai_ma(ly_do)
+                e = self.mot()
+                self.assertEqual((self.loai().count(LAP), e.lap_mon[:3]), (1, [(28.0, MU)]))
+                self.toi(80, {1: THIEU_MU, 2: THIEU_MU})  # CN_A that thao mu: dem dung them 1 lan
+                self.assertEqual((self.loai(), e.lap_mon), ([MO, DONG, LAP, LAP], [(28.0, MU), (63.0, MU)]))
+
+    def test_hai_lan_lap_cung_mon_khong_cach_nhau_duoi_xac_nhan_thieu_giay(self):
+        """40 kich ban ngau nhien co dinh, moi kich ban 2 phut: 3 ma doi trang thai, ra vao khung hinh, nhan nham mat, co doan nghi ngo."""
+        def doan(gia_tri, giay):  # moi khung mot gia tri, giu nguyen tung doan dai ngan khac nhau
+            ra = []
+            while len(ra) < 600:
+                ra += [gia_tri[g.integers(len(gia_tri))]] * round(5 * g.choice(giay))
+            return ra
+
+        so_cap, ds = 0, (1, 2, 3)
+        for hat in range(40):
+            self.dung()
+            g = np.random.default_rng(hat)
+            mu = {m: doan([DU, THIEU, THIEU, CHUA_RO], [0.2, 1, 4, 8]) for m in ds}
+            ao = {m: doan([DU, THIEU, CHUA_RO], [0.2, 1, 4, 12]) for m in ds}
+            hien = {m: doan([True, True, True, False], [1, 5, 20]) for m in ds}
+            ai = {m: doan(["CN_A", "CN_A", "CN_B", None], [1, 5, 10]) for m in ds}
+            nghi, truoc = doan([(), (), (), (1, 2), (2, 3)], [1, 3, 10]), set()
+            for i in range(600):
+                x = {m: tt(mu[m][i], ao[m][i]) for m in ds if hien[m][i]}
+                nay = set(nghi[i]) & x.keys()
+                mat = [(m, ai[m][i]) for m in x if m not in nay and ai[m][i]]
+                self.nhin(x, *[mat[i % len(mat)]] if mat else [], nghi=nay, xoa=(nay ^ truoc) & x.keys())
+                truoc = nay
+            for e in {d.su_kien.so: d.su_kien for d in self.doi if d.su_kien}.values():
+                for mon in (MU, AO):
+                    cach = np.diff([t for t, k in e.lap_mon if k == mon])
+                    so_cap += len(cach)
+                    self.assertGreaterEqual(min(cach, default=9), SK["xac_nhan_thieu_giay"] - 1e-6, (hat, e.so, mon))
+        self.assertGreater(so_cap, 10)  # phai co nhieu cap lan lap thi kich ban moi co nghia
 
 
 class QuyTrinhThatTest(DanhTinhCase):

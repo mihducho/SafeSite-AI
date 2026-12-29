@@ -18,7 +18,9 @@ export default function ToastHost() {
         return (
           <div key={t.id} className={`toast-item ${t.type}`} role="alert">
             <Icon size={17} strokeWidth={1.5} />
-            <p>{t.message}</p>
+            {t.khiBam
+              ? <button type="button" className="toast-item__mo" onClick={() => { removeToast(t.id); t.khiBam() }}>{t.message}</button>
+              : <p>{t.message}</p>}
             <button onClick={() => removeToast(t.id)} aria-label="Đóng"><X size={15} strokeWidth={1.5} /></button>
           </div>
         )

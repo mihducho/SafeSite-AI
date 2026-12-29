@@ -5,7 +5,8 @@
 
 Khoi dong (lifespan): CSDL phai o phien ban Alembic moi nhat (head), khac thi KHONG khoi dong va bao "can chay alembic
 upgrade head (nho sao luu truoc)" (app/phien_ban_csdl.py; CSDL SQLite trong bo nho cua test: create_all nhu cu) -> lay event loop
-cho Broadcaster -> bat cong (GateService, thread nen) -> theo doi trang thai cong -> tac vu nen danh dau "thieu gio ra"
+cho Broadcaster -> bat cong (GateService, thread nen) -> theo doi trang thai cong, giam sat, kiem lai tai khoan cua cac ket noi
+dang mo (app/ket_noi.py) -> tac vu nen danh dau "thieu gio ra"
 (luc khoi dong roi moi attendance.quet_thieu_gio_ra_phut phut). Tat ung dung: dung vong lap cong va camera.
 create_app(start_gate=False): khong bat cong (test, hoac GATE_ENABLED=0 trong .env).
 Giam sat phong lab (app/giam_sat_service.py) mac dinh tat. Du giam sat bat hay tat, luc khoi dong va moi ngay mot lan ung dung xoa anh, clip vi
@@ -33,6 +34,7 @@ from app.db import Database, utcnow
 from app.events import Broadcaster
 from app.gate_service import GateService
 from app.giam_sat_service import GiamSatService
+from app.ket_noi import SoKetNoi
 from app.models import User
 from app.phien_ban_csdl import kiem_tra_phien_ban
 from app.routers import api, frontend, giam_sat, ho_so, pages, stream, ws
@@ -100,7 +102,8 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     gate = GateService(cfg, db, nhan_dien, events, settings["paths"]["check_images"], gate_models, reader_factory)
     run_gate = cfg.gate_enabled if start_gate is None else start_gate
     thu_muc_giam_sat = Path(settings["paths"].get("giam_sat") or project_path("data/giam_sat"))
-    dich_vu_giam_sat = GiamSatService(cfg, db, nhan_dien, thu_muc_giam_sat, gate, giam_sat_models, giam_sat_reader)
+    dich_vu_giam_sat = GiamSatService(cfg, db, nhan_dien, thu_muc_giam_sat, gate, giam_sat_models, giam_sat_reader, events)
+    ket_noi = SoKetNoi(db)
     run_giam_sat = dich_vu_giam_sat.bat if start_giam_sat is None else start_giam_sat
 
     def quet_thieu_gio_ra() -> int:
@@ -171,9 +174,8 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
             gate.start()
         if run_giam_sat:
             dich_vu_giam_sat.start()
-        watcher = asyncio.create_task(ws.watch_gate_status(gate, events))
-        quet = asyncio.create_task(quet_dinh_ky())
-        don = asyncio.create_task(don_hang_ngay(hom_nay()))
+        viec_nen = [asyncio.create_task(v) for v in (ws.watch_gate_status(gate, events), ws.theo_doi_giam_sat(dich_vu_giam_sat, events),
+                                                     ket_noi.chay(), quet_dinh_ky(), don_hang_ngay(hom_nay()))]
 
         def on_exit():  # Ctrl+C: dung cong + camera ngay, ket thuc luong hinh va WebSocket de uvicorn tat duoc
             app.state.shutting_down.set()
@@ -184,9 +186,8 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
             yield
         finally:
             restore()
-            watcher.cancel()
-            quet.cancel()
-            don.cancel()
+            for v in viec_nen:
+                v.cancel()
             await run_in_threadpool(gate.stop)
             await run_in_threadpool(dich_vu_giam_sat.stop)
 
@@ -197,7 +198,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     app.state.cfg, app.state.settings, app.state.db = cfg, settings, db
     app.state.nhan_dien, app.state.dang_ky, app.state.events, app.state.gate = nhan_dien, dang_ky, events, gate
     app.state.image_dir = settings["paths"]["check_images"]
-    app.state.giam_sat, app.state.thu_muc_giam_sat = dich_vu_giam_sat, thu_muc_giam_sat
+    app.state.giam_sat, app.state.thu_muc_giam_sat, app.state.ket_noi = dich_vu_giam_sat, thu_muc_giam_sat, ket_noi
     app.state.shutting_down = asyncio.Event()  # dat khi Ctrl+C: luong hinh, WebSocket tu ket thuc
 
     @app.exception_handler(LoginRequired)
@@ -216,7 +217,8 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _conflict(request: Request, exc: IntegrityError):
         return JSONResponse({"detail": "Dữ liệu bị trùng hoặc tham chiếu không hợp lệ"}, status_code=409)
 
-    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, ws.router, stream.router):
+    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, ws.router, stream.router,
+              stream.giam_sat_router):
         app.include_router(r)
     # Bootstrap, CSS, JavaScript cua giao dien cu: phuc vu tu may (khong CDN), khong can dang nhap (trang /cu/login dung)
     app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")

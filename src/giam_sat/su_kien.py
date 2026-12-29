@@ -5,6 +5,7 @@ THIEU cua buoc 2 moi la "nghi thieu"; keo dai them xac_nhan_thieu_giay moi thanh
 Su kien di theo CHU: ten cong nhan, hoac (ma theo doi, doi cua ma) khi chua co ten. Moi lan ma co the da sang nguoi khac (doan nghi
 ngo, mat dau, danh tinh doi) thi ma sang "doi" moi, nen du lieu cua nguoi moi khong bao gio vao su kien cu.
 """
+import math
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -41,8 +42,8 @@ class SuKien:
     ket_thuc: float | None = None
     ly_do_dong: str | None = None
     so_lan_noi_lai: int = 0
-    lap_lai: list[float] = field(default_factory=list)  # lan thieu lai trong chong_lap_phut, khong tao su kien moi
-    lap_mon: list[tuple[float, str]] = field(default_factory=list)  # nhu lap_lai, kem mon thieu cua lan do
+    lap: list[tuple[float, str, float]] = field(default_factory=list)  # thieu lai trong chong_lap_phut: (luc, mon, lan DU truoc do)
+    du_luc: dict[str, float] = field(default_factory=dict)  # {mon: lan gan nhat thay DU, o bat ky ma nao cua su kien}
 
     @property
     def dang_mo(self) -> bool:
@@ -51,6 +52,22 @@ class SuKien:
     @property
     def bat_dau(self) -> float:
         return min(m.bat_dau for m in self.mon.values())
+
+    @property
+    def lap_mon(self) -> list[tuple[float, str]]:
+        return [(t, k) for t, k, _ in self.lap]
+
+    @property
+    def lap_lai(self) -> list[float]:
+        return [t for t, *_ in self.lap]
+
+    def dem_lap(self, giay: float, mon: str, du: float) -> bool:
+        """Da dem mot lan lap thi chi dem tiep khi lan DU truoc doan thieu nay (du; -inf: khong biet) nam SAU lan lap truoc."""
+        truoc = [t for t, k, _ in self.lap if k == mon]
+        if truoc and du <= truoc[-1]:
+            return False
+        self.lap.append((giay, mon, du))
+        return True
 
     def du_lieu(self) -> dict:
         """Ten truong theo bang su_kien_vi_pham (DE_TAI_DO_AN.md muc 7). Thoi gian: giay cua nguon hinh."""
@@ -85,7 +102,6 @@ class _Ma:
     ten: str | None = None
     diem: float | None = None
     thieu_tu: dict[str, float] = field(default_factory=dict)
-    da_bao_lap: set = field(default_factory=set)
     bi_gioi_han: bool = False
 
 
@@ -200,8 +216,10 @@ class QuanLySuKien:
             giu.ket_thuc = giu.ly_do_dong = None
         giu.khoa |= bo.khoa
         giu.ma_theo_doi += [x for x in bo.ma_theo_doi if x not in giu.ma_theo_doi]
-        giu.lap_lai = sorted(giu.lap_lai + bo.lap_lai)
-        giu.lap_mon = sorted(giu.lap_mon + bo.lap_mon)
+        lap, giu.lap = sorted(giu.lap + bo.lap), []
+        for x in lap:  # mot lan thao co the da dem o ca hai su kien: ap lai quy tac cho danh sach chung
+            giu.dem_lap(*x)
+        giu.du_luc = {k: max(x.du_luc[k] for x in (giu, bo) if k in x.du_luc) for k in giu.du_luc | bo.du_luc}
         giu.so_lan_noi_lai += bo.so_lan_noi_lai
         self._sk.remove(bo)
         ra += [ThayDoi(giay, GOP, bo, ma, giu.so), ThayDoi(giay, CAP_NHAT, giu, ma)]
@@ -219,16 +237,18 @@ class QuanLySuKien:
 
     def _xet_nguoi(self, ma: int, tt: dict[str, str], giay: float, ra: list) -> None:
         m = self._ma[ma]
+        cua = self._cua(ma)
         for mon, v in tt.items():
             if v == THIEU:
                 m.thieu_tu.setdefault(mon, giay)
-            else:
-                m.thieu_tu.pop(mon, None)
-                m.da_bao_lap.discard(mon)
+                continue
+            m.thieu_tu.pop(mon, None)
+            if v == DU:  # CHUA_RO khong phai la da doi / mac lai
+                for e in cua:
+                    e.du_luc[mon] = giay
         if not m.thieu_tu and m.bi_gioi_han:
             m.bi_gioi_han = False
         chac = [k for k, t in m.thieu_tu.items() if giay - t >= self.gs["xac_nhan_thieu_giay"] - SAI_SO]
-        cua = self._cua(ma)
         e = next((e for e in cua if e.dang_mo), None)
         if e is not None:
             self._nuoi(e, ma, tt, chac, giay, ra)
@@ -281,10 +301,9 @@ class QuanLySuKien:
             return
         if all(cu.values()):  # da doi / mac lai roi lai thieu trong chong_lap_phut
             for k in chac:
-                if k not in m.da_bao_lap:
-                    m.da_bao_lap.add(k)
-                    cu[k].lap_lai.append(giay)
-                    cu[k].lap_mon.append((giay, k))
+                # DU gan nhat khong nam truoc doan thieu: ma khac cua su kien nay dang DU, khong phai nguoi nay vua doi / mac lai
+                du = cu[k].du_luc.get(k, math.inf)
+                if cu[k].dem_lap(giay, k, du if du < m.thieu_tu[k] else -math.inf):
                     ra.append(ThayDoi(giay, LAP, cu[k], ma, mon=k))
             return
         if m.ten is None:

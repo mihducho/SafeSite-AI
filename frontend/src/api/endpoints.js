@@ -136,6 +136,14 @@ export const capNhatCauHinhCong = (body) => client.patch('/cong', body).then(dat
 export const layTrangThaiCong = () => client.get('/cong/trang-thai').then(data)
 export const khoiDongLaiCong = () => client.post('/cong/khoi-dong-lai').then(data)
 
+// ─── GIÁM SÁT PHÒNG LAB, VI PHẠM (DA5, chỉ đọc) ───────────────────────────────
+/** -> { trang_thai: tat | dang_khoi_dong | dang_chay | loi, mat_camera, van_de: [mã], khung_giay, so_nguoi, ... } */
+export const layTrangThaiGiamSat = () => client.get('/giam-sat/trang-thai').then(data)
+/** params: { ngay, trang_thai, cong_nhan_id, danh_tinh, mon, trang, so_dong } -> { tong, trang, so_trang, ds } (tổ trưởng: tổ mình) */
+export const layDanhSachViPham = (params = {}) => client.get('/vi-pham', { params }).then(data)
+/** Như ds[i], thêm { mon: { <món>: { bat_dau_luc, ket_thuc_luc } }, lap_lai: [{ luc, mon }] } */
+export const layChiTietViPham = (id) => client.get(`/vi-pham/${id}`).then(data)
+
 // ─── TÀI KHOẢN, NHẬT KÝ HỆ THỐNG (chỉ quản trị) ───────────────────────────────
 export const layDanhSachTaiKhoan = () => client.get('/tai-khoan').then(data)
 /** { username, full_name, vai_tro, team_id?, telegram_chat_id? } -> { tai_khoan, mat_khau_tam } (mật khẩu tạm 1 lần) */
@@ -150,6 +158,7 @@ export const layNhatKyHeThong = (params = {}) => client.get('/nhat-ky-he-thong',
 
 // ─── ĐƯỜNG DẪN ẢNH / LUỒNG HÌNH (dùng làm src của <img>) ───────────────────────
 export const STREAM_URL = '/stream/gate'      // luồng hình qua backend, KHÔNG mở thẳng URL DroidCam (chỉ 1 kết nối)
+export const STREAM_GIAM_SAT_URL = '/stream/giam-sat'   // camera phòng lab: máy chủ vẽ sẵn khung, tên, món thiếu
 export const getUrlAnhMauMat = (sampleId) => `/api/mau-mat/${sampleId}/anh`
 export const getUrlAnhLuot = (luotId) => `/api/luot/${luotId}/anh`
 export const getUrlAnhHienTai = () => `/api/cong/anh-hien-tai?t=${Date.now()}`

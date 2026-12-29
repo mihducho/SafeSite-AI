@@ -1,6 +1,6 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 5 (28–29/12/2026). Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Chưa có trang web để xem; mới có API chỉ đọc.
+DA5a bước 2 đến 6 (28–29/12/2026). Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm; vi phạm mới chỉ để xem, chưa xác minh được.
 
 ## Luồng xử lý
 
@@ -88,6 +88,9 @@ Chỉ chạy khi có `--su-kien` (cần kèm `--nhan-ten`).
 **Chống lặp** (`chong_lap_phut`, tính từ lúc món đó hết thiếu)
 
 - Cùng người, cùng món, đã đội hoặc mặc lại rồi lại thiếu: không tạo sự kiện mới, chỉ ghi vào sự kiện cũ: thời điểm ở `lap_lai_giay`, thời điểm kèm **đúng món thiếu của lần đó** ở `lap_lai` (ví dụ sự kiện thiếu mũ và áo, sau đó chỉ tháo mũ thì lần lặp chỉ ghi mũ). Vẫn còn thiếu khi hết thời gian chống lặp thì tạo sự kiện mới.
+- **Một lần lặp chỉ đếm một lần:** đã đếm một lần lặp của một món thì chỉ đếm lần tiếp theo khi lần thấy `DU` gần nhất nằm **sau** lần lặp trước và **trước** lúc bắt đầu đoạn thiếu hiện tại. `CHUA_RO`, mất dấu, đoạn nghi ngờ, đổi mã đều không tạo lần đếm mới. Nhờ vậy hai lần lặp của cùng sự kiện, cùng món luôn cách nhau hơn `xac_nhan_thieu_giay`.
+  - Lần thấy `DU` gần nhất (`du_luc`) lưu theo sự kiện và món, không theo mã, vì hai mã có thể cùng trỏ tới một sự kiện: một mã từng mang tên đó, một mã đang mang tên đó. Mã này `DU` trong lúc mã kia `THIEU` thì không có nghĩa là người đó vừa đội lại.
+  - Gộp sự kiện: giữ lần `DU` muộn hơn, và lọc lại danh sách lần lặp chung theo đúng quy tắc trên, vì một lần tháo có thể đã được đếm ở cả hai sự kiện.
 - Vi phạm bị gián đoạn (mất dấu, chưa rõ): nối lại sự kiện cũ.
 - Sự kiện `chua_ro` được nhận ra là người đang có sự kiện mở, hoặc vừa đóng cùng món: gộp vào sự kiện có trước, xoá tệp của sự kiện sau.
 - `chua_ro` tính theo mã theo dõi, tối đa `gioi_han_chua_ro_moi_phut` sự kiện mỗi phút cho cả camera. Phần vượt được in ra và đếm ở cuối.
@@ -141,6 +144,39 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 - Sự kiện bị gộp: xoá dòng và tệp của sự kiện sau, ghi vào `chi_tiet.da_gop` của sự kiện được giữ.
 - `chi_tiet.moc_luc` là giờ thực của giây 0, dùng để đổi các mốc giây trong `chi_tiet` ra giờ.
 
+**Trang Giám sát (`/giam-sat`)**
+
+- Hình trực tiếp `/stream/giam-sat`: khung xanh, đỏ, xám, tên hoặc "Chưa rõ", món thiếu; rộng tối đa 1280. Vẽ và nén ở luồng của người xem, không nằm trong vòng xử lý của giám sát. Không có ai xem thì không vẽ; nhiều người xem dùng chung một ảnh đã nén.
+- Giám sát tắt, đang khởi động, mất camera, lỗi: hình đổi thành ảnh thông báo. Mất kết nối tới máy chủ thì trang gỡ hình, có lại thì tự mở luồng mới.
+- Tình trạng bằng câu tiếng Việt, khung/giây, số người, vi phạm hôm nay (tự cập nhật). Dưới 3 khung/giây thì trang cảnh báo.
+
+**Trang Vi phạm (`/vi-pham`)**
+
+- Bảng có bộ lọc nằm trên địa chỉ trang. `/vi-pham/<số>` mở thẳng một vi phạm: ảnh, clip, thời gian từng món, các lần lặp. Clip chỉ tải khi chọn xem; đóng chi tiết thì dừng tải.
+- Không có ảnh hoặc clip thì trang nêu lý do: đã xoá theo thời hạn, đang ghi (sự kiện mới lưu dưới 2 phút), không ghi được, hoặc tổ trưởng không được xem clip.
+- "Chờ xác minh" chỉ để xem. Xác minh Đúng / Báo nhầm làm ở DA6.
+
+**Thông báo tức thời.** Tin `vi_pham` gửi qua WebSocket sau khi đã lưu CSDL, nên bấm vào là xem được ngay:
+
+- Gửi khi mở, đổi danh tính, đóng, mở lại, thêm món, lặp, có ảnh, có clip, gộp. Nội dung chỉ có số vi phạm, loại thay đổi, mã và tên công nhân, món thiếu, giờ bắt đầu và kết thúc.
+- Tổ trưởng chỉ nhận tin của tổ mình, không nhận tin chưa rõ danh tính.
+- Các trang quản lý hiện thông báo nổi, mỗi vi phạm một lần trong mỗi tab. Màn hình cổng không hiện, vì nhiều người nhìn thấy màn hình đó.
+- Tin gửi lỗi thì sự kiện vẫn được lưu và giám sát vẫn chạy.
+
+**Kiểm lại tài khoản của kết nối đang mở** (`app/ket_noi.py`). WebSocket và luồng hình được kiểm lại 5 giây một lần:
+
+| Việc xảy ra | Kết quả |
+|---|---|
+| Tài khoản bị khoá, bị xoá, phải đổi mật khẩu, hoặc mất quyền xem | Ngắt kết nối |
+| Đổi vai trò, đổi tổ | Lọc tin theo quyền và tổ mới |
+| CSDL lỗi hoặc trả lời chậm | Tạm ngừng tin vi phạm và hình giám sát; màn hình cổng vẫn chạy |
+| Đăng xuất | Giao diện tự đóng WebSocket và luồng hình ở mọi tab của trình duyệt đó |
+
+**Máy chủ không biết được hai việc**, vì phiên đăng nhập nằm trong cookie của trình duyệt:
+
+- Người dùng đã đăng xuất. Nếu giao diện không chạy được lệnh đóng (ví dụ kết nối do chương trình khác mở bằng cookie đó) thì kết nối vẫn sống. Muốn ngắt chắc chắn thì khoá tài khoản.
+- Phiên hết hạn sau `web.session_hours` (12 giờ). Kết nối đang mở vẫn nhận tin tới khi tải lại trang hoặc đóng tab.
+
 **Xoá theo thời hạn.** Lúc khởi động và mỗi ngày một lần, kể cả khi giám sát tắt:
 
 - Xoá ảnh, clip của sự kiện bắt đầu quá `luu_anh_ngay` (90 ngày). Dòng sự kiện vẫn còn, đường dẫn về trống.
@@ -149,7 +185,7 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 
 **Ai xem được** (API: `docs/bao_cao/03_API_VA_GIAO_DIEN.md`, mục "Giám sát, vi phạm")
 
-| Vai trò | Trạng thái giám sát | Sự kiện, ảnh | Clip |
+| Vai trò | Trang Giám sát, hình trực tiếp | Trang Vi phạm: sự kiện, ảnh, thông báo | Clip |
 |---|---|---|---|
 | Quản trị, ban chỉ huy, giám sát an toàn | Có | Có | Có |
 | Tổ trưởng | Không | Chỉ công nhân tổ mình, không có sự kiện chưa rõ danh tính | Không, vì clip không làm mờ mặt |
@@ -298,6 +334,39 @@ Chạy `GiamSatService` cùng `GateService` trên video `den_du_dong_nguoi_02.mp
 - **Kết quả:** đúng 1 sự kiện của CN008, 1 lần nối lại, đủ ảnh và clip.
 - **Tốc độ:** cổng 29,7 khung/giây; giám sát giữa 4,5, thấp nhất 3,3. Không phải số đo tốc độ chính thức.
 
+## Chạy thật trong ứng dụng web, 29/12/2026
+
+Chủ dự án chạy ứng dụng web với camera Imou, 1 người.
+
+- **Sự kiện:** CN008 thiếu mũ từ 02:22:08 đến 02:24:07, đóng đúng khi đội mũ, đủ ảnh và clip.
+- **Tốc độ:** khoảng 4 khung/giây, không phải số đo tốc độ chính thức.
+- **Lỗi thấy được:** số lần lặp ghi 3 nhưng thật là 1; phiên chạy tiếp tới giây 275,55 thì thành 8. Đã sửa ở bước 6 (xem "Một lần lặp chỉ đếm một lần"); chưa chạy lại với camera Imou. Không sửa dữ liệu cũ.
+
+## Chạy thử bước 6, 29/12/2026
+
+Ứng dụng thật ở cổng khác 8000, CSDL SQLite tạm, không mở webcam hay camera. Nguồn giám sát là video 01 của buoi_B, nguồn cổng là video `du_do_01.mp4`, chạy cùng lúc, xem bằng Edge chạy ẩn.
+
+- **Vòng đầu của video, chạy hai lần:** lần nào cũng đúng 2 sự kiện (CN008 thiếu mũ, CN007 thiếu áo). Bấm thông báo hoặc bấm trong danh sách đều mở đúng chi tiết; ảnh và clip xem được; đóng chi tiết thì clip dừng tải.
+- **Thông báo nổi:** quản trị thấy 2, tổ trưởng của CN008 thấy 1, nhân sự không thấy, màn hình cổng không hiện. Mỗi sự kiện chỉ báo một lần, dù sau đó còn tin có ảnh, có clip, kết thúc.
+- **Các vòng sau:** mỗi lần tháo đồ trong video chỉ thêm 1 lần lặp; quá `chong_lap_phut` thì thành sự kiện mới.
+
+| Đo trọn một vòng video (124 giây) | Không ai xem | 2 người xem, chỉ nhận luồng hình | 2 trang Edge trên cùng máy |
+|---|---|---|---|
+| Giám sát, khung/giây (trung vị; thấp nhất) | 4,8; 3,9 | 4,7; 3,5 | 4,2; 3,0 |
+| Cổng, khung/giây (trung vị) | 29,8 | 29,8 | 29,8 |
+
+- **Vẽ hình cho người xem làm giám sát chậm đi rất ít** (4,8 còn 4,7). Mở Edge trên cùng máy thì chậm hơn (4,2), vì Edge cũng dùng CPU. Nên hạn chế mở hình trực tiếp trên chính máy đang chạy giám sát.
+- **Máy bận thì giám sát chậm theo.** Ở lần chạy đầu có lúc còn 1,5 khung/giây khi CPU lên 100%, chưa rõ do chương trình nào; chạy lại cùng thao tác thì thấp nhất 3,3. Ở lần chạy lại, phần mềm diệt virus RAV (`rsEngineSvc`) chiếm đều khoảng 11–12% CPU.
+- Mỗi cột là một lần chạy, không phải số đo tốc độ chính thức (việc 12). Video này đã dùng để chỉnh quy tắc, nên đây không phải đánh giá độc lập.
+
+## Kiểm tra độc lập bước 6, 29/12/2026
+
+- **Lỗi tìm thấy:** ở bản đầu của bước 6, hai mã cùng trỏ tới một sự kiện thì mỗi khung đếm một lần lặp. Mã 1 từng bị nhận nhầm là CN008 và đang thiếu mũ, mã 2 là CN008 thật và đang đội mũ: 160 lần lặp từ giây 28 đến giây 60, đúng ra là 1.
+- **Nguyên nhân:** thấy `DU` ở mã 2 thì dấu "đã đếm" của sự kiện chung bị xoá, nên mã 1 lại được đếm ở khung sau.
+- **Đã sửa:** quy tắc mới ở mục "Chống lặp". Tình huống trên còn 1 lần, cả khi mất tên vì `trùng` lẫn vì `mâu thuẫn`.
+- **Kiểm thêm khi sửa:** 4.200 kịch bản ngẫu nhiên (3 mã, nhận nhầm mặt, ra vào khung hình, đoạn nghi ngờ) không còn cặp lần lặp nào sai quy tắc. Cũng nhờ kịch bản ngẫu nhiên mà thấy trường hợp gộp sự kiện làm một lần tháo bị đếm hai lần, đã sửa cùng lúc. So với code bước 5 trên 1.000 kịch bản, các lần mở, đóng, nối lại, gộp không khác gì.
+- **Video 01 của buoi_B:** vẫn đúng 2 sự kiện, cùng thời điểm như trước. Chạy liền 3 vòng: mỗi vòng sau thêm đúng 1 lần lặp cho mỗi lần tháo đồ.
+
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; WebSocket, luồng hình và trang web giám sát; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).
+Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).

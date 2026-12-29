@@ -66,6 +66,14 @@ export function gioPhutChu(m) {
   return p ? `${h} giờ ${p} phút` : `${h} giờ`
 }
 
+/** Khoảng giữa hai thời điểm ISO -> "45 giây" / "1 phút 59 giây" / "2 giờ 5 phút" */
+export function khoangThoiGian(tu, den) {
+  const s = Math.max(0, Math.round((new Date(den) - new Date(tu)) / 1000))
+  if (s < 60) return `${s} giây`
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} phút ${s % 60} giây` : `${s / 60} phút`
+  return gioPhutChu(Math.round(s / 60))
+}
+
 const THU = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
 const THU_NGAN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 const thuSo = (iso) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay()

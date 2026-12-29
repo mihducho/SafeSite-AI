@@ -11,3 +11,5 @@
 .toast-item.info { border-left-color: #2563EB; } .toast-item.info > svg { color: #2563EB; }
 .toast-item p { margin: 0; flex: 1; line-height: 1.45; }
 .toast-item button { border: none; background: none; color: var(--text-2); padding: 0; line-height: 0; }
+.toast-item button.toast-item__mo { flex: 1; text-align: left; line-height: 1.45; color: inherit; }
+.toast-item button.toast-item__mo:hover { text-decoration: underline; text-underline-offset: 3px; }

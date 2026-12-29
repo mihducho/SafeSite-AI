@@ -10,6 +10,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.exc import IntegrityError  # noqa: E402
@@ -17,6 +19,7 @@ from sqlalchemy.exc import IntegrityError  # noqa: E402
 from app_helpers import TZ, make_db, vn  # noqa: E402
 from test_phan_quyen import BCH, BV, GS, NS, QT, TT, PhanQuyenCase  # noqa: E402
 
+from app.db import utcnow  # noqa: E402
 from app.models import CameraGiamSat, SuKienViPham, Worker  # noqa: E402
 from app.services.vi_pham import don_minh_chung  # noqa: E402
 
@@ -159,6 +162,45 @@ class DocTest(ViPhamCase):
             s.commit()
         d = self.client.get(f"/api/vi-pham/{self.sk_binh}").json()
         self.assertEqual((d["cong_nhan"], d["nguoi_ai_doan"], d["danh_tinh"]), (None, None, "da_xac_dinh"))
+
+
+class BoSungBuoc6Test(ViPhamCase):
+    def test_vi_sao_khong_co_anh_clip(self):
+        with self.app.state.db.session() as s:
+            nay = utcnow()
+            for i, (bat_dau, tao) in ((self.sk_binh, (100, 100)), (self.sk_cuong, (1, 1)), (self.sk_chua_ro, (0, 0))):
+                e = s.get(SuKienViPham, i)
+                e.anh = e.clip = None
+                e.bat_dau_luc, e.tao_luc = nay - timedelta(days=bat_dau), nay - timedelta(days=tao)
+            s.commit()
+        self.dang_nhap(GS)
+        ds = {e["id"]: e for e in self.client.get("/api/vi-pham").json()["ds"]}
+        for i, ly_do in ((self.sk_binh, "da_xoa"), (self.sk_cuong, "khong_ghi_duoc"), (self.sk_chua_ro, "dang_ghi"), (self.sk_mai, None)):
+            for e in (ds[i], self.client.get(f"/api/vi-pham/{i}").json()):
+                self.assertEqual((e["ly_do_khong_anh"], e["ly_do_khong_clip"]), (ly_do, ly_do))
+        with self.app.state.db.session() as s:   # ung dung bi tat ngang: tep dang ghi do khong bao gio xong
+            e = s.get(SuKienViPham, self.sk_chua_ro)
+            e.chi_tiet = {**(e.chi_tiet or {}), "ly_do_dong": "tat_dot_ngot"}
+            s.commit()
+        self.assertEqual(self.client.get(f"/api/vi-pham/{self.sk_chua_ro}").json()["ly_do_khong_clip"], "khong_ghi_duoc")
+        self.dang_nhap(TT)
+        e = self.client.get(f"/api/vi-pham/{self.sk_mai}").json()
+        self.assertEqual((e["ly_do_khong_anh"], e["ly_do_khong_clip"]), (None, "khong_duoc_xem"))
+
+    def test_anh_nho(self):
+        self.dang_nhap(TT)
+        r = self.client.get(f"/api/vi-pham/{self.sk_binh}/anh?nho=1")
+        self.assertEqual((r.status_code, r.content), (200, b"\xff\xd8anh0"))  # khong doc duoc anh: tra tep goc
+        (self.goc / "2026-10-20/090000_000000000000.jpg").write_bytes(b"")     # mat dien luc ghi: tep rong
+        r = self.client.get(f"/api/vi-pham/{self.sk_binh}/anh?nho=1")
+        self.assertEqual((r.status_code, r.content), (200, b""))
+        goc = cv2.imencode(".jpg", np.random.default_rng(0).integers(0, 255, (1296, 2304, 3), np.uint8))[1].tobytes()
+        (self.goc / "2026-10-20/090000_000000000000.jpg").write_bytes(goc)
+        r = self.client.get(f"/api/vi-pham/{self.sk_binh}/anh?nho=1")
+        self.assertEqual((r.headers["content-type"], r.headers["cache-control"]), ("image/jpeg", "no-store"))
+        self.assertEqual(cv2.imdecode(np.frombuffer(r.content, np.uint8), 1).shape, (135, 240, 3))
+        self.assertEqual(self.client.get(f"/api/vi-pham/{self.sk_binh}/anh").content, goc)
+        self.assertEqual(self.client.get(f"/api/vi-pham/{self.sk_cuong}/anh?nho=1").status_code, 403)
 
 
 class BangTest(unittest.TestCase):

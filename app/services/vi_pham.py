@@ -3,6 +3,7 @@
 HangChoGhi: hang cho co gioi han va MOT luong ghi. Moi su kien co mot khoa ngau nhien sinh luc mo; ghi lai cung khoa thi cap nhat dong cu, nen
 CSDL loi giua chung khong tao trung. Hang cho giu trang thai MOI NHAT cua tung su kien, theo thu tu su kien vao hang.
 Tep anh, clip chi duoc ghi sau khi dong su kien da commit (khi_da_luu), va duong dan chi vao CSDL sau khi ghi tep xong.
+Thong bao "vi_pham" cho giao dien (khi_doi) cung chi gui sau khi da commit; loi khi gui khong lam ghi lai.
 """
 import logging
 import re
@@ -38,11 +39,35 @@ class _Viec:
     tep: dict = field(default_factory=dict)       # {"anh" | "clip": duong dan tuong doi}
     xoa: bool = False
     so_lan_loi: int = 0
+    truoc: dict | None = None                     # _chup() cua dong trong CSDL truoc lan ghi dau tien
+
+
+def _chup(e: SuKienViPham | None) -> dict:
+    """Nhung gi can bao khi doi; {} = CSDL chua co su kien nay."""
+    if e is None:
+        return {}
+    return {"id": e.id, "worker_id": e.worker_id, "dang_mo": e.ket_thuc_luc is None, "mon": sorted(e.mon_thieu),
+            "so_lan_lap": len(e.chi_tiet.get("lap_lai") or []), "anh": e.anh is not None, "clip": e.clip is not None}
+
+
+def _doi_gi(cu: dict, moi: dict) -> list[str]:
+    """Loai thay doi cua thong bao "vi_pham"."""
+    cu, ra = cu or {**moi, "dang_mo": True, "so_lan_lap": 0, "anh": False, "clip": False}, [] if cu else ["mo"]
+    if cu["worker_id"] != moi["worker_id"]:
+        ra.append("danh_tinh")
+    if cu["dang_mo"] != moi["dang_mo"]:
+        ra.append("mo_lai" if moi["dang_mo"] else "dong")
+    if cu["mon"] != moi["mon"]:
+        ra.append("mon_thieu")
+    if cu["so_lan_lap"] != moi["so_lan_lap"]:
+        ra.append("lap")
+    return ra + [k for k in ("anh", "clip") if moi[k] and not cu[k]]
 
 
 class HangChoGhi:
-    def __init__(self, db: Database, khi_da_luu=lambda khoa: None, toi_da: int = SO_CHO_TOI_DA):
-        self.db, self.khi_da_luu, self.toi_da = db, khi_da_luu, toi_da
+    def __init__(self, db: Database, khi_da_luu=lambda khoa: None, toi_da: int = SO_CHO_TOI_DA, khi_doi=lambda tin, to: None):
+        """khi_doi(tin, to): noi dung thong bao cua thay doi vua commit va to cua cong nhan (None = khong ro)."""
+        self.db, self.khi_da_luu, self.toi_da, self.khi_doi = db, khi_da_luu, toi_da, khi_doi
         self.loi: str | None = None
         self.so_bi_bo = 0
         self._cho: OrderedDict[str, _Viec] = OrderedDict()
@@ -110,13 +135,15 @@ class HangChoGhi:
                     return
                 khoa, v = self._cho.popitem(last=False)
                 self._dang_ghi = True
-            loi = None
+            loi = tin = None
             try:
-                self._ghi(khoa, v)
+                tin = self._ghi(khoa, v)
                 if v.luu is not None and not v.xoa:
                     self.khi_da_luu(khoa)
             except Exception as e:  # khong ghi cau loi goc: co the chua dia chi, tai khoan CSDL
                 loi = e
+            if tin is not None:
+                self._bao(*tin)
             with self._khoa:
                 self._dang_ghi = False
                 if loi is None:
@@ -128,6 +155,12 @@ class HangChoGhi:
             if loi is not None:
                 with self._khoa:
                     self._khoa.wait_for(lambda: self._dung, CHO_LAI_GIAY[min(lan, len(CHO_LAI_GIAY)) - 1])
+
+    def _bao(self, tin: dict, to: int | None) -> None:
+        try:
+            self.khi_doi(tin, to)
+        except Exception as e:
+            log.warning("Giam sat: khong gui duoc thong bao vi pham (%s)", type(e).__name__)
 
     def _that_bai(self, khoa: str, v: _Viec, e: Exception) -> None:
         if self.loi is None:
@@ -144,14 +177,19 @@ class HangChoGhi:
         self._cho[khoa] = v
         self._cho.move_to_end(khoa, last=False)
 
-    def _ghi(self, khoa: str, v: _Viec) -> None:
+    def _ghi(self, khoa: str, v: _Viec) -> tuple[dict, int | None] | None:
+        """Ghi va commit. Tra ve (noi dung thong bao, to), None = khong co gi dang bao."""
         with self.db.session() as s:
             dong = s.scalar(select(SuKienViPham).where(SuKienViPham.khoa == khoa))
+            if v.truoc is None:  # ghi lai sau khi mat ket noi luc commit: co the da ghi roi, van phai bao thay doi do
+                v.truoc = _chup(dong)
             if v.xoa:
-                if dong is not None:
-                    s.delete(dong)
-                    s.commit()
-                return
+                if dong is None:
+                    return None
+                tin = self._tin(s, dong, ["gop"])
+                s.delete(dong)
+                s.commit()
+                return tin
             if v.luu is not None:
                 gia_tri = dict(v.luu)
                 for ten in ("worker_id", "nguoi_ai_doan"):
@@ -163,10 +201,24 @@ class HangChoGhi:
                 for ten, x in gia_tri.items():
                     setattr(dong, ten, x)
             if dong is None:
-                return  # su kien da gop
+                return None  # su kien da gop
             for ten, duong_dan in v.tep.items():
                 setattr(dong, ten, duong_dan)
+            s.flush()  # su kien moi: co id
+            moi = _chup(dong)
+            doi = _doi_gi(v.truoc, moi)
+            tin = self._tin(s, dong, doi) if doi else None
             s.commit()
+            v.truoc = moi
+            return tin
+
+    @staticmethod
+    def _tin(s, e: SuKienViPham, doi: list[str]) -> tuple[dict, int | None]:
+        """Noi dung thong bao CHI gom cac truong nay (khong co diem, nguoi AI doan, to, duong dan tep)."""
+        nguoi = None if e.worker_id is None else s.get(Worker, e.worker_id)
+        return ({"id": e.id, "thay_doi": doi, "cong_nhan": None if nguoi is None else {"ma": nguoi.code, "ten": nguoi.full_name},
+                 "mon_thieu": list(e.mon_thieu), "bat_dau_luc": e.bat_dau_luc, "ket_thuc_luc": e.ket_thuc_luc},
+                None if nguoi is None else nguoi.team_id)
 
 
 class NoiLuuViPham:

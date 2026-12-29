@@ -5,6 +5,7 @@
 - Nguon: GIAM_SAT_SOURCE trong .env -> camera_giam_sat.nguon -> giam_sat.nguon. Trung nguon cua cong thi khong mo.
 - Loi camera, mo hinh, CSDL, o dia: ghi vao trang_thai() roi tu thu lai. URL camera chi hien dang da an.
 - Mo hinh, bo tim mat RIENG, khong dung chung voi cong. Mau khuon mat lay qua NhanDien.gallery (dieu kien nhu cong, tu cap nhat).
+- Hinh truc tiep (hinh()): vong giam sat chi giu tham chieu toi khung moi nhat; ve va nen o luong cua nguoi xem, khong ai xem thi khong ve.
 """
 import logging
 import threading
@@ -12,6 +13,7 @@ import time
 from collections import deque
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -33,6 +35,7 @@ from src.giam_sat.ghi_su_kien import XuLySuKien
 from src.giam_sat.minh_chung import SE_THU_LAI, MinhChung
 from src.giam_sat.nguon_khung import khung_tu_camera
 from src.giam_sat.su_kien import DUNG, MAT_HINH
+from src.giam_sat.ve import anh_bao, ve
 
 log = logging.getLogger("uvicorn.error")
 CHO_CONG_GIAY = 60.0        # cho cong nap mo hinh truoc
@@ -44,6 +47,10 @@ CHO_LUU_KHI_TAT_GIAY = 10.0
 TEN_CAMERA = "Camera phòng lab"
 MAT_CAMERA = "Mất kết nối camera, đang thử lại"
 TRUNG_NGUON = "Camera giám sát trùng camera của cổng nên không mở. Đặt GIAM_SAT_SOURCE trong .env sang camera khác."
+# hinh truc tiep
+HINH_CANH_DAI, HINH_CHAT_LUONG = 1280, 75
+CAU_BAO = {TAT: "Giám sát đang tắt", DANG_KHOI_DONG: "Giám sát đang khởi động", LOI: "Giám sát đang gặp lỗi, sẽ tự thử lại"}
+CHO_HINH = "Đang chờ hình từ camera"
 
 
 class TrungNguon(RuntimeError):
@@ -122,6 +129,15 @@ def trung_nguon(a, b) -> bool:
     return a is not None and b is not None and _dau_nguon(a) == _dau_nguon(b)
 
 
+def _nen(anh) -> bytes:
+    return cv2.imencode(".jpg", anh, [cv2.IMWRITE_JPEG_QUALITY, HINH_CHAT_LUONG])[1].tobytes()
+
+
+@lru_cache(maxsize=16)
+def _anh_bao(cau: str) -> bytes:
+    return _nen(anh_bao(cau))
+
+
 class SoKhop:
     """so_khop cua NhanTen: mau cua cong nhan du dieu kien nhu o cong. NhanDien xoa bo nho dem khi mau hay cong nhan doi, nen nguoi moi
     duoc nhan ngay. CSDL loi thi dung tiep mau da co."""
@@ -154,9 +170,10 @@ class SoKhop:
 
 class GiamSatService:
     def __init__(self, cfg: AppConfig, db: Database, nhan_dien: NhanDien, thu_muc: str | Path, cong=None, models_factory=None,
-                 reader_factory=None):
-        """cong: GateService (chi doc trang thai va nguon hinh)."""
+                 reader_factory=None, events=None):
+        """cong: GateService (chi doc trang thai va nguon hinh). events: Broadcaster nhan thong bao vi pham."""
         self.cfg, self.settings, self.db, self.nhan_dien, self.thu_muc, self.cong = cfg, cfg.settings, db, nhan_dien, Path(thu_muc), cong
+        self.events = events
         self._models_factory = models_factory or nap_mo_hinh
         self._reader_factory = reader_factory or (lambda nguon, cam_cfg: CameraReader(nguon, cam_cfg))
         self.tz = mui_gio(self.settings["attendance"])
@@ -178,6 +195,9 @@ class GiamSatService:
         self._noi_luu: NoiLuuViPham | None = None
         self._so_khop: SoKhop | None = None
         self._giay_cuoi: float | None = None
+        self._hinh: tuple | None = None          # (khung, KetQua, vung) moi nhat
+        self._khoa_ve = threading.Lock()
+        self._da_ve, self._anh = None, b""       # _hinh da ve lan cuoi va JPEG cua no
 
     @property
     def bat(self) -> bool:
@@ -202,25 +222,58 @@ class GiamSatService:
             luong.join(cho)
 
     # --- trang thai ---
+    def _mat_hinh(self) -> bool:
+        return self._mat_camera or self.trang_thai_chay == DANG_CHAY and time.monotonic() - self._khung_luc > KHONG_HINH_GIAY
+
     def trang_thai(self) -> dict:
+        """loi: cau ky thuat cho nguoi quan tri. van_de: ma de giao dien hien cau de hieu."""
         nay, hang, khop = time.monotonic(), self._hang, self._so_khop
-        chay = self.trang_thai_chay == DANG_CHAY
-        mat = self._mat_camera or chay and nay - self._khung_luc > KHONG_HINH_GIAY
+        chay, mat = self.trang_thai_chay == DANG_CHAY, self._mat_hinh()
         gan = [t for t in list(self._nhip) if t >= nay - 5]
         fps = round((len(gan) - 1) / (gan[-1] - gan[0]), 1) if chay and not mat and len(gan) >= 2 and gan[-1] > gan[0] else None
         loi_tep = next(iter(list(self._loi_tep.values())), None)
         loi = [self.loi, MAT_CAMERA if mat and not self.loi else None, hang and hang.loi, khop and khop.loi, loi_tep]
+        trung = self.loi == TRUNG_NGUON
+        van_de = {"mat_camera": mat, "trung_camera": trung, "loi": self.trang_thai_chay == LOI and not mat and not trung,
+                  "csdl": hang and hang.loi or khop and khop.loi, "ghi_tep": loi_tep}
         return {"trang_thai": self.trang_thai_chay, "loi": "; ".join(x for x in loi if x) or None, "mat_camera": mat,
-                "khung_giay": fps, "so_nguoi": self._so_nguoi if chay and not mat else 0,
+                "van_de": [ma for ma, co in van_de.items() if co], "khung_giay": fps, "so_nguoi": self._so_nguoi if chay and not mat else 0,
                 "so_cho_luu": hang.so_cho if hang else 0, "so_bi_bo": hang.so_bi_bo if hang else 0,
                 "so_tep_mat": self.so_tep_mat,
                 "camera_id": self.camera_id, "nguon": None if self.nguon is None else an_url(self.nguon)}
 
+    # --- hinh truc tiep (luong cua nguoi xem) ---
+    def hinh(self) -> bytes:
+        """JPEG cho /stream/giam-sat. Nhieu nguoi xem dung chung anh da nen cua cung mot khung."""
+        with self._khoa_ve:
+            moi = self._hinh
+            if self._mat_hinh():
+                return _anh_bao(MAT_CAMERA)
+            if self.trang_thai_chay != DANG_CHAY:
+                return _anh_bao(CAU_BAO[self.trang_thai_chay])
+            if moi is None:
+                return _anh_bao(CHO_HINH)
+            if moi is not self._da_ve:
+                khung, r, vung = moi
+                self._anh = _nen(ve(khung, r.kq, r.trang_thai, vung, danh_tinh=r.danh_tinh, canh_dai=HINH_CANH_DAI))
+                self._da_ve = moi
+            return self._anh
+
+    @staticmethod
+    def anh_bao(cau: str) -> bytes:
+        return _anh_bao(cau)
+
     # --- luong giam sat ---
+    def _bao_vi_pham(self, tin: dict, to: int | None) -> None:
+        """Goi trong luong ghi CSDL, sau khi commit. Chi xep lich gui o event loop, khong cho."""
+        if self.events is not None:
+            gio = {k: t and t.astimezone(self.tz).isoformat(timespec="seconds") for k, t in tin.items() if k.endswith("_luc")}
+            self.events.publish_threadsafe({"loai": "vi_pham", **tin, **gio}, to)
+
     def _chay(self) -> None:
         self._t0 = time.monotonic()
         self._so_khop = SoKhop(self.db, self.nhan_dien)
-        self._hang = HangChoGhi(self.db, self._da_luu).start()
+        self._hang = HangChoGhi(self.db, self._da_luu, khi_doi=self._bao_vi_pham).start()
         self._cho_cong()
         try:
             while not self._dung.is_set():
@@ -302,7 +355,7 @@ class GiamSatService:
                 self._bo_xu_ly()
             if self._xu_ly is None:
                 self._tao_xu_ly(st)
-            self._mat_camera = False
+            self._mat_camera, self._hinh = False, None
             self._khung_luc = time.monotonic()
             self._dat_loi(DANG_CHAY, None)
             self._vong_khung(st, chay, doc)
@@ -348,6 +401,7 @@ class GiamSatService:
             self._giay_cuoi, da_dong, self._khung_luc = giay, False, time.monotonic()
             self._so_nguoi = len(r.trang_thai)
             self._nhip.append(self._khung_luc)
+            self._hinh = khung, r, gs["vung"]
 
     def _cham_dut_doan(self, giay: float | None = None) -> None:
         """Mat hinh: dong su kien dang mo, ghi clip voi phan da co."""
@@ -391,7 +445,7 @@ class GiamSatService:
             log.exception("Giam sat: loi khi tat")
         finally:
             self._hang.dong()
-            self._xu_ly = self._noi_luu = None
+            self._xu_ly = self._noi_luu = self._hinh = self._da_ve = None
             self._so_nguoi = 0
             self._loi_tep = {}
             self._mat_camera = False

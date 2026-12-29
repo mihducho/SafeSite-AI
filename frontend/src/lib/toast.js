@@ -12,14 +12,21 @@ export function removeToast(id) {
   emit()
 }
 
-export function showToast(message, type = 'info') {
+/** Đóng các toast thoả điều kiện: dongToast((t) => t.khoa === '...') */
+export function dongToast(dieuKien) {
+  items = items.filter((t) => !dieuKien(t))
+  emit()
+}
+
+/** khoa: hai toast cùng khoá là một; khiBam: bấm vào toast thì gọi (toast đóng luôn); ms: hiện trong bao lâu */
+export function showToast(message, type = 'info', { khoa = `${type}:${message}`, khiBam, ms = type === 'error' ? 6000 : 3500 } = {}) {
   if (!message) return
   // cùng một lỗi lặp lại liên tục (vd mất mạng) thì không chồng nhiều toast giống nhau
-  if (items.some((t) => t.message === message && t.type === type)) return
-  const t = { id: ++nextId, message, type }
+  if (items.some((t) => t.khoa === khoa)) return
+  const t = { id: ++nextId, message, type, khoa, khiBam }
   items = [...items, t]
   emit()
-  setTimeout(() => removeToast(t.id), type === 'error' ? 6000 : 3500)
+  setTimeout(() => removeToast(t.id), ms)
 }
 
 export const toast = {

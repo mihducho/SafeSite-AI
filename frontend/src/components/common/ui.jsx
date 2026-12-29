@@ -19,7 +19,8 @@ export const LiveStream = forwardRef(function LiveStream({ src = STREAM_URL, ...
   useImperativeHandle(ref, () => inner.current)
   useEffect(() => {
     const el = inner.current
-    return () => { if (el) el.src = BLANK_GIF }
+    if (el.getAttribute('src') === BLANK_GIF) el.src = src   // npm run dev: StrictMode chạy bước dọn dẹp dưới đây một lần ngay sau khi gắn
+    return () => { el.src = BLANK_GIF }
   }, [])
   return <img ref={inner} src={src} {...props} />
 })

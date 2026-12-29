@@ -191,12 +191,16 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   kết nối, code mới 0. Luồng hình của camera giám sát sau này cũng phải làm như vậy.
 - Test: `tests/test_su_kien.py`.
 
-### 17. Khoá tài khoản hoặc đổi quyền khi WebSocket đang mở: vẫn nhận tin (phát hiện 28/12/2026)
+### 17. Khoá tài khoản hoặc đổi quyền khi WebSocket đang mở: vẫn nhận tin: **xong 29/12/2026 (DA5a bước 6)**
 
-- Quyền và tổ chỉ lấy một lần lúc kết nối. Đã thử trên CSDL SQLite tạm: khoá tài khoản thì API trả 401 ngay, nhưng WebSocket đang mở vẫn nhận
-  sự kiện; đổi vai trò hoặc đổi tổ thì vẫn lọc theo quyền và tổ cũ. Chỉ hết khi kết nối đóng (tải lại trang, đóng tab, tắt ứng dụng).
-- Đăng xuất và `/stream/gate` đang phát cũng chỉ kiểm quyền lúc mở (đọc code, chưa thử).
-- Nên xử lý trước khi gửi sự kiện vi phạm qua WebSocket. DA5a bước 5 chưa gửi sự kiện vi phạm qua WebSocket nên việc này để bước 6.
+- **Trước đây** (phát hiện 28/12/2026): quyền và tổ chỉ lấy một lần lúc kết nối. Khoá tài khoản thì API trả 401 ngay, nhưng WebSocket và luồng
+  hình đang mở vẫn chạy; đổi vai trò hoặc đổi tổ thì vẫn lọc theo quyền và tổ cũ.
+- **Đã làm:** một tác vụ nền đọc lại tài khoản của mọi kết nối đang mở, 5 giây một lần (`app/ket_noi.py`): bị khoá thì ngắt, đổi vai trò hoặc
+  tổ thì lọc theo quyền mới, CSDL lỗi thì tạm ngừng tin vi phạm nhưng màn hình cổng vẫn chạy. Đăng xuất thì mọi tab của trình duyệt đó tự đóng
+  WebSocket và luồng hình (`frontend/src/lib/phien.js`).
+- **Còn lại:** máy chủ không biết người dùng đã đăng xuất hay phiên đã hết hạn 12 giờ, vì phiên nằm trong cookie. Kết nối mở từ trước vẫn sống
+  tới khi tải lại trang, đóng tab hoặc tài khoản bị khoá. Muốn máy chủ biết thì phải lưu phiên ở CSDL.
+- Test: `tests/test_ket_noi.py`, `frontend/tests/giam_sat.spec.js`.
 
 ### 18. Giám sát: báo oan thiếu áo khi giơ tay chỉnh mũ: **không còn thành sự kiện (DA5a bước 4, 29/12/2026)**
 
@@ -224,3 +228,18 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   dòng sự kiện vẫn còn. Test bằng giờ giả và thư mục tạm; chưa chạy đủ 90 ngày thật.
 - **Còn lại:** chỉ áp dụng cho `data/giam_sat/`. Ảnh, clip do `scripts/xem_giam_sat.py --luu` ghi vào `runs/giam_sat/` không tự xoá, phải xoá tay.
   Từ DA6, ảnh trong biên bản đã lập phải được giữ cùng biên bản (`DE_TAI_DO_AN.md`), nên quy tắc xoá phải sửa lại lúc đó.
+
+### 21. Giám sát: một lần tháo mũ bị đếm thành nhiều lần lặp: **đã sửa ở DA5a bước 6 (29/12/2026)**
+
+- **Lỗi thật ngày 29/12/2026:** chủ dự án bỏ mũ 1 lần, sự kiện ghi 3 lần lặp (giây 197,72; 228,73; 233,11).
+- **Nguyên nhân:** dấu "đã đếm" đi theo mã theo dõi và bị xoá mỗi khi món đó khác `THIEU`. Chỉ cần một khung `CHUA_RO`, hoặc mã đổi, là bị đếm thêm.
+- **Lỗi thứ hai, kiểm tra độc lập tìm thấy ở bản sửa đầu tiên, cùng ngày:** hai mã cùng trỏ tới một sự kiện (mã 1 từng bị nhận nhầm là CN008,
+  mã 2 là CN008 thật). Mã 2 đội mũ, mã 1 thiếu mũ thì mỗi khung đếm một lần: 160 lần từ giây 28 đến 60, đúng ra là 1. Nguyên nhân: mã 2 `DU`
+  làm mất dấu "đã đếm" của sự kiện chung.
+- **Đã làm:** lưu lần thấy `DU` gần nhất theo sự kiện và món. Đã đếm một lần lặp thì chỉ đếm lần tiếp theo khi lần `DU` đó nằm sau lần lặp trước
+  và trước lúc bắt đầu đoạn thiếu hiện tại. Gộp sự kiện thì giữ lần `DU` muộn hơn và lọc lại danh sách lần lặp chung theo đúng quy tắc này, vì
+  một lần tháo có thể đã được đếm ở cả hai sự kiện. Tháo 3 lần thật, có đội lại giữa các lần, vẫn đếm 3.
+- Sự kiện số 1 trong CSDL thật được lưu trước khi sửa, hiện có 8 mốc lặp: 3 mốc trên và 5 mốc nữa ghi tiếp trong cùng phiên chạy (giây 250,30
+  đến 275,55). Không sửa dữ liệu cũ.
+- **Còn lại:** mới kiểm bằng dữ liệu giả và video 01 của buoi_B; chưa chạy lại với camera Imou thật.
+- Test: `LapLaiTest`, `HaiMaMotSuKienTest` trong `tests/test_su_kien_giam_sat.py`.

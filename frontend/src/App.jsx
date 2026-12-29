@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { setUser, clearUser, selectUser } from './store/authSlice.js'
+import { useQueryClient } from '@tanstack/react-query'
+import { setUser, clearUser, selectIsAuthenticated, selectUser } from './store/authSlice.js'
 import { layThongTinToi } from './api/endpoints.js'
 import { QUYEN_TRANG, coQuyen, trangDauTien } from './lib/quyen.js'
 
@@ -24,6 +25,8 @@ import AccountsPage from './pages/AccountsPage.jsx'
 import SystemLogPage from './pages/SystemLogPage.jsx'
 import NhaThauPage from './pages/NhaThauPage.jsx'
 import DanhMucChungChiPage from './pages/DanhMucChungChiPage.jsx'
+import GiamSatPage from './pages/GiamSatPage.jsx'
+import ViPhamPage from './pages/ViPhamPage.jsx'
 
 /** Trang cần quyền theo lib/quyen.js (QUYEN_TRANG) */
 const can = (path, el) => <RequireQuyen ma={QUYEN_TRANG[path]}>{el}</RequireQuyen>
@@ -43,6 +46,11 @@ export default function App() {
       .then((user) => dispatch(setUser(user)))
       .catch(() => dispatch(clearUser()))
   }, [dispatch])
+
+  // Đăng xuất, hết phiên, bị khoá: bỏ dữ liệu đã tải, để người đăng nhập sau trong cùng tab không thấy dữ liệu của người trước
+  const qc = useQueryClient()
+  const daDangNhap = useSelector(selectIsAuthenticated)
+  useEffect(() => { if (!daDangNhap) qc.clear() }, [daDangNhap, qc])
 
   return (
     <>
@@ -70,6 +78,8 @@ export default function App() {
           <Route path="tai-khoan" element={can('/tai-khoan', <AccountsPage />)} />
           <Route path="nhat-ky" element={can('/nhat-ky', <SystemLogPage />)} />
           <Route path="danh-muc-chung-chi" element={can('/danh-muc-chung-chi', <DanhMucChungChiPage />)} />
+          <Route path="giam-sat" element={can('/giam-sat', <GiamSatPage />)} />
+          <Route path="vi-pham/:id?" element={can('/vi-pham', <ViPhamPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
 

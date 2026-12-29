@@ -25,6 +25,8 @@ export const Q = {
   CHUNG_CHI_SUA: 'chung_chi.sua',          // DA3: thêm / sửa / thu hồi chứng chỉ, sửa danh mục
   SUC_KHOE: 'suc_khoe.chi_tiet',           // DA3: xem / sửa khám sức khoẻ (dữ liệu nhạy cảm)
   DIEU_KIEN_XEM: 'dieu_kien.xem',          // DA3: xem điều kiện vào làm (xanh / vàng / đỏ)
+  GIAM_SAT_XEM: 'giam_sat.xem',            // DA5: hình trực tiếp và tình trạng camera phòng lab
+  VI_PHAM_XEM: 'vi_pham.xem',              // DA5: sự kiện vi phạm (tổ trưởng: tổ mình)
 }
 
 /** Có MỘT trong các mã (không truyền mã nào = chỉ cần đăng nhập) */
@@ -57,6 +59,8 @@ export const QUYEN_TRANG = {
   '/tai-khoan': [Q.TAI_KHOAN],
   '/nhat-ky': [Q.NHAT_KY_HE_THONG],
   '/danh-muc-chung-chi': [Q.CHUNG_CHI_XEM],
+  '/giam-sat': [Q.GIAM_SAT_XEM],
+  '/vi-pham': [Q.VI_PHAM_XEM],
   '/man-hinh-cong': [Q.MAN_HINH_CONG],
 }
 

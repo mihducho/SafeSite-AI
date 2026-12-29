@@ -12,7 +12,7 @@ import logging
 from dataclasses import dataclass
 
 from app.models import User
-from app.quyen import CO, MAN_HINH_CONG, TO, pham_vi_to, quyen_cua
+from app.quyen import CO, GIAM_SAT_XEM, MAN_HINH_CONG, TO, VI_PHAM_XEM, pham_vi_to, quyen_cua
 
 log = logging.getLogger("uvicorn.error")
 
@@ -20,12 +20,14 @@ log = logging.getLogger("uvicorn.error")
 QUYEN_SU_KIEN = {
     "luot": MAN_HINH_CONG,
     "trang_thai": MAN_HINH_CONG,
+    "vi_pham": VI_PHAM_XEM,
+    "giam_sat_trang_thai": GIAM_SAT_XEM,
 }
 
 
 @dataclass(frozen=True)
 class NguoiNhan:
-    """Thong tin toi thieu de loc, chep ra luc ket noi (khong giu User hay phien CSDL)."""
+    """Thong tin toi thieu de loc, chep ra luc ket noi va moi lan kiem lai (app/ket_noi.py); khong giu User hay phien CSDL."""
     quyen: dict[str, str]  # {ma quyen: muc CO / TO}
     to: int | None         # pham_vi_to: None = moi to
 
@@ -38,6 +40,10 @@ class NguoiNhan:
         if muc == TO:
             return to is not None and to == self.to
         return muc == CO
+
+    def chi(self, ma_quyen: str) -> "NguoiNhan":
+        """Van nguoi nay nhung chi con mot quyen."""
+        return NguoiNhan({k: v for k, v in self.quyen.items() if k == ma_quyen}, self.to)
 
 
 class Broadcaster:
@@ -56,6 +62,17 @@ class Broadcaster:
 
     def unsubscribe(self, q: asyncio.Queue) -> None:
         self._queues.pop(q, None)
+
+    def doi_nguoi(self, q: asyncio.Queue, nguoi: NguoiNhan) -> None:
+        """Quyen hoac to cua ket noi dang mo da doi. Tin dang cho trong hang cung loc lai; hang khong ghi to cua tin nen nguoi bi gioi han
+        theo to thi bo het tin theo to dang cho."""
+        if q not in self._queues:
+            return
+        self._queues[q] = nguoi
+        for _ in range(q.qsize()):
+            event = q.get_nowait()
+            if nguoi.duoc_nhan(QUYEN_SU_KIEN.get(event.get("loai")), None):
+                q.put_nowait(event)
 
     @property
     def clients(self) -> int:

@@ -1,8 +1,8 @@
-import { useSelector, useDispatch } from 'react-redux'
+import { useSelector } from 'react-redux'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { LoaderCircle, ShieldOff } from 'lucide-react'
-import { clearUser, selectIsAuthenticated, selectIsLoading, selectUser } from '../../store/authSlice.js'
-import { dangXuat } from '../../api/endpoints.js'
+import { selectIsAuthenticated, selectIsLoading, selectUser } from '../../store/authSlice.js'
+import { dangXuatMoiTab } from '../../lib/phien.js'
 import { coQuyen, trangDauTien } from '../../lib/quyen.js'
 import DoiMatKhauModal from '../common/DoiMatKhauModal.jsx'
 import { EmptyState } from '../common/ui.jsx'
@@ -16,7 +16,6 @@ export default function ProtectedRoute({ children }) {
   const isAuthenticated = useSelector(selectIsAuthenticated)
   const isLoading = useSelector(selectIsLoading)
   const user = useSelector(selectUser)
-  const dispatch = useDispatch()
   const location = useLocation()
 
   if (isLoading) {
@@ -29,11 +28,7 @@ export default function ProtectedRoute({ children }) {
   }
 
   if (user?.phai_doi_mat_khau) {
-    const thoat = async () => {
-      try { await dangXuat() } catch { /* vẫn xoá phiên phía giao diện */ }
-      dispatch(clearUser())
-    }
-    return <div className="boot"><DoiMatKhauModal batBuoc onDangXuat={thoat} /></div>
+    return <div className="boot"><DoiMatKhauModal batBuoc onDangXuat={dangXuatMoiTab} /></div>
   }
 
   return children

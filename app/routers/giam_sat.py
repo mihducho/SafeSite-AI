@@ -4,20 +4,23 @@ Quyen: trang thai can giam_sat.xem; su kien, anh, clip can vi_pham.xem. To truon
 danh tinh), xem duoc anh nhung khong xem duoc clip: anh da lam mo mat nguoi khac, clip thi khong.
 """
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Literal
 
+import cv2
+import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import current_user
-from app.db import get_db
+from app.db import get_db, utcnow
 from app.models import SuKienViPham, User, Worker
 from app.quyen import GIAM_SAT_XEM, VI_PHAM_XEM, pham_vi_to, yeu_cau
 from app.routers.api import _get, _iso, _state, _tz
 from app.services import cham_cong
-from app.services.vi_pham import tep_trong
+from app.services.vi_pham import TAT_DOT_NGOT, tep_trong
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 
@@ -26,6 +29,8 @@ DANH_TINH = Literal["da_xac_dinh", "chua_ro"]
 MON = Literal["hardhat", "vest"]
 KHONG_THUOC_TO = "Sự kiện này không thuộc tổ của bạn"
 KHONG_XEM_CLIP = "Tổ trưởng chỉ xem được ảnh: clip không làm mờ mặt người khác"
+DANG_GHI = timedelta(minutes=2)  # anh, clip ghi xong sau khi su kien vao CSDL khoang 10 giay; qua lau ma chua co thi coi la khong ghi duoc
+ANH_NHO = 240                    # be ngang anh nho cua bang
 
 
 def _nguoi(w: Worker | None) -> dict | None:
@@ -39,7 +44,18 @@ def _luc(ct: dict, giay: float | None, tz) -> str | None:
     return _iso(datetime.fromisoformat(ct["moc_luc"]) + timedelta(seconds=giay), tz)
 
 
-def su_kien_json(e: SuKienViPham, tz, user: User) -> dict:
+def _vi_sao_khong_co(e: SuKienViPham, loai: str, luu_ngay: int) -> str | None:
+    """Ma ly do khong co anh / clip, None = co. Giao dien doi ra cau de hieu."""
+    nay = utcnow()
+    if getattr(e, loai):
+        return None
+    if e.bat_dau_luc < nay - timedelta(days=luu_ngay):
+        return "da_xoa"
+    tat_ngang = (e.chi_tiet or {}).get("ly_do_dong") == TAT_DOT_NGOT  # tep chua ghi luc do da mat han
+    return "dang_ghi" if nay - e.tao_luc < DANG_GHI and not tat_ngang else "khong_ghi_duoc"
+
+
+def su_kien_json(e: SuKienViPham, tz, user: User, luu_ngay: int) -> dict:
     ct, gioi_han = e.chi_tiet or {}, pham_vi_to(user) is not None
     return {"id": e.id, "camera": {"id": e.camera_id, "ten": e.camera.ten}, "loai": e.loai, "cong_nhan": _nguoi(e.worker),
             "danh_tinh": e.danh_tinh, "diem": e.diem, "nguoi_ai_doan": None if gioi_han else _nguoi(e.ai_doan),
@@ -47,7 +63,9 @@ def su_kien_json(e: SuKienViPham, tz, user: User) -> dict:
             "dang_mo": e.ket_thuc_luc is None, "ly_do_dong": ct.get("ly_do_dong"), "trang_thai": e.trang_thai,
             "so_lan_lap": len(ct.get("lap_lai") or []),
             "anh": f"/api/vi-pham/{e.id}/anh" if e.anh else None,
-            "clip": f"/api/vi-pham/{e.id}/clip" if e.clip and not gioi_han else None}
+            "clip": f"/api/vi-pham/{e.id}/clip" if e.clip and not gioi_han else None,
+            "ly_do_khong_anh": _vi_sao_khong_co(e, "anh", luu_ngay),
+            "ly_do_khong_clip": "khong_duoc_xem" if gioi_han else _vi_sao_khong_co(e, "clip", luu_ngay)}
 
 
 def _su_kien(db: Session, su_kien_id: int, user: User) -> SuKienViPham:
@@ -58,7 +76,18 @@ def _su_kien(db: Session, su_kien_id: int, user: User) -> SuKienViPham:
     return e
 
 
-def _tra_tep(request: Request, rel: str | None, loai: str, kieu: str) -> FileResponse:
+def _anh_nho(tep: Path) -> bytes | None:
+    """Anh goc khoang 500 KB, bang 20 dong: thu nho con vai KB. None = khong doc duoc anh."""
+    du_lieu = np.fromfile(tep, np.uint8)
+    anh = cv2.imdecode(du_lieu, cv2.IMREAD_REDUCED_COLOR_4) if du_lieu.size else None  # tep rong (mat dien luc ghi): imdecode bao loi
+    if anh is None:
+        return None
+    cao = max(1, round(anh.shape[0] * ANH_NHO / anh.shape[1]))
+    return cv2.imencode(".jpg", cv2.resize(anh, (ANH_NHO, cao), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+
+
+def _tra_tep(request: Request, db: Session, rel: str | None, loai: str, kieu: str, nho: bool = False) -> Response:
+    db.close()  # tra ket noi CSDL truoc khi gui tep: trinh duyet co the tai clip rat cham (VIEC_TREO.md muc 16)
     if not rel:
         raise HTTPException(404, f"Sự kiện này không có {loai}")
     tep = tep_trong(_state(request).thu_muc_giam_sat, rel)
@@ -66,12 +95,15 @@ def _tra_tep(request: Request, rel: str | None, loai: str, kieu: str) -> FileRes
         raise HTTPException(400, "Đường dẫn tệp không hợp lệ")
     if not tep.is_file():
         raise HTTPException(404, f"Không thấy tệp {loai}")
+    if nho and (anh := _anh_nho(tep)) is not None:
+        return Response(anh, media_type=kieu, headers={"Cache-Control": "no-store"})
     return FileResponse(tep, media_type=kieu, headers={"Cache-Control": "no-store"})  # FileResponse tra loi duoc Range: clip tua duoc
 
 
 @router.get("/giam-sat/trang-thai", tags=["giam sat"], dependencies=[Depends(yeu_cau(GIAM_SAT_XEM))])
 def monitoring_status(request: Request):
-    """Giám sát đang tắt, khởi động, chạy hay lỗi; mất camera; khung/giây xử lý được; số người; số sự kiện chờ lưu vào CSDL."""
+    """Giám sát đang tắt, khởi động, chạy hay lỗi; mất camera; khung/giây xử lý được; số người; số sự kiện chờ lưu vào CSDL.
+    van_de: mat_camera, trung_camera, loi, csdl, ghi_tep."""
     return _state(request).giam_sat.trang_thai()
 
 
@@ -104,7 +136,7 @@ def list_violations(request: Request, ngay: date | None = Query(None, descriptio
                     .order_by(SuKienViPham.bat_dau_luc.desc(), SuKienViPham.id.desc())
                     .offset((trang - 1) * so_dong).limit(so_dong)).all()
     return {"tong": tong, "trang": trang, "so_dong": so_dong, "so_trang": (tong + so_dong - 1) // so_dong,
-            "ds": [su_kien_json(e, tz, user) for e in ds]}
+            "ds": [su_kien_json(e, tz, user, st.settings["giam_sat"]["luu_anh_ngay"]) for e in ds]}
 
 
 @router.get("/vi-pham/{su_kien_id}", tags=["vi pham"])
@@ -112,7 +144,7 @@ def get_violation(su_kien_id: int, request: Request, db: Session = Depends(get_d
     """Chi tiết: thời gian từng món, các lần lặp lại (thiếu lại trong giam_sat.chong_lap_phut)."""
     e, tz = _su_kien(db, su_kien_id, user), _tz(request)
     ct = e.chi_tiet or {}
-    return {**su_kien_json(e, tz, user),
+    return {**su_kien_json(e, tz, user, _state(request).settings["giam_sat"]["luu_anh_ngay"]),
             "mon": {k: {"bat_dau_luc": _luc(ct, m.get("bat_dau_giay"), tz), "ket_thuc_luc": _luc(ct, m.get("ket_thuc_giay"), tz),
                         "ly_do": m.get("ly_do")} for k, m in (ct.get("mon") or {}).items()},
             "lap_lai": [{"luc": _luc(ct, x["giay"], tz), "mon": x["mon"]} for x in ct.get("lap_lai") or []],
@@ -120,8 +152,9 @@ def get_violation(su_kien_id: int, request: Request, db: Session = Depends(get_d
 
 
 @router.get("/vi-pham/{su_kien_id}/anh", tags=["vi pham"])
-def violation_image(su_kien_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(VI_PHAM_XEM))):
-    return _tra_tep(request, _su_kien(db, su_kien_id, user).anh, "ảnh", "image/jpeg")
+def violation_image(su_kien_id: int, request: Request, nho: bool = Query(False, description="Ảnh nhỏ cho bảng"),
+                    db: Session = Depends(get_db), user: User = Depends(yeu_cau(VI_PHAM_XEM))):
+    return _tra_tep(request, db, _su_kien(db, su_kien_id, user).anh, "ảnh", "image/jpeg", nho)
 
 
 @router.get("/vi-pham/{su_kien_id}/clip", tags=["vi pham"])
@@ -129,4 +162,4 @@ def violation_clip(su_kien_id: int, request: Request, db: Session = Depends(get_
     e = _su_kien(db, su_kien_id, user)
     if pham_vi_to(user) is not None:
         raise HTTPException(403, KHONG_XEM_CLIP)
-    return _tra_tep(request, e.clip, "clip", "video/mp4")
+    return _tra_tep(request, db, e.clip, "clip", "video/mp4")

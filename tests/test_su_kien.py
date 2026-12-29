@@ -132,7 +132,8 @@ class LocSuKienTest(PhanQuyenCase):
 
 class BroadcasterTest(unittest.TestCase):
     def test_khai_bao_dung_ma_quyen(self):
-        self.assertEqual(QUYEN_SU_KIEN, {"luot": "man_hinh_cong.xem", "trang_thai": "man_hinh_cong.xem"})
+        self.assertEqual(QUYEN_SU_KIEN, {"luot": "man_hinh_cong.xem", "trang_thai": "man_hinh_cong.xem",
+                                         "vi_pham": "vi_pham.xem", "giam_sat_trang_thai": "giam_sat.xem"})
         self.assertLessEqual(set(QUYEN_SU_KIEN.values()), set(quyen.QUYEN))
 
     def test_hang_doi_day_chi_bo_tin_cu_cua_nguoi_duoc_nhan(self):

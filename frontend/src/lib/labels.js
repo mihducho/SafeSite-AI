@@ -198,6 +198,56 @@ export const THU_TUAN = [
   ['thu_sau', 'T6', 'Thứ Sáu'], ['thu_bay', 'T7', 'Thứ Bảy'], ['chu_nhat', 'CN', 'Chủ nhật'],
 ]
 
+// ─── DA5: giám sát phòng lab, vi phạm ───
+export const CHUA_RO = 'Chưa rõ danh tính'
+export const DANH_TINH = { da_xac_dinh: 'Đã rõ danh tính', chua_ro: CHUA_RO }
+
+/** Trạng thái xác minh vi phạm (DA5 chỉ hiển thị, DA6 mới có nút) */
+export const XAC_MINH = {
+  cho_xac_minh: ['Chờ xác minh', 'warn'],
+  dung: ['Đúng vi phạm', 'bad'],
+  bao_nham: ['Báo nhầm', 'neutral'],
+}
+
+/** Vì sao vi phạm kết thúc (ly_do_dong) */
+export const VI_SAO_KET_THUC = {
+  du_do: 'Đã mang đủ đồ bảo hộ',
+  mat_dau: 'Người đó không còn trong hình',
+  chua_ro: 'Không còn nhìn rõ mũ, áo',
+  doi_danh_tinh: 'Nhận ra là người khác',
+  dung_chuong_trinh: 'Giám sát được tắt',
+  mat_hinh: 'Mất hình từ camera',
+  tat_dot_ngot: 'Hệ thống bị tắt đột ngột',
+}
+
+/** Vì sao không có ảnh, clip (ly_do_khong_anh, ly_do_khong_clip) */
+export const KHONG_CO_ANH = {
+  dang_ghi: 'Ảnh đang được ghi, thường xong sau vài giây.',
+  da_xoa: 'Ảnh đã được xoá vì quá thời hạn lưu.',
+  khong_ghi_duoc: 'Không ghi được ảnh của vi phạm này.',
+}
+export const KHONG_CO_CLIP = {
+  dang_ghi: 'Clip đang được ghi, thường xong sau khoảng 10 giây.',
+  da_xoa: 'Clip đã được xoá vì quá thời hạn lưu.',
+  khong_ghi_duoc: 'Không ghi được clip của vi phạm này.',
+  khong_duoc_xem: 'Tổ trưởng chỉ xem được ảnh, vì clip không làm mờ mặt người khác.',
+}
+
+/** ["hardhat", "vest"] -> "Thiếu mũ bảo hộ, áo phản quang" */
+export const thieuMon = (ds) => `Thiếu ${ds.map((k) => DO_BAO_HO[k] ?? k).join(', ')}`
+
+/** Tình trạng giám sát phòng lab (API hoặc sự kiện giam_sat_trang_thai) + tình trạng WebSocket -> [câu, tông] */
+export function trangThaiGiamSat(st, ws) {
+  if (ws === 'mat') return ['Mất kết nối tới máy chủ, đang kết nối lại', 'bad']
+  if (!st) return ['Đang hỏi tình trạng giám sát', 'neutral']
+  if (st.van_de?.includes('trung_camera')) return ['Camera giám sát trùng với camera của cổng nên không mở được. Quản trị cần chọn camera khác.', 'bad']
+  if (st.mat_camera) return ['Mất kết nối camera, đang tự thử lại', 'bad']
+  if (st.trang_thai === 'dang_chay') return ['Giám sát đang chạy', 'ok']
+  if (st.trang_thai === 'dang_khoi_dong') return ['Giám sát đang khởi động, chờ một lát', 'warn']
+  if (st.trang_thai === 'tat') return ['Giám sát đang tắt', 'neutral']
+  return ['Giám sát gặp lỗi, đang tự thử lại', 'bad']
+}
+
 /** Trạng thái cổng (sự kiện trang_thai + tình trạng WebSocket) bằng câu dễ hiểu -> [câu ngắn, câu dài, tông] */
 export function trangThaiCong(st, ws) {
   if (ws === 'mat') return ['Mất kết nối máy chủ', 'Mất kết nối tới máy chủ, đang kết nối lại', 'bad']

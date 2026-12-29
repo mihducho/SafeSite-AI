@@ -7,7 +7,7 @@ Danh sách đường dẫn trích trực tiếp từ các đối tượng router
 | Nội dung | Thực tế |
 |---|---|
 | Đăng nhập | Cookie phiên `safegate_session` có chữ ký (`SessionMiddleware`), chỉ chứa id người dùng, hết hạn sau `web.session_hours` = 12 giờ, `same_site=lax`. |
-| Chưa đăng nhập | API: `401 {"detail": "Chưa đăng nhập"}`. WebSocket: đóng mã 1008. Trang giao diện cũ và `/docs`: chuyển hướng tới trang đăng nhập. Tài khoản bị khoá được coi như chưa đăng nhập, kể cả phiên đang mở (yêu cầu kế tiếp trả 401). |
+| Chưa đăng nhập | API: `401 {"detail": "Chưa đăng nhập"}`. WebSocket: đóng mã 1008. Trang giao diện cũ và `/docs`: chuyển hướng tới trang đăng nhập. Tài khoản bị khoá được coi như chưa đăng nhập, kể cả phiên đang mở (yêu cầu kế tiếp trả 401; WebSocket và luồng hình đang mở bị ngắt trong khoảng 5 giây). |
 | Không có quyền | `403 {"detail": "Bạn không có quyền <mô tả quyền>"}`. Tổ trưởng gọi tới công nhân tổ khác: `403 "Công nhân này không thuộc tổ của bạn"`. WebSocket: đóng mã 1008. Luồng hình: 403. Bảng quyền: mục 6. |
 | Phải đổi mật khẩu | Tài khoản vừa được tạo hoặc đặt lại mật khẩu: mọi API trả `403 "Bạn cần đổi mật khẩu trước khi tiếp tục"`, trừ `/api/toi`, `/api/toi/doi-mat-khau`, `/api/cau-hinh-web`, `/api/dang-xuat`. |
 | Lỗi nghiệp vụ | `400 {"detail": "<câu tiếng Việt>"}` với `DangKyMatError`, `ChamCongError`, `CongNhanError`, `TaiKhoanError`. |
@@ -139,12 +139,14 @@ Quy tắc màu điều kiện: `docs/NGHIEP_VU_HO_SO_AN_TOAN.md`. Lỗi dữ li�
 
 Chỉ đọc; xác minh vi phạm và lập biên bản làm ở DA6. Ảnh, clip trả kèm `Cache-Control: no-store`; clip trả từng đoạn theo `Range` nên tua được. Tổ trưởng chỉ thấy sự kiện của công nhân tổ mình (tổ khác hoặc chưa rõ danh tính: 403), `nguoi_ai_doan` và `clip` luôn `null`.
 
+`anh`, `clip` là `null` thì có lý do kèm theo ở `ly_do_khong_anh`, `ly_do_khong_clip`: `da_xoa` (quá thời hạn lưu), `dang_ghi` (sự kiện mới lưu dưới 2 phút), `khong_ghi_duoc`, `khong_duoc_xem` (clip, với tổ trưởng).
+
 | Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/api/giam-sat/trang-thai` | `trang_thai` (`tat`, `dang_khoi_dong`, `dang_chay`, `loi`), `loi`, `mat_camera`, `khung_giay`, `so_nguoi`, `so_cho_luu` (sự kiện có thay đổi chờ lưu), `so_bi_bo` (thay đổi không lưu được), `so_tep_mat` (ảnh, clip không ghi được), `camera_id`, `nguon` (đã ẩn mật khẩu) | `giam_sat.xem` |
+| GET | `/api/giam-sat/trang-thai` | `trang_thai` (`tat`, `dang_khoi_dong`, `dang_chay`, `loi`), `loi`, `van_de` (danh sách mã để giao diện hiện câu dễ hiểu: `mat_camera`, `trung_camera`, `loi`, `csdl`, `ghi_tep`), `mat_camera`, `khung_giay`, `so_nguoi`, `so_cho_luu` (sự kiện có thay đổi chờ lưu), `so_bi_bo` (thay đổi không lưu được), `so_tep_mat` (ảnh, clip không ghi được), `camera_id`, `nguon` (đã ẩn mật khẩu) | `giam_sat.xem` |
 | GET | `/api/vi-pham` | Danh sách, mới nhất trước. Tham số: `ngay`, `trang_thai` (`cho_xac_minh`, `dung`, `bao_nham`), `cong_nhan_id`, `danh_tinh` (`da_xac_dinh`, `chua_ro`), `mon` (`hardhat`, `vest`), `trang`, `so_dong` | `vi_pham.xem` |
 | GET | `/api/vi-pham/{id}` | Chi tiết: thêm thời gian từng món `mon`, các lần lặp `lap_lai` {luc, mon}, `so_lan_noi_lai`, `so_su_kien_da_gop` | `vi_pham.xem` |
-| GET | `/api/vi-pham/{id}/anh` | Ảnh minh chứng, đã làm mờ mặt người khác. Hết thời hạn lưu hoặc chưa ghi xong: 404 | `vi_pham.xem` |
+| GET | `/api/vi-pham/{id}/anh` | Ảnh minh chứng, đã làm mờ mặt người khác. `nho=1`: ảnh rộng 240 px cho bảng. Hết thời hạn lưu hoặc chưa ghi xong: 404 | `vi_pham.xem` |
 | GET | `/api/vi-pham/{id}/clip` | Clip minh chứng, **không** làm mờ mặt | `vi_pham.xem`; tổ trưởng: 403 |
 
 ### Luồng thời gian thực
@@ -152,7 +154,8 @@ Chỉ đọc; xác minh vi phạm và lập biên bản làm ở DA6. Ảnh, cli
 | Phương thức | Đường dẫn | Chức năng | Quyền |
 |---|---|---|---|
 | GET | `/stream/gate` | Luồng hình MJPEG. Tham số: `so_khung` (0 = phát mãi) | `man_hinh_cong.xem` |
-| WS | `/ws/events` | Sự kiện lượt và trạng thái cổng | `man_hinh_cong.xem`, kiểm tra trong hàm (thiếu: đóng 1008) |
+| GET | `/stream/giam-sat` | Luồng hình MJPEG của camera giám sát (DA5). Tham số: `so_khung` | `giam_sat.xem` |
+| WS | `/ws/events` | Sự kiện lượt, trạng thái cổng; DA5: vi phạm, tình trạng giám sát | `man_hinh_cong.xem`, kiểm tra trong hàm (thiếu: đóng 1008). Từng loại sự kiện cần thêm quyền: mục 3 |
 
 ### Giao diện cũ và tệp tĩnh
 
@@ -167,6 +170,10 @@ Chỉ đọc; xác minh vi phạm và lập biên bản làm ở DA6. Ảnh, cli
 ## 3. Sự kiện WebSocket `/ws/events`
 
 Khi kết nối, máy chủ gửi ngay một sự kiện `trang_thai`. Mỗi trình duyệt có một hàng đợi tối đa 100 sự kiện; đầy thì bỏ sự kiện cũ nhất (`Broadcaster`).
+
+Loại sự kiện nào cần quyền gì khai báo ở `QUYEN_SU_KIEN` (`app/events.py`): `luot`, `trang_thai` cần `man_hinh_cong.xem`; `vi_pham` cần `vi_pham.xem`; `giam_sat_trang_thai` cần `giam_sat.xem`. Quyền mức "Tổ mình" chỉ nhận tin của tổ đó.
+
+Kết nối đang mở được kiểm lại 5 giây một lần (`app/ket_noi.py`): tài khoản bị khoá hoặc mất quyền thì đóng mã 1008; đổi vai trò, đổi tổ thì lọc theo quyền mới; CSDL lỗi thì tạm ngừng `vi_pham` và `giam_sat_trang_thai`. Ứng dụng đang tắt: đóng mã 1001, giao diện tự kết nối lại sau 2 giây. Máy chủ không biết người dùng đã đăng xuất hay hết phiên (phiên nằm trong cookie); khi đăng xuất, giao diện tự đóng kết nối ở mọi tab.
 
 ### 3.1. `{"loai": "luot", ...}`: mỗi lượt kiểm tra xong
 
@@ -213,6 +220,22 @@ Không có vector khuôn mặt trong sự kiện (có test `test_su_kien_va_lich
 | `do_phan_giai` | Ví dụ `480x854` |
 | `khung_giay` | Số khung/giây thực nhận trong 5 giây gần nhất |
 
+### 3.3. `{"loai": "vi_pham", ...}`: vi phạm mới hoặc vừa đổi (DA5)
+
+Gửi sau khi đã lưu CSDL. Ảnh, clip lấy qua API. Không có điểm nhận mặt, vector, mã tổ, đường dẫn tệp.
+
+| Trường | Ý nghĩa |
+|---|---|
+| `id` | `su_kien_vi_pham.id` |
+| `thay_doi` | Danh sách, một hoặc nhiều mã: `mo`, `danh_tinh`, `dong`, `mo_lai`, `mon_thieu`, `lap`, `anh`, `clip`, `gop` (đã gộp vào vi phạm khác, không còn xem được) |
+| `cong_nhan` | `{ma, ten}`, `null` khi chưa rõ danh tính |
+| `mon_thieu` | Danh sách món thiếu: `hardhat`, `vest` |
+| `bat_dau_luc`, `ket_thuc_luc` | ISO 8601; `ket_thuc_luc` là `null` khi đang diễn ra |
+
+### 3.4. `{"loai": "giam_sat_trang_thai", ...}`: tình trạng giám sát (DA5)
+
+`theo_doi_giam_sat` kiểm tra mỗi giây; phát khi có gì đổi. Gồm `trang_thai`, `mat_camera`, `van_de`, `khung_giay`, `so_nguoi`, nghĩa như ở `/api/giam-sat/trang-thai`. Không có câu lỗi gốc và nguồn hình.
+
 ## 4. Luồng hình `/stream/gate`
 
 1. Trình duyệt hiển thị bằng `<img src="/stream/gate">` (thành phần `LiveStream`).
@@ -221,7 +244,14 @@ Không có vector khuôn mặt trong sự kiện (có test `test_su_kien_va_lich
 4. `render_frame` lấy khung mới nhất của `CameraReader`, vẽ vùng kiểm tra; khi đang kiểm tra thì vẽ thêm khung người và khung mặt; thu nhỏ cạnh dài về 960 px; nén JPEG chất lượng 70.
 5. Nhiều trình duyệt xem cùng lúc không vẽ lại cùng một khung (`_render_key`).
 6. Camera chưa chạy hoặc mất kết nối: trả ảnh báo trạng thái (`_placeholder`).
-7. Trình duyệt ngắt, hoặc ứng dụng đang tắt (`shutting_down`): dừng phát.
+7. Trình duyệt ngắt, ứng dụng đang tắt (`shutting_down`), hoặc tài khoản bị khoá trong lúc xem: dừng phát.
+
+`/stream/giam-sat` (DA5) cũng là MJPEG, khác ở các điểm:
+
+- Vẽ khung người, tên hoặc "Chưa rõ", món thiếu (`src/giam_sat/ve.py`), rộng tối đa 1280. Chỉ vẽ khi có người xem; nhiều người xem dùng chung một ảnh đã nén.
+- Có khung mới thì gửi; không có thì gửi lại ảnh cũ mỗi giây, vì trình duyệt chỉ hiện một ảnh khi nhận phần đầu của ảnh kế tiếp.
+- Giám sát tắt, đang khởi động, mất camera, lỗi: gửi ảnh thông báo.
+- Phiên CSDL đóng trước khi phát, như `/stream/gate`.
 
 Không trang nào mở thẳng URL camera, vì DroidCam chỉ cho một kết nối (có test `test_khong_noi_nao_trong_app_mo_thang_camera`).
 
@@ -242,6 +272,8 @@ Từ DA2, menu, nút và tab chỉ hiện khi tài khoản có quyền (danh sá
 | `/nha-thau` | `NhaThauPage` | Nhà thầu (DA3) | Bảng tên, loại, mã số thuế, người liên hệ, số tổ, số công nhân đang làm; hộp thêm và sửa | `/api/nha-thau` |
 | `/danh-muc-chung-chi` | `DanhMucChungChiPage` | Danh mục chứng chỉ (DA3) | Ghi chú "cần đối chiếu văn bản gốc", bảng loại, nhóm áp dụng, thời hạn; hộp thêm và sửa (`chung_chi.sua`) | `/api/loai-chung-chi` |
 | `/lich-su` | `HistoryPage` | Lịch sử kiểm tra. Bảo vệ: chỉ hôm nay, không có ô chọn ngày và công nhân | Lọc ngày, công nhân, kết quả, kiểu chấm công; bảng lượt (`CheckTable`); hộp chi tiết (`CheckDetailModal`): ảnh, số liệu, nút Đúng, Báo nhầm, Chấm thủ công | `GET /api/luot`, `/api/luot/{id}`, `PATCH /api/luot/{id}/danh-gia`, `GET /api/cong-nhan` |
+| `/giam-sat` | `GiamSatPage` | Giám sát phòng lab (DA5) | Hình trực tiếp có khung và tên; thẻ Tình trạng (câu tình trạng, khung/giây, số người, cảnh báo khi dưới 3 khung/giây); danh sách Vi phạm hôm nay tự cập nhật, bấm vào mở chi tiết | `/stream/giam-sat`, `GET /api/giam-sat/trang-thai`, `GET /api/vi-pham`, `/ws/events` |
+| `/vi-pham`, `/vi-pham/:id` | `ViPhamPage` | Vi phạm (DA5) | Lọc ngày, công nhân, danh tính (tổ trưởng không có), món thiếu, trạng thái; bộ lọc nằm trên địa chỉ trang. Bảng: ảnh nhỏ, giờ, công nhân, món thiếu, kéo dài, lặp lại, trạng thái; trên điện thoại là danh sách. `/vi-pham/:id` mở thẳng chi tiết | `GET /api/vi-pham`, `/api/vi-pham/{id}`, `/anh`, `/clip`, `GET /api/cong-nhan` |
 | `/bang-cong` | `AttendancePage` | Bảng công ngày | Chọn ngày, lọc tổ, thẻ tóm tắt bấm để lọc, bảng có dòng mở rộng xem phiên (`SessionList`), menu "⋯": Chấm công thủ công, Thêm phép, Nhật ký sửa, Xem lịch sử kiểm tra | `GET /api/bang-cong`, `/api/to-doi` + API của hộp Ngày công |
 | `/bang-cong-thang` | `MonthlyAttendancePage` | Bảng công tháng | Đổi tháng, lọc tổ, chú giải màu, ô từng ngày có chữ khi rê chuột, chấm đen ở góc = có can thiệp thủ công, các cột tổng, Xuất Excel | `GET /api/bang-cong/thang`, `/excel`, `/api/to-doi` |
 | `/viec-can-xu-ly` | `TodoPage` | Việc cần xử lý | Lọc theo loại (Thiếu giờ ra, Đi muộn, Về sớm, Vắng chưa có phép, Phép chờ duyệt; DA3: các loại hồ sơ an toàn, Đồ bảo hộ đến hạn thay; chỉ các loại người xem có quyền), bảng việc, nút Nhập giờ ra, Thêm phép, Xác nhận không phép, Mở ngày công, Duyệt, Từ chối; DA3: Mở hồ sơ an toàn, Mở hồ sơ sức khoẻ, Mở hợp đồng, Mở đồ bảo hộ (người chỉ xem chứng chỉ: Xem hồ sơ an toàn, Xem đồ bảo hộ) | `GET /api/viec-can-xu-ly`, `POST .../xac-nhan-khong-phep`, `POST /api/phep/{id}/duyet`, `/tu-choi` |
@@ -256,6 +288,8 @@ Hộp dùng chung:
 |---|---|---|
 | `ManualAttendanceModal` (hộp "Ngày công": tab Phiên làm việc, Phép, Nhật ký sửa) | Bảng công ngày, Việc cần xử lý, tab Bảng công của công nhân, chi tiết lượt | `GET /api/bang-cong/cong-nhan/{id}/{ngay}`, `POST /api/phien`, `PATCH /api/phien/{id}`, `POST /api/phien/{id}/huy`, `POST /api/phep/{id}/huy`, `/duyet`, `/tu-choi`. Không có `cham_cong.sua`: chỉ xem. Tab Phép hiện cả phép chờ duyệt |
 | `LeaveModal` (Thêm phép) | Bảng công ngày, Việc cần xử lý, tab Phép. Người không có `phep.duyet` (tổ trưởng) thấy ghi chú "Phép sẽ chờ ban chỉ huy hoặc nhân sự duyệt" | `POST /api/phep` |
+| `ViPhamDetailModal` (chi tiết vi phạm, DA5) | Trang Giám sát, trang Vi phạm, thông báo nổi. Ảnh, clip (chỉ tải khi chọn), thời gian từng món, các lần lặp; nêu lý do khi không có ảnh hoặc clip | `GET /api/vi-pham/{id}`, `/anh`, `/clip` |
+| `ThongBaoViPham` (thông báo nổi vi phạm mới, DA5) | Mọi trang quản lý, không có ở Màn hình cổng. Mỗi vi phạm một lần trong mỗi tab, bấm vào mở chi tiết | `/ws/events` |
 | `DoiMatKhauModal` (Đổi mật khẩu) | Menu người dùng; tự mở và không đóng được khi tài khoản phải đổi mật khẩu | `POST /api/toi/doi-mat-khau` |
 
 ## 6. Phân quyền (DA2)
@@ -274,7 +308,7 @@ Hộp dùng chung:
 
 ### 6.1. Ma trận quyền
 
-Đây là bảng quyền chính thức (`DE_TAI_DO_AN.md` mục 13, 23/12/2026): sinh từ `app/quyen.py` bằng `python scripts/ma_tran_quyen.py --ghi`, không sửa tay. "Có": mọi tổ; "Tổ mình": chỉ tổ của tổ trưởng; "Không": không có quyền. Cột "Dòng mục 5": dòng tương ứng của bảng quyền trong `DE_TAI_DO_AN.md` mục 5; dòng nào ở mục 5 có hai mức (xem / sửa) được tách thành hai mã. `luot.xem_hom_nay` chỉ dành cho bảo vệ, vai trò có `cham_cong.xem` đã xem được mọi ngày. Mã của phần chưa làm (chứng chỉ, sức khoẻ, giám sát, vi phạm, tăng ca, phân ca) khai báo sẵn, chưa có đường dẫn dùng. Test Q2 so bảng này với một bản chép độc lập của mục 5.
+Đây là bảng quyền chính thức (`DE_TAI_DO_AN.md` mục 13, 23/12/2026): sinh từ `app/quyen.py` bằng `python scripts/ma_tran_quyen.py --ghi`, không sửa tay. "Có": mọi tổ; "Tổ mình": chỉ tổ của tổ trưởng; "Không": không có quyền. Cột "Dòng mục 5": dòng tương ứng của bảng quyền trong `DE_TAI_DO_AN.md` mục 5; dòng nào ở mục 5 có hai mức (xem / sửa) được tách thành hai mã. `luot.xem_hom_nay` chỉ dành cho bảo vệ, vai trò có `cham_cong.xem` đã xem được mọi ngày. Mã của phần chưa làm (xác minh vi phạm, báo cáo an toàn, tăng ca, phân ca) khai báo sẵn, chưa có đường dẫn dùng. Test Q2 so bảng này với một bản chép độc lập của mục 5.
 
 <!-- MA_TRAN_QUYEN: bat dau -->
 | Mã quyền | Quyền | Dòng mục 5 | Quản trị `quan_tri` | Ban chỉ huy `ban_chi_huy` | Giám sát an toàn `giam_sat_an_toan` | Tổ trưởng `to_truong` | Nhân sự `nhan_su` | Bảo vệ `bao_ve` |
@@ -317,6 +351,8 @@ Trích `QUYEN_TRANG` trong `frontend/src/lib/quyen.js`: có một trong các mã
 | Tổ đội | `/to-doi` | `cong_nhan.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng, Nhân sự |
 | Nhà thầu (DA3) | `/nha-thau` | `cong_nhan.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng, Nhân sự |
 | Lịch sử kiểm tra | `/lich-su` | `cham_cong.xem` hoặc `luot.xem_hom_nay` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự, Bảo vệ |
+| Giám sát (DA5) | `/giam-sat` | `giam_sat.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn |
+| Vi phạm (DA5) | `/vi-pham` | `vi_pham.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng (tổ mình) |
 | Bảng công ngày | `/bang-cong` | `cham_cong.xem` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự |
 | Bảng công tháng | `/bang-cong-thang` | `cham_cong.xem` | Quản trị, Ban chỉ huy, Tổ trưởng, Nhân sự |
 | Việc cần xử lý | `/viec-can-xu-ly` | `cham_cong.sua` hoặc `phep.de_nghi` hoặc `phep.duyet` hoặc `chung_chi.xem` | Quản trị, Ban chỉ huy, Giám sát an toàn, Tổ trưởng, Nhân sự |
