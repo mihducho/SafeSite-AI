@@ -100,6 +100,11 @@ nền sáng, màn hình cổng nền tối; font Be Vietnam Pro 5.3.0 (`@fontsou
   `DATABASE_URL` tới đó.
   và chỉnh giờ ca cho hợp giờ thi: `seed_demo.py --ca 13:00-17:00` (hoặc trang Ca làm). Chống quét trùng mặc định 10 phút; khi
   demo nên đặt 1 phút ở trang Cấu hình ca (`PATCH /api/ca-lam` `phut_chong_trung`).
+- **Mở Edge sớm khi trình diễn**: mở Edge và các trang cần dùng trước ít nhất 10 phút, hoặc xem trang Giám sát bằng Chrome.
+  Hồ sơ Edge mới làm một dịch vụ của Windows bận khoảng 3 phút, bắt đầu hơn 1 phút sau khi mở; trong lúc đó giám sát chậm hẳn
+  (`docs/VIEC_TREO.md` việc 12).
+- **Trước ngày bảo vệ**: chạy `.\cong` một lần (sau `.\web`), đăng nhập và để mở ít nhất 10 phút, vì cửa sổ này dùng hồ sơ Edge riêng,
+  lần đầu là hồ sơ mới.
 - **Chấm công v2** (phiên vào-ra, phép, nhật ký, Việc cần xử lý): quy tắc trong `docs/LOGIC_CHAM_CONG.md`; thử bằng
   `.venv\Scripts\python.exe scripts\kich_ban_cham_cong.py`.
 - **Cấu trúc CSDL đổi bằng Alembic** (từ DA0, 22/12/2026; quy ước trong `migrations/README.md`). CSDL ở phiên bản cũ thì ứng

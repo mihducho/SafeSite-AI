@@ -165,7 +165,7 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Chấm chính thức,
   chỉnh ngưỡng và chạy thật đều dùng đầu ra không NMS. `so_sanh_yolo.py` chấm cả hai (bảng 6); chỉ xem lại nếu có NMS hơn rõ trên tập lab.
 
-### 12. Đo tốc độ giám sát và YOLO: **đã có số chính thức (29/12/2026), riêng trường hợp D CHƯA KẾT LUẬN**
+### 12. Đo tốc độ giám sát và YOLO: **đã có số chính thức (29/12/2026); trường hợp D CHƯA KẾT LUẬN, quyết định không đo lại (30/12/2026)**
 
 - **Kết quả** (`docs/bao_cao/ket_qua_goc/toc_do_giam_sat_20261229_2303.md` và `.json`; mã nguồn `a419569`; 14 lần đo, từ 23:04). "Thiếu khung" là % thời gian có ít hơn
   8 khung trong 3 giây gần nhất:
@@ -186,14 +186,32 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   | Giây 0–64 | 4,61–4,67 | 0% | khoảng 2 | 100–104 ms | khoảng 70% | 2,7 GHz |
   | Giây 69–124 | 2,66–2,82 | 22–34% | 14–25 | 193–205 ms | 87–89% | 2,2–2,3 GHz |
 
-  C đo cùng cách không có hiện tượng này (`svchost.exe` nhiều nhất 4,4%). Chưa rõ nguyên nhân, đang chẩn đoán.
+  C đo cùng cách không có hiện tượng này (`svchost.exe` nhiều nhất 4,4%).
+- **Nguyên nhân tụt ở giây 69** (chẩn đoán 30/12/2026, Edge 159.0.4402.78). Số trong mục này **chỉ để tham khảo**: phần lớn điều kiện mới đo một lần,
+  lúc VS Code, Chrome và Claude đang mở. Tệp thô: `runs/chan_doan_d/` (không đưa lên git).
+  - **Đã đo:**
+    - Phần `svchost.exe` bận lên là dịch vụ DPS (Diagnostic Policy Service) của Windows. Edge mở bằng hồ sơ mới thì 81–83 giây sau DPS bắt đầu bận, chiếm khoảng
+      12–23% cả máy; giám sát từ 4,34–4,65 còn 2,53–2,91 khung/giây (5 lần đo).
+    - Không phải do SafeGate: chỉ mở Edge với trang trắng, không chạy SafeGate, DPS vẫn bận lên ở giây 79. Hồ sơ đã mở một lần nhưng đóng khi DPS chưa xong
+      thì lần sau vẫn bị (thử một lần).
+    - Để Edge mở 6 phút (một lần đo): DPS bận 3 phút 12 giây, xong khoảng 4 phút 35 giây sau khi mở Edge; giám sát về 4,45 khung/giây dù trang Giám sát vẫn mở.
+    - Không bị: xem bằng Chrome (4,38 khung/giây) và Edge tắt nhóm tính năng phân nhóm người dùng (4,42 khung/giây), mỗi cách một lần đo.
+    - Mở lại hồ sơ mà DPS đã làm xong: lần thử cùng SafeGate (lần d2) **bị lỗi ở kịch bản chẩn đoán, không có số**. Việc "mở lại hồ sơ cũ không bị nữa" mới
+      thử một lần với trang trắng, không chạy SafeGate: 200 giây không thấy DPS bận lên.
+  - **Suy ra, chưa thấy trực tiếp** (xem bên trong DPS cần quyền quản trị):
+    - Edge hỏi Windows mỗi ứng dụng đã dùng mạng bao nhiêu để phân nhóm người dùng; DPS phải đọc kho SRUM (nơi Windows ghi mức dùng tài nguyên của từng
+      ứng dụng) để trả lời. Căn cứ: tắt nhóm tính năng đó thì hết bị; rút thời gian chờ của nó còn 20 giây thì DPS bận ngay ở giây 24; lúc bận DPS đọc tệp
+      20–39 MB/giây; trong `msedge.dll` có tên hàm `GetAttributedNetworkUsageAsync`, trong `chrome.dll` không có.
+    - Cả 6 lần đo chính thức đều bị, vì mỗi lần dùng một hồ sơ Edge mới và đóng Edge trước khi DPS xong.
+  - **Chưa biết:** Edge có hỏi lại định kỳ không; hồ sơ Edge dùng hằng ngày và cửa sổ `.\cong` có bị không (chưa đo).
 - **B vòng 2 phải đo 3 lần** vì Windows tự chạy việc nền: lần 11 `svchost.exe` lên tới 29% cùng lúc với `MoUsoCoreWorker.exe` (Windows Update), lần 12 `CompatTelRunner.exe`
   khoảng 10%. Hai lần đó bị tính là nhiễu, không vào kết quả.
 - **YOLO** (`toc_do_yolo_20261229_235020.md`; `ppe_26s_sh17`, OpenVINO CPU, trung vị mỗi khung): 57,1 ms một mình, 69,6 ms khi cổng chạy cùng, đều dưới mốc tham khảo 100 ms.
   Giữ nhịp 5 khung/giây như khi chạy thật: 59,2 ms. Iris Xe 28,1–30,5 ms, chỉ để tham khảo vì hệ thống ghim OpenVINO ở CPU.
 - **Cổng với webcam thật và camera Imou thật:** xem việc 3.
 - **Giới hạn của các số trên:** phần mềm diệt virus RAV chiếm đều khoảng 12% cả máy; cổng ở A, C, D dùng video lúc nào cũng có người đứng, nặng hơn thực tế.
-- **Còn treo:** kết luận cho D, sau khi rõ nguyên nhân tụt ở giây 69.
+- **Quyết định 30/12/2026: không đo lại D, không sửa công cụ đo. D vẫn CHƯA KẾT LUẬN.** Khi trình diễn: mở Edge và các trang cần dùng trước ít nhất 10 phút,
+  hoặc xem trang Giám sát bằng Chrome (`README.md`).
 - **Số cũ không dùng được:** `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy); `toc_do_yolo_20261227.md` đo bằng
   bản ultralytics cũ 8.4.152 và video cổng. Các số ghi là chạy thử trong `GIAM_SAT_PHONG_LAB.md` cũng không dùng.
 - **Cách đo** (`scripts/do_toc_do_giam_sat.py`): chạy ứng dụng web thật trên CSDL tạm; nguồn giám sát là video 01 của `buoi_B`, nguồn cổng là

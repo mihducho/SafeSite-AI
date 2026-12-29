@@ -376,11 +376,15 @@ Chủ dự án tự đo bằng `do_toc_do_giam_sat.py --chinh-thuc`, lúc không
 - **Thêm một cửa sổ Edge xem trang Giám sát trên cùng máy: CHƯA KẾT LUẬN**, vì cả 6 lần đo đều nhiễu.
   - Khoảng 65 giây đầu: 4,6 khung/giây, không thiếu khung.
   - Từ khoảng giây 69, lần nào cũng vậy: `svchost.exe` của Windows tăng từ khoảng 2% lên 14–25% cả máy, giám sát còn khoảng 2,75 khung/giây. Dưới khoảng 3 khung/giây thì mũ, áo dễ ra `CHUA_RO`.
-  - Tính cả lần đo, 9,9–14,9% thời gian thiếu khung, vượt mức 5%. Chưa rõ nguyên nhân, đang chẩn đoán.
+  - Tính cả lần đo, 9,9–14,9% thời gian thiếu khung, vượt mức 5%.
+  - **Nguyên nhân, đã đo** (30/12/2026, phần lớn chỉ đo một lần, số chỉ để tham khảo): phần `svchost.exe` bận lên là dịch vụ DPS của Windows, bắt đầu 81–83 giây sau khi mở Edge bằng hồ sơ mới. Chỉ mở Edge với trang trắng, không chạy SafeGate, cũng bị. Để Edge mở 6 phút thì DPS bận 3 phút 12 giây rồi hết, giám sát về 4,45 khung/giây dù trang Giám sát vẫn mở. Xem bằng Chrome thì không bị.
+  - Việc "mở lại hồ sơ cũ không bị nữa" mới thử một lần với trang trắng, không chạy SafeGate; lần thử cùng SafeGate (lần d2) bị lỗi, không có số.
+  - **Suy ra, chưa thấy trực tiếp:** Edge hỏi Windows mỗi ứng dụng đã dùng mạng bao nhiêu, DPS phải đọc kho SRUM (nơi Windows ghi mức dùng tài nguyên của từng ứng dụng) để trả lời.
+  - **Quyết định 30/12/2026:** không đo lại, trường hợp này vẫn CHƯA KẾT LUẬN. Khi trình diễn thì mở Edge trước ít nhất 10 phút hoặc xem bằng Chrome (`README.md`).
 - **Camera Imou thật, cùng lúc cổng chạy bằng webcam thật:** giám sát 4,74 khung/giây, không thiếu khung trong 92 giây. Cổng thì chậm lại: 600 ms khi chạy một mình, 997,5 ms khi kèm giám sát, đạt mức dưới 1000 ms nhưng sát nút (việc 3).
 - **YOLO chiếm khoảng 62% thời gian xử lý mỗi khung** ở trường hợp cổng + giám sát (trung bình 73,8 trong 118,9 ms).
 - **Giới hạn:** phần mềm diệt virus RAV chiếm khoảng 12% cả máy; video cổng lúc nào cũng có người đứng, nặng hơn thực tế.
 
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát; kết luận tốc độ khi có người xem trang Giám sát trên cùng máy (việc 12 trong `VIEC_TREO.md`).
+Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát. Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
