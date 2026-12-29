@@ -256,8 +256,9 @@ class Phep(Base):
 
 class NhatKyChamCong(Base):
     """Nhat ky moi thao tac tay tren bang cong: them_phien / sua_vao / sua_ra / huy_phien / dong_khi_nghi_viec /
-    them_phep / huy_phep / xac_nhan_khong_phep / xac_nhan_vang. gia_tri_cu / gia_tri_moi: chu de doc (vd "07:00:00").
-    xac_nhan_vang: cach luu duy nhat cua "xac nhan vang khong phep" (ngay vang thuong khong co dong attendance)."""
+    them_phep / huy_phep / xac_nhan_khong_phep / xac_nhan_vang / bo_qua_chua_cham_cong. gia_tri_cu / gia_tri_moi: chu de doc
+    (vd "07:00:00"). xac_nhan_vang: cach luu duy nhat cua "xac nhan vang khong phep" (ngay vang thuong khong co dong
+    attendance); bo_qua_chua_cham_cong: nhu vay voi loi nhac "co mat nhung chua cham cong"."""
     __tablename__ = "nhat_ky_cham_cong"
     id: Mapped[int] = mapped_column(primary_key=True)
     worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE"), index=True)
@@ -406,7 +407,7 @@ class SuKienViPham(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     khoa: Mapped[str] = mapped_column(String(32))
     camera_id: Mapped[int] = mapped_column(ForeignKey("camera_giam_sat.id", name="fk_su_kien_vi_pham_camera_id"))
-    loai: Mapped[str] = mapped_column(String(20))       # thieu_bao_ho / chua_cham_cong / nguoi_la
+    loai: Mapped[str] = mapped_column(String(20))       # thieu_bao_ho / nguoi_la; chua_cham_cong: loi nhac, KHONG phai vi pham
     worker_id: Mapped[int | None] = mapped_column(ForeignKey("workers.id", ondelete="SET NULL",
                                                              name="fk_su_kien_vi_pham_worker_id"), index=True)
     danh_tinh: Mapped[str] = mapped_column(String(15))  # da_xac_dinh / chua_ro

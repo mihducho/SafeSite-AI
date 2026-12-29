@@ -62,13 +62,17 @@ MAC_DINH_DO_AN = {
     "lam_dem": {"tu": "22:00", "den": "06:00"},
     "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_26s_sh17/weights/best.pt", "backend": "openvino",
                  "imgsz": 640, "conf": 0.35, "conf_theo_lop": {}, "fps": 5, "tracker": "bytetrack.yaml", "cua_so_giay": 3.0, "ty_le_thieu_bat": 0.7,
-                 "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "iou_cat_nhau": 0.3,
+                 "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "so_khung_mat_xet": 5, "iou_cat_nhau": 0.3,
                  "chong_lap_phut": 5, "clip_truoc_giay": 5, "clip_sau_giay": 5, "luu_anh_ngay": 90, "so_nguoi_toi_da": 5,
                  "vung": None, "cao_nguoi_toi_thieu": 0.2, "mep_khung": 0.005, "cao_rong_thay_than": 1.5,
                  "so_khung_hop_le_toi_thieu": 8, "phu_cua_so": 0.8, "xoa_ma_sau_giay": 10,
                  "kiem_tra_lai_giay": 2.0, "iou_nghi_ngo": 0.1, "ty_le_sat_nhau": 0.1, "tach_ro_giay": 0.6,
                  "cho_nguoi_lai_giay": 6.0, "mat_dau_giay": 1.0,
-                 "xac_nhan_thieu_giay": 3.0, "dong_sau_giay": 10.0, "gioi_han_chua_ro_moi_phut": 5, "bo_dem_mb": 32},
+                 "xac_nhan_thieu_giay": 3.0, "dong_sau_giay": 10.0, "gioi_han_chua_ro_moi_phut": 5, "bo_dem_mb": 32,
+                 "bat_nguoi_la": True, "nguoi_la_cua_so_giay": 15, "nguoi_la_toi_thieu_giay": 10, "nguoi_la_so_lan": 10,
+                 "nguoi_la_ty_le_dat_toi_da": 0.2, "nguoi_la_diem_mat": 0.90, "nguoi_la_lech_mui": 0.25,
+                 "nguoi_la_dong_sau_giay": 20, "nguoi_la_noi_lai_giay": 60, "nguoi_la_moi_phut": 3,
+                 "bat_chua_cham_cong": True, "chua_cham_cong_giay": 30, "vua_ra_phut": 10},
     "vi_pham": {"cua_so_ngay": 30, "dia_diem": "Phòng lab", "don_vi": "Ban chỉ huy công trường",
                 "telegram": {"bat": False, "chat_id_nhom": None, "so_lan_thu": 5}},
 }
@@ -88,6 +92,7 @@ GIA_TRI_HOP_LE = {
 KHOA_DUNG_SAI = [("cong_nhanh", "dung_som"), ("chong_gia_mao", "bat"), ("face", "lat_ngang_cong"),
                  ("dieu_kien", "bat_buoc_kham_suc_khoe"),
                  ("dieu_kien", "bat_buoc_hop_dong"), ("tang_ca", "cho_phep_300_gio"), ("giam_sat", "bat"),
+                 ("giam_sat", "bat_nguoi_la"), ("giam_sat", "bat_chua_cham_cong"),
                  ("vi_pham", "telegram", "bat")]
 
 
@@ -140,6 +145,10 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
                                              for v in theo_lop.values()):
         raise ValueError(f"Cấu hình sai ({path}): giam_sat.conf_theo_lop = {theo_lop!r}. Giá trị hợp lệ: "
                          "{tên lớp: số trong khoảng (0; 1)}, ví dụ {Hardhat: 0.30}, hoặc {} (dùng chung giam_sat.conf)")
+    can, xet = (settings["giam_sat"][k] for k in ("so_khung_mat_toi_thieu", "so_khung_mat_xet"))
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in (can, xet)) or not 1 <= can <= xet:
+        raise ValueError(f"Cấu hình sai ({path}): giam_sat.so_khung_mat_toi_thieu = {can!r}, giam_sat.so_khung_mat_xet = {xet!r}. "
+                         "Giá trị hợp lệ: số nguyên từ 1, so_khung_mat_xet không nhỏ hơn so_khung_mat_toi_thieu")
     if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
         raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
                          "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")

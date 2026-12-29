@@ -1,4 +1,5 @@
-"""Luu su kien vi pham vao CSDL va don anh, clip qua han (DA5; docs/GIAM_SAT_PHONG_LAB.md).
+"""Luu su kien cua giam sat vao CSDL va don anh, clip qua han (DA5; docs/GIAM_SAT_PHONG_LAB.md). Su kien chua_cham_cong luu chung bang
+nhung chi la loi nhac (Viec can xu ly), KHONG phai vi pham: khong thong bao, khong anh, khong clip.
 
 HangChoGhi: hang cho co gioi han va MOT luong ghi. Moi su kien co mot khoa ngau nhien sinh luc mo; ghi lai cung khoa thi cap nhat dong cu, nen
 CSDL loi giua chung khong tao trung. Hang cho giu trang thai MOI NHAT cua tung su kien, theo thu tu su kien vao hang.
@@ -21,7 +22,8 @@ from sqlalchemy.exc import TimeoutError as HetKetNoi
 from app.db import Database, utcnow
 from app.models import SuKienViPham, Worker
 from src.giam_sat.minh_chung import NHO_SU_KIEN
-from src.giam_sat.su_kien import DA_XAC_DINH, GIOI_HAN, GOP, SuKien, ThayDoi
+from src.giam_sat.su_kien import CHUA_CHAM_CONG, DA_XAC_DINH, GOP, SuKien, ThayDoi
+from src.giam_sat.su_kien_nguoi import SuKienNguoi
 
 log = logging.getLogger("uvicorn.error")
 CHO_XAC_MINH = "cho_xac_minh"
@@ -213,10 +215,13 @@ class HangChoGhi:
             return tin
 
     @staticmethod
-    def _tin(s, e: SuKienViPham, doi: list[str]) -> tuple[dict, int | None]:
-        """Noi dung thong bao CHI gom cac truong nay (khong co diem, nguoi AI doan, to, duong dan tep)."""
+    def _tin(s, e: SuKienViPham, doi: list[str]) -> tuple[dict, int | None] | None:
+        """Noi dung thong bao CHI gom cac truong nay (khong co diem, nguoi AI doan, to, duong dan tep). loai_vi_pham: khong dat ten
+        "loai", do la loai tin ("vi_pham"). None = khong bao."""
+        if e.loai == CHUA_CHAM_CONG:
+            return None
         nguoi = None if e.worker_id is None else s.get(Worker, e.worker_id)
-        return ({"id": e.id, "thay_doi": doi, "cong_nhan": None if nguoi is None else {"ma": nguoi.code, "ten": nguoi.full_name},
+        return ({"id": e.id, "loai_vi_pham": e.loai, "thay_doi": doi, "cong_nhan": None if nguoi is None else {"ma": nguoi.code, "ten": nguoi.full_name},
                  "mon_thieu": list(e.mon_thieu), "bat_dau_luc": e.bat_dau_luc, "ket_thuc_luc": e.ket_thuc_luc},
                 None if nguoi is None else nguoi.team_id)
 
@@ -246,7 +251,7 @@ class NoiLuuViPham:
 
     def thay_doi(self, d: ThayDoi) -> None:
         e = d.su_kien
-        if d.loai == GIOI_HAN:
+        if e is None:  # vuot gioi han moi phut: khong co su kien
             return
         if e.so not in self._khoa:
             self._them(e, d.giay)
@@ -267,7 +272,7 @@ class NoiLuuViPham:
     def xong(self) -> None:
         pass
 
-    def _them(self, e: SuKien, giay: float) -> None:
+    def _them(self, e: SuKien | SuKienNguoi, giay: float) -> None:
         khoa, moc = uuid.uuid4().hex, self.moc()
         self._khoa[e.so], self._so[khoa], self._moc[e.so] = khoa, e.so, moc
         self._ten[e.so] = f"{(moc + timedelta(seconds=giay)).astimezone(self.tz):%Y-%m-%d/%H%M%S}_{khoa[:12]}"
@@ -276,18 +281,18 @@ class NoiLuuViPham:
             for kho in (self._moc, self._ten, self._da_gop):
                 kho.pop(cu, None)
 
-    def _du_lieu(self, e: SuKien) -> dict:
+    def _du_lieu(self, e: SuKien | SuKienNguoi) -> dict:
         d, moc = e.du_lieu(), self._moc[e.so]
         luc = lambda giay: None if giay is None else moc + timedelta(seconds=giay)  # noqa: E731
         return {"camera_id": self.camera_id, "loai": d["loai"], "worker_id": self.id_cua_ma.get(e.ma_cong_nhan),
-                "danh_tinh": d["danh_tinh"], "diem": d["diem"], "nguoi_ai_doan": self.id_cua_ma.get(e.nguoi_ai_doan),
+                "danh_tinh": d["danh_tinh"], "diem": d["diem"], "nguoi_ai_doan": self.id_cua_ma.get(d["nguoi_ai_doan"]),
                 "mon_thieu": d["mon_thieu"], "bat_dau_luc": luc(e.bat_dau), "ket_thuc_luc": luc(e.ket_thuc),
                 "chi_tiet": {**d["chi_tiet"], "moc_luc": moc.isoformat(), "da_gop": list(self._da_gop.get(e.so, []))}}
 
 
 # ---------- luc khoi dong va hang ngay ----------
 def dong_su_kien_do_dang(db: Database) -> int:
-    """Su kien con mo do lan truoc tat dot ngot: dong voi ly do tat_dot_ngot. Gio ket thuc = lan cuoi con thay thieu DA LUU."""
+    """Su kien con mo do lan truoc tat dot ngot: dong voi ly do tat_dot_ngot. Gio ket thuc = lan cuoi con thay DA LUU."""
     with db.session() as s:
         ds = s.scalars(select(SuKienViPham).where(SuKienViPham.ket_thuc_luc.is_(None))).all()
         for e in ds:
@@ -296,7 +301,8 @@ def dong_su_kien_do_dang(db: Database) -> int:
             for m in mon.values():
                 if m.get("ket_thuc_giay") is None:
                     m["ket_thuc_giay"], m["ly_do"] = m.get("thay_cuoi_giay"), TAT_DOT_NGOT
-            cuoi = max((m["ket_thuc_giay"] for m in mon.values() if m.get("ket_thuc_giay") is not None), default=None)
+            cuoi = max((m["ket_thuc_giay"] for m in mon.values() if m.get("ket_thuc_giay") is not None),
+                       default=ct.get("thay_cuoi_giay"))  # su kien khong co mon nao (nguoi_la, chua_cham_cong)
             e.ket_thuc_luc = e.bat_dau_luc
             if cuoi is not None and ct.get("moc_luc"):
                 e.ket_thuc_luc = max(e.bat_dau_luc, datetime.fromisoformat(ct["moc_luc"]) + timedelta(seconds=cuoi))

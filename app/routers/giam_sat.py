@@ -1,7 +1,8 @@
 """API giam sat phong lab va su kien vi pham, CHI DOC (DA5; DE_TAI_DO_AN.md muc 5, 6.7, 6.9).
 
 Quyen: trang thai can giam_sat.xem; su kien, anh, clip can vi_pham.xem. To truong chi thay su kien cua cong nhan to minh (khong thay su kien chua ro
-danh tinh), xem duoc anh nhung khong xem duoc clip: anh da lam mo mat nguoi khac, clip thi khong.
+danh tinh, nguoi la), xem duoc anh nhung khong xem duoc clip: anh da lam mo mat nguoi khac, clip thi khong.
+Su kien chua_cham_cong nam chung bang nhung KHONG phai vi pham: moi API vi pham coi nhu khong co (hien o Viec can xu ly).
 """
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -18,12 +19,14 @@ from app.auth import current_user
 from app.db import get_db, utcnow
 from app.models import SuKienViPham, User, Worker
 from app.quyen import GIAM_SAT_XEM, VI_PHAM_XEM, pham_vi_to, yeu_cau
-from app.routers.api import _get, _iso, _state, _tz
+from app.routers.api import _iso, _state, _tz
 from app.services import cham_cong
 from app.services.vi_pham import TAT_DOT_NGOT, tep_trong
+from src.giam_sat.su_kien import CHUA_CHAM_CONG
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 
+LOAI = Literal["thieu_bao_ho", "nguoi_la"]
 TRANG_THAI = Literal["cho_xac_minh", "dung", "bao_nham"]
 DANH_TINH = Literal["da_xac_dinh", "chua_ro"]
 MON = Literal["hardhat", "vest"]
@@ -69,7 +72,9 @@ def su_kien_json(e: SuKienViPham, tz, user: User, luu_ngay: int) -> dict:
 
 
 def _su_kien(db: Session, su_kien_id: int, user: User) -> SuKienViPham:
-    e = _get(db, SuKienViPham, su_kien_id, "sự kiện vi phạm")
+    e = db.get(SuKienViPham, su_kien_id)
+    if e is None or e.loai == CHUA_CHAM_CONG:
+        raise HTTPException(404, f"Không có sự kiện vi phạm id={su_kien_id}")
     to = pham_vi_to(user)
     if to is not None and (e.worker is None or e.worker.team_id != to):
         raise HTTPException(403, KHONG_THUOC_TO)
@@ -109,20 +114,23 @@ def monitoring_status(request: Request):
 
 @router.get("/vi-pham", tags=["vi pham"])
 def list_violations(request: Request, ngay: date | None = Query(None, description="YYYY-MM-DD, giờ Việt Nam"),
-                    trang_thai: TRANG_THAI | None = None, cong_nhan_id: int | None = None, danh_tinh: DANH_TINH | None = None,
+                    loai: LOAI | None = None, trang_thai: TRANG_THAI | None = None, cong_nhan_id: int | None = None,
+                    danh_tinh: DANH_TINH | None = None,
                     mon: MON | None = Query(None, description="Sự kiện có thiếu món này"),
                     trang: int = Query(1, ge=1), so_dong: int | None = Query(None, ge=1), db: Session = Depends(get_db),
                     user: User = Depends(yeu_cau(VI_PHAM_XEM))):
     """Sự kiện vi phạm, mới nhất trước. Tổ trưởng: sự kiện của công nhân tổ mình."""
     st, tz = _state(request), _tz(request)
     so_dong = min(so_dong or st.settings["web"]["page_size"], st.settings["web"]["max_page_size"])
-    stmt = select(SuKienViPham)
+    stmt = select(SuKienViPham).where(SuKienViPham.loai != CHUA_CHAM_CONG)
     to = pham_vi_to(user)
     if to is not None:
         stmt = stmt.where(SuKienViPham.worker_id.in_(select(Worker.id).where(Worker.team_id == to)))
     if ngay is not None:
         dau, cuoi = cham_cong.khoang_ngay(ngay, tz)
         stmt = stmt.where(SuKienViPham.bat_dau_luc >= dau, SuKienViPham.bat_dau_luc < cuoi)
+    if loai:
+        stmt = stmt.where(SuKienViPham.loai == loai)
     if trang_thai:
         stmt = stmt.where(SuKienViPham.trang_thai == trang_thai)
     if cong_nhan_id is not None:

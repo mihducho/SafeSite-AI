@@ -38,7 +38,7 @@ from src.giam_sat.theo_doi import KetQuaKhung, Nguoi  # noqa: E402
 from src.giam_sat.trang_thai_nguoi import CHUA_RO  # noqa: E402
 from src.utils.visualize import RED  # noqa: E402
 
-TRUONG = {"loai", "id", "thay_doi", "cong_nhan", "mon_thieu", "bat_dau_luc", "ket_thuc_luc"}
+TRUONG = {"loai", "loai_vi_pham", "id", "thay_doi", "cong_nhan", "mon_thieu", "bat_dau_luc", "ket_thuc_luc"}
 
 
 class EventsGia:

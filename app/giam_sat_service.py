@@ -25,7 +25,7 @@ from app.config import AppConfig
 from app.db import Database, utcnow
 from app.gate_service import DANG_CHAY, DANG_KHOI_DONG, LOI, TAT
 from app.models import CameraGiamSat, Gate
-from app.services.cham_cong import mui_gio
+from app.services.cham_cong import ma_duoc_phep_co_mat, mui_gio
 from app.services.nhan_dien import NhanDien, mau_theo_ma
 from app.services.vi_pham import HangChoGhi, NoiLuuViPham
 from src.checkpoint.camera import CameraError, CameraReader, check_rotate, parse_source
@@ -40,6 +40,7 @@ from src.giam_sat.ve import anh_bao, ve
 log = logging.getLogger("uvicorn.error")
 CHO_CONG_GIAY = 60.0        # cho cong nap mo hinh truoc
 THU_LAI_GIAY = 15.0         # loi khong phai do camera (mo hinh, CSDL, cau hinh): thu lai sau bay nhieu giay
+CO_MAT_GIAY = 3.0           # doc lai tap cong nhan duoc phep co mat sau bay nhieu giay
 KHONG_HINH_GIAY = 3.0       # nhu NO_FRAME_SECONDS cua cong: qua bay nhieu giay khong co khung moi thi bao mat camera
 MO_LAI_GIAY = 60.0          # khong co khung nao lau hon the thi dong camera va mo lai tu dau
 XET_NGUON_GIAY = 5.0        # dang chay: bao lau xem lai nguon cua cong mot lan
@@ -150,7 +151,9 @@ class SoKhop:
 
     def __call__(self, vector) -> MatchResult:
         self.cap_nhat()
-        return match(vector, self._mau, *self.nhan_dien.nguong)
+        kq = match(vector, self._mau, *self.nhan_dien.nguong)
+        # dang dung mau cu ma khong nhan ra ai: co the la nguoi moi dang ky -> khong biet (khong co diem), khong phai nguoi la
+        return MatchResult(None) if self.loi and kq.ma is None else kq
 
     def cap_nhat(self) -> None:
         if time.monotonic() < self._thu_lai:
@@ -166,6 +169,36 @@ class SoKhop:
         except SQLAlchemyError as e:
             self.loi = f"Chưa đọc được mẫu khuôn mặt từ CSDL ({type(e).__name__}), đang dùng mẫu cũ"
             self._thu_lai = time.monotonic() + THU_LAI_GIAY
+
+
+class CoMat:
+    """co_mat cua XuLySuKien: ma cong nhan duoc phep co mat, doc lai moi CO_MAT_GIAY giay. None = khong doc duoc CSDL.
+    CSDL tat thi moi lan ket noi lam vong giam sat dung khoang 2 giay, nen khi SoKhop da bao loi thi chi SoKhop thu lai."""
+
+    def __init__(self, db: Database, so_khop: SoKhop, vua_ra_phut: float):
+        self.db, self.so_khop, self.vua_ra_phut = db, so_khop, vua_ra_phut
+        self.loi: str | None = None
+        self._ma: set[str] | None = None
+        self._doc_lai = 0.0
+
+    def __call__(self) -> set[str] | None:
+        if self.so_khop.loi:
+            self.so_khop.cap_nhat()
+            if self.so_khop.loi:
+                self._doc_lai = 0.0
+                return None
+        if time.monotonic() >= self._doc_lai:
+            try:
+                with self.db.session() as s:
+                    self._ma = ma_duoc_phep_co_mat(s, self.vua_ra_phut)
+                self.loi, cho = None, CO_MAT_GIAY
+            except SQLAlchemyError as e:
+                if self.loi is None:
+                    log.warning("Giam sat: chua doc duoc gio cong (%s), tam dung nhac cham cong", type(e).__name__)
+                self.loi = f"Chưa đọc được giờ công từ CSDL ({type(e).__name__}), tạm dừng nhắc chấm công"
+                self._ma, cho = None, THU_LAI_GIAY
+            self._doc_lai = time.monotonic() + cho
+        return self._ma
 
 
 class GiamSatService:
@@ -194,6 +227,7 @@ class GiamSatService:
         self._xu_ly: XuLySuKien | None = None
         self._noi_luu: NoiLuuViPham | None = None
         self._so_khop: SoKhop | None = None
+        self._co_mat: CoMat | None = None
         self._giay_cuoi: float | None = None
         self._hinh: tuple | None = None          # (khung, KetQua, vung) moi nhat
         self._khoa_ve = threading.Lock()
@@ -227,15 +261,15 @@ class GiamSatService:
 
     def trang_thai(self) -> dict:
         """loi: cau ky thuat cho nguoi quan tri. van_de: ma de giao dien hien cau de hieu."""
-        nay, hang, khop = time.monotonic(), self._hang, self._so_khop
+        nay, hang, khop, co_mat = time.monotonic(), self._hang, self._so_khop, self._co_mat
         chay, mat = self.trang_thai_chay == DANG_CHAY, self._mat_hinh()
         gan = [t for t in list(self._nhip) if t >= nay - 5]
         fps = round((len(gan) - 1) / (gan[-1] - gan[0]), 1) if chay and not mat and len(gan) >= 2 and gan[-1] > gan[0] else None
         loi_tep = next(iter(list(self._loi_tep.values())), None)
-        loi = [self.loi, MAT_CAMERA if mat and not self.loi else None, hang and hang.loi, khop and khop.loi, loi_tep]
+        loi = [self.loi, MAT_CAMERA if mat and not self.loi else None, hang and hang.loi, khop and khop.loi, co_mat and co_mat.loi, loi_tep]
         trung = self.loi == TRUNG_NGUON
         van_de = {"mat_camera": mat, "trung_camera": trung, "loi": self.trang_thai_chay == LOI and not mat and not trung,
-                  "csdl": hang and hang.loi or khop and khop.loi, "ghi_tep": loi_tep}
+                  "csdl": hang and hang.loi or khop and khop.loi or co_mat and co_mat.loi, "ghi_tep": loi_tep}
         return {"trang_thai": self.trang_thai_chay, "loi": "; ".join(x for x in loi if x) or None, "mat_camera": mat,
                 "van_de": [ma for ma, co in van_de.items() if co], "khung_giay": fps, "so_nguoi": self._so_nguoi if chay and not mat else 0,
                 "so_cho_luu": hang.so_cho if hang else 0, "so_bi_bo": hang.so_bi_bo if hang else 0,
@@ -365,7 +399,8 @@ class GiamSatService:
     def _tao_xu_ly(self, st: dict) -> None:
         self._noi_luu = nl = NoiLuuViPham(self._hang, self.camera_id, self.tz, self._so_khop.id_cua_ma,
                                           lambda: utcnow() - timedelta(seconds=time.monotonic() - self._t0), self._khi_tep)
-        self._xu_ly = XuLySuKien(st, MinhChung(self.thu_muc, st, self._mo_hinh.tim_mat_anh, nl.dat_ten, cho_phep=True), nl)
+        self._co_mat = CoMat(self.db, self._so_khop, st["giam_sat"]["vua_ra_phut"])
+        self._xu_ly = XuLySuKien(st, MinhChung(self.thu_muc, st, self._mo_hinh.tim_mat_anh, nl.dat_ten, cho_phep=True), nl, self._co_mat)
 
     def _bo_xu_ly(self) -> None:
         """Loi trong phan su kien: ghi not nhung gi da co roi lam lai tu dau, khong dung tiep trang thai hong."""
@@ -445,7 +480,7 @@ class GiamSatService:
             log.exception("Giam sat: loi khi tat")
         finally:
             self._hang.dong()
-            self._xu_ly = self._noi_luu = self._hinh = self._da_ve = None
+            self._xu_ly = self._noi_luu = self._co_mat = self._hinh = self._da_ve = None
             self._so_nguoi = 0
             self._loi_tep = {}
             self._mat_camera = False

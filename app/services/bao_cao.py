@@ -14,8 +14,8 @@ from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, 
 from app.quyen import (CHAM_CONG_SUA, CHAM_CONG_XEM, CHUNG_CHI_XEM, CONG_NHAN_SUA, DIEU_KIEN_XEM, PHEP_DE_NGHI,
                        PHEP_DUYET, SUC_KHOE, co_mot_trong, pham_vi_to)
 from app.services import tinh_cong as tc
-from app.services.cham_cong import (GHI_VAO, XAC_NHAN_VANG, ca_mac_dinh, cua_so_vang, gio_ca_ngay, gio_phut, khoang_ngay,
-                                    mui_gio, ngay_cong, phep_cua_ngay, tinh_tu_du_lieu)
+from app.services.cham_cong import (GHI_VAO, XAC_NHAN_VANG, ca_mac_dinh, co_mat_chua_cham_cong, cua_so_vang, gio_ca_ngay, gio_phut,
+                                    khoang_ngay, mui_gio, ngay_cong, phep_cua_ngay, tinh_tu_du_lieu)
 from app.services import bao_ho, dieu_kien as dk
 from app.services.dieu_kien import KHONG_DU_DIEU_KIEN
 from app.services.luot import DO, LY_DO_CHUA_XAC_THUC, LY_DO_GIA_MAO, VANG, XANH, phan_loai_luot
@@ -263,6 +263,7 @@ def excel_bang_cong_thang(data: dict) -> bytes:
 TEN_VIEC = {"thieu_gio_ra": "Thiếu giờ ra", "di_muon_khong_phep": "Đi muộn chưa có phép",
             "ve_som_khong_phep": "Về sớm chưa có phép", "vang_khong_phep": "Vắng chưa có phép",
             "phep_cho_duyet": "Phép chờ duyệt",
+            "co_mat_chua_cham_cong": "Có mặt nhưng chưa chấm công",  # DA5a: loi nhac, khong phai vi pham
             # DA3: ho so an toan (dieu kien vao lam hom nay, chi cong nhan dang lam)
             "chung_chi_het_han": "Chứng chỉ hết hạn", "chung_chi_sap_het_han": "Chứng chỉ sắp hết hạn",
             "thieu_chung_chi": "Thiếu chứng chỉ", "kham_qua_han": "Khám sức khoẻ quá hạn",
@@ -271,6 +272,7 @@ TEN_VIEC = {"thieu_gio_ra": "Thiếu giờ ra", "di_muon_khong_phep": "Đi muộ
             # DA3 muc 5: cap phat do bao ho (app/services/bao_ho.py)
             "bao_ho_den_han_thay": "Đồ bảo hộ đến hạn thay"}
 CO_PHEP_CHO_DUYET = " (có phép đang chờ duyệt)"
+CAMERA_CO_THAY = " (camera phòng lab có thấy trong ngày)"
 # ma ly do dieu kien -> (loai viec, tab o trang chi tiet cong nhan, quyen can de THAY muc; quyet dinh duyet DA3:
 # chung chi -> chung_chi.xem (to truong: to minh; nut sua chi voi chung_chi.sua), kham -> suc_khoe.chi_tiet,
 # hop dong -> cong_nhan.sua)
@@ -342,6 +344,20 @@ def _viec_vang(db: Session, att_cfg: dict, now: datetime, team_id: int | None = 
     return out
 
 
+def _viec_co_mat(db: Session, att_cfg: dict, now: datetime, team_id: int | None, viec_vang: list[dict]) -> list[dict]:
+    """Loai co_mat_chua_cham_cong (DA5a): moi cong nhan moi ngay 1 muc, tu mat khi da co phien cong hoac da bo qua. Muc vang
+    cung nguoi cung ngay (viec_vang): them CAMERA_CO_THAY vao mo ta, de can bo khong xac nhan nham."""
+    tz, thay = mui_gio(att_cfg), co_mat_chua_cham_cong(db, att_cfg, now, team_id)
+    ngay_thay = {(wid, ngay.isoformat()) for wid, ngay in thay}
+    for x in viec_vang:
+        if (x["worker_id"], x["ngay"]) in ngay_thay:
+            x["mo_ta"] += CAMERA_CO_THAY
+    return [{"loai": "co_mat_chua_cham_cong", "ten_loai": TEN_VIEC["co_mat_chua_cham_cong"], "attendance_id": None,
+             "worker_id": x.worker.id, "ma": x.worker.code, "ho_ten": x.worker.full_name, "ngay": x.ngay.isoformat(),
+             "mo_ta": x.mo_ta(tz), "phut": None, "gio_vao": None, "gio_ra": None, "segment_id": None, "phien_vao": None}
+            for x in thay.values() if x.cac_lan and not x.bo_qua]
+
+
 def _viec_phep_cho_duyet(pheps: list[Phep]) -> list[dict]:
     """Loai phep_cho_duyet (DA2): moi phep cho duyet 1 muc, cho nguoi co quyen duyet (nut Duyet / Tu choi)."""
     return [{"loai": "phep_cho_duyet", "ten_loai": TEN_VIEC["phep_cho_duyet"], "attendance_id": None,
@@ -355,10 +371,11 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | 
                    dk_cfg: dict | None = None, bh_cfg: dict | None = None) -> list[dict]:
     """Cac ngay can can bo xu ly: co phien thieu gio ra (chua tinh ngay cong); di muon / ve som KHONG phep qua
     attendance.nguong_can_giai_trinh_phut chua "xac nhan khong phep" (ve som chi xet khi ca ngay do da ket thuc);
-    vang ca ngay chua co phep (_viec_vang); phep cho duyet (DA2).
+    vang ca ngay chua co phep (_viec_vang); co mat nhung chua cham cong (_viec_co_mat, DA5a); phep cho duyet (DA2).
 
     nguoi_xem (DA2, PROMPT_DA2 muc 4.5-4.6): chi tra muc nguoi do XU LY DUOC, trong to cua ho (to truong):
-      thieu_gio_ra: cham_cong.sua; di muon / ve som / vang chua co phep: cham_cong.sua hoac phep.de_nghi (them phep);
+      thieu_gio_ra: cham_cong.sua; di muon / ve som / vang chua co phep, co mat nhung chua cham cong: cham_cong.sua hoac
+      phep.de_nghi (them phep);
       phep_cho_duyet: phep.duyet. None = moi muc, moi to (nhu truoc DA2). Ngay vang / muon / som co phep dang cho
       duyet: van la muc do, mo ta them "(co phep dang cho duyet)". Van la truy van gop: so truy van khong tang theo so
       cong nhan x so ngay.
@@ -371,6 +388,8 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | 
     team_id = pham_vi_to(nguoi_xem)
     xem_thieu, xem_giai_trinh, xem_duyet = xem(CHAM_CONG_SUA), xem(CHAM_CONG_SUA, PHEP_DE_NGHI), xem(PHEP_DUYET)
     out = _viec_vang(db, att_cfg, now, team_id) if xem_giai_trinh else []
+    if xem_giai_trinh:
+        out += _viec_co_mat(db, att_cfg, now, team_id, out)
     nap = (selectinload(Attendance.segments), selectinload(Attendance.worker), selectinload(Attendance.shift))
 
     def trong_to(q):
@@ -423,7 +442,7 @@ def viec_can_xu_ly(db: Session, att_cfg: dict, now: datetime, nguoi_xem: User | 
         cho = db.scalars(q.order_by(Phep.ngay, Phep.id)).all()
         co_cho = {(p.worker_id, p.ngay.isoformat()) for p in cho}
         for x in out:  # ngay vang / muon / som da co phep de nghi, chua duyet: van can xu ly (phep chua co tac dung)
-            if x["loai"] != "thieu_gio_ra" and (x["worker_id"], x["ngay"]) in co_cho:
+            if x["loai"] not in ("thieu_gio_ra", "co_mat_chua_cham_cong") and (x["worker_id"], x["ngay"]) in co_cho:
                 x["mo_ta"] += CO_PHEP_CHO_DUYET
         if xem_duyet:
             out += _viec_phep_cho_duyet(cho)

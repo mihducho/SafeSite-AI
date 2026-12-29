@@ -5,6 +5,7 @@ THIEU cua buoc 2 moi la "nghi thieu"; keo dai them xac_nhan_thieu_giay moi thanh
 Su kien di theo CHU: ten cong nhan, hoac (ma theo doi, doi cua ma) khi chua co ten. Moi lan ma co the da sang nguoi khac (doan nghi
 ngo, mat dau, danh tinh doi) thi ma sang "doi" moi, nen du lieu cua nguoi moi khong bao gio vao su kien cu.
 """
+import itertools
 import math
 from collections import deque
 from dataclasses import dataclass, field
@@ -13,12 +14,17 @@ from src.giam_sat.danh_tinh import GAN, MAU_THUAN, TRUNG
 from src.giam_sat.quy_trinh import KetQua
 from src.giam_sat.trang_thai_nguoi import DU, SAI_SO, THIEU
 
+THIEU_BAO_HO, NGUOI_LA, CHUA_CHAM_CONG = "thieu_bao_ho", "nguoi_la", "chua_cham_cong"  # loai su kien; hai loai sau: su_kien_nguoi.py
 DA_XAC_DINH, CHUA_RO_TEN = "da_xac_dinh", "chua_ro"
 # ly do dong
 DU_DO, MAT_DAU, CHUA_RO_DO, DOI_DANH_TINH, DUNG = "du_do", "mat_dau", "chua_ro", "doi_danh_tinh", "dung_chuong_trinh"
 MAT_HINH = "mat_hinh"  # camera khong co hinh qua dong_sau_giay (dich vu web)
 # loai thay doi
 MO, CAP_NHAT, DONG, NOI_LAI, GOP, LAP, GIOI_HAN = "mở", "cập nhật", "đóng", "nối lại", "gộp", "lặp", "giới hạn"
+
+
+def lam_tron(v: float | None) -> float | None:
+    return None if v is None else round(v, 2)
 
 
 @dataclass
@@ -31,6 +37,7 @@ class MonThieu:
 
 @dataclass
 class SuKien:
+    loai = THIEU_BAO_HO
     so: int
     ma_cong_nhan: str | None
     diem: float | None
@@ -71,9 +78,8 @@ class SuKien:
 
     def du_lieu(self) -> dict:
         """Ten truong theo bang su_kien_vi_pham (DE_TAI_DO_AN.md muc 7). Thoi gian: giay cua nguon hinh."""
-        lam_tron = lambda v: None if v is None else round(v, 2)  # noqa: E731
         return {
-            "loai": "thieu_bao_ho", "trang_thai": "cho_xac_minh", "ma_cong_nhan": self.ma_cong_nhan,
+            "loai": self.loai, "trang_thai": "cho_xac_minh", "ma_cong_nhan": self.ma_cong_nhan,
             "danh_tinh": DA_XAC_DINH if self.ma_cong_nhan else CHUA_RO_TEN,
             "diem": None if self.diem is None else round(self.diem, 3), "nguoi_ai_doan": self.nguoi_ai_doan,
             "mon_thieu": list(self.mon), "bat_dau_giay": lam_tron(self.bat_dau), "ket_thuc_giay": lam_tron(self.ket_thuc),
@@ -89,7 +95,7 @@ class SuKien:
 class ThayDoi:
     giay: float
     loai: str
-    su_kien: SuKien | None  # None: GIOI_HAN
+    su_kien: SuKien | None  # hoac SuKienNguoi (su_kien_nguoi.py); None: khong tao su kien vi vuot gioi han
     ma: int | None = None
     gop_vao: int | None = None
     mon: str | None = None  # LAP: mon thieu cua lan nay
@@ -106,12 +112,13 @@ class _Ma:
 
 
 class QuanLySuKien:
-    def __init__(self, settings: dict):
+    def __init__(self, settings: dict, dem=None):
+        """dem: bo dem so su kien, dung chung voi QuanLySuKienNguoi de so khong trung."""
         self.gs = settings["giam_sat"]
         self.cua_so_lap = self.gs["chong_lap_phut"] * 60
         self._ma: dict[int, _Ma] = {}
         self._sk: list[SuKien] = []     # dang mo, va da dong chua qua chong_lap_phut
-        self._so = 0
+        self._dem = itertools.count(1) if dem is None else dem
         self._chua_ro_luc: deque = deque()  # luc tao cac su kien chua_ro trong 60 giay gan nhat
         self.so_bi_gioi_han = 0         # doan thieu do khong co su kien vi vuot gioi_han_chua_ro_moi_phut
 
@@ -319,8 +326,7 @@ class QuanLySuKien:
         if m.bi_gioi_han:  # van con thieu, gio da tao duoc su kien
             m.bi_gioi_han = False
             self.so_bi_gioi_han -= 1
-        self._so += 1
-        e = SuKien(self._so, m.ten, m.diem, m.ten, {k: MonThieu(m.thieu_tu[k], giay) for k in chac}, giay, [])
+        e = SuKien(next(self._dem), m.ten, m.diem, m.ten, {k: MonThieu(m.thieu_tu[k], giay) for k in chac}, giay, [])
         self._ghi_ma(e, ma)
         self._sk.append(e)
         ra.append(ThayDoi(giay, MO, e, ma))

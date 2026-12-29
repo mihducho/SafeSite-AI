@@ -1,4 +1,4 @@
-"""Anh va clip minh chung cua su kien thieu bao ho (docs/GIAM_SAT_PHONG_LAB.md).
+"""Anh va clip minh chung cua vi pham: thieu bao ho, nguoi la (docs/GIAM_SAT_PHONG_LAB.md).
 
 Vong xu ly chi nen JPEG khung thu nho vao bo dem; tim mat, lam mo, ve anh va ghi clip chay o mot luong rieng. Loi ghi chi thanh
 KetQuaGhi.loi, khong lam mat su kien.
@@ -126,8 +126,8 @@ def ghi_nhan(anh: np.ndarray, box, ten: str | None, mon, thoi_gian: str) -> np.n
     co = max(12, round(20 * k))
     x1, y1, x2, y2 = (int(v) for v in box)
     cv2.rectangle(ra, (x1, y1), (x2, y2), RED, max(2, round(3 * k)))
-    thieu = "Thiếu: " + ", ".join(TEN_MON.get(m, m).lower() for m in mon)
-    o = o_chu(f"{ten or CHUA_RO_DANH_TINH}  {thieu}", co, RED)
+    thieu = "  Thiếu: " + ", ".join(TEN_MON.get(m, m).lower() for m in mon) if mon else ""  # nguoi la: khong co mon nao
+    o = o_chu(f"{ten or CHUA_RO_DANH_TINH}{thieu}", co, RED)
     dan(ra, o, x1, y1 - o.shape[0])
     dan(ra, o_chu(thoi_gian, co, (0, 0, 0)), 0, 0)
     return ra

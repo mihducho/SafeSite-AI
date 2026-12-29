@@ -755,8 +755,8 @@ def reject_leave(phep_id: int, request: Request, body: TuChoiIn | None = None, d
 def todo_list(request: Request, db: Session = Depends(get_db),
               user: User = Depends(yeu_cau(CHAM_CONG_SUA, PHEP_DE_NGHI, PHEP_DUYET, CHUNG_CHI_XEM))):
     """Ngày thiếu giờ ra; ngày đi muộn / về sớm KHÔNG phép quá ngưỡng (attendance.nguong_can_giai_trinh_phut); ngày vắng
-    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; phép chờ duyệt; hồ sơ an toàn (DA3). Mỗi loại
-    chỉ hiện với người có quyền tương ứng, trong tổ của họ (tổ trưởng)."""
+    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; có mặt nhưng chưa chấm công (camera phòng lab, DA5);
+    phép chờ duyệt; hồ sơ an toàn (DA3). Mỗi loại chỉ hiện với người có quyền tương ứng, trong tổ của họ (tổ trưởng)."""
     st = _state(request)
     ds = bao_cao.viec_can_xu_ly(db, st.settings["attendance"], utcnow(), nguoi_xem=user,
                                 dk_cfg=st.settings.get("dieu_kien"), bh_cfg=bao_ho.cau_hinh(st.settings))
@@ -784,6 +784,22 @@ def confirm_no_leave(body: ConfirmIn, request: Request, db: Session = Depends(ge
         raise cham_cong.ChamCongError("Cần gửi attendance_id, hoặc worker_id và ngay")
     w, now = _get(db, Worker, body.worker_id, "công nhân"), utcnow()
     cham_cong.xac_nhan_vang(db, w, body.ngay, body.ly_do, user, att_cfg, now)
+    return bao_cao.chi_tiet_ngay(db, w, body.ngay, att_cfg, now)
+
+
+class BoQuaIn(BaseModel):
+    worker_id: int
+    ngay: date = Field(description="YYYY-MM-DD")
+    ly_do: str = Field(description="Bắt buộc")
+
+
+@router.post("/viec-can-xu-ly/bo-qua-chua-cham-cong", tags=["cham cong"])
+def ignore_present_reminder(body: BoQuaIn, request: Request, db: Session = Depends(get_db),
+                            user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
+    """Bỏ qua lời nhắc "Có mặt nhưng chưa chấm công" của một công nhân trong một ngày. Chỉ ghi nhật ký; bảng công không đổi."""
+    att_cfg, now = _state(request).settings["attendance"], utcnow()
+    w = _get(db, Worker, body.worker_id, "công nhân")
+    cham_cong.bo_qua_chua_cham_cong(db, w, body.ngay, body.ly_do, user, att_cfg, now)
     return bao_cao.chi_tiet_ngay(db, w, body.ngay, att_cfg, now)
 
 

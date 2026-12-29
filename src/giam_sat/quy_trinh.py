@@ -18,6 +18,7 @@ class KetQua:
     danh_tinh: dict[int, str | None] | None = None  # None = khong nhan ten
     doi_danh_tinh: list[DoiDanhTinh] = field(default_factory=list)
     nghi: NghiNgo | None = None
+    nguoi_la: dict[int, float] = field(default_factory=dict)  # {ma dang duoc ket luan la nguoi la: lan thay mat ro dau tien}
 
 
 class QuyTrinh:
@@ -33,4 +34,5 @@ class QuyTrinh:
         nghi = self.nghi_ngo.cap_nhat(kq, giay)
         doi = self.xet.dat_lai(nghi.xoa, giay)
         trang_thai, doi_them = self.xet.cap_nhat(kq, giay)
-        return KetQua(kq, trang_thai, doi + doi_them, *self.nhan_ten.cap_nhat(khung, kq, giay, nghi), nghi)
+        ten = self.nhan_ten.cap_nhat(khung, kq, giay, nghi)
+        return KetQua(kq, trang_thai, doi + doi_them, *ten, nghi, self.nhan_ten.nguoi_la)

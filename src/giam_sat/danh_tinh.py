@@ -3,20 +3,29 @@ goi lai so_khop(vector) -> MatchResult; ma = None khi khong dat nguong / khong d
 
 Moi khung tao toi da 1 vector (~100 ms); tim mat tren vung cat re hon nhieu (~10 ms). Khong thay mat thi giu nguyen, khong
 doan theo vi tri hay quan ao. Vector chi song trong mot lan goi so_khop, khong luu lai, khong ra log.
+
+Gan ten: so_khung_mat_toi_thieu lan khop cung mot cong nhan trong so_khung_mat_xet lan so khop co diem gan nhat cua ma do. Lan khong khop
+ai cung chiem mot cho: nguoi la dung lau thinh thoang bi khop nham, cong don khong gioi han thi truoc sau cung bi gan ten.
+
+Nguoi la: chua co ten, thay mat RO nhieu lan trong thoi gian du dai ma hau nhu khong lan nao dat match_threshold. Chi nho
+(giay, co dat nguong khong) cua tung lan. So khop khong co diem (chua co mau, khong doc duoc mau) la khong biet, khong tinh.
 """
+from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from src.face.analyze import face_centers, head_box
 from src.face.match import MatchResult, match
+from src.face.recognizers.factory import nguong_nhan_dang
 from src.giam_sat.nghi_ngo import NghiNgo
 from src.giam_sat.theo_doi import KetQuaKhung, Nguoi
 
 GAN, MAU_THUAN, NGHI_NGO, TRUNG, MAT_DAU = "gắn", "mâu thuẫn", "nghi ngờ", "trùng", "mất dấu"
 NOI_NGANG = 0.15      # noi vung cat: mat o sat mep box van con du anh quanh mat cho YuNet
 CANH_DAI_TIM_MAT = 640
+SAI_SO = 1e-6         # sai so lam tron (giay, diem mat, ty le)
 
 
 @dataclass(frozen=True)
@@ -31,10 +40,11 @@ class DoiDanhTinh:
 @dataclass
 class _DuLieu:
     thay_luc: float
+    gan_day: deque  # cac lan so khop gan nhat: ma cong nhan khop duoc, None = khong khop ai
     danh_tinh: str | None = None
-    ung_vien: str | None = None  # nguoi ma cac lan quan sat tot gan day cung chi
-    so_lan: int = 0
     vector_luc: float = float("-inf")
+    mat_ro: deque = field(default_factory=deque)  # (giay, co dat nguong khong) cua cac lan thay mat ro khi chua co ten
+    la_tu: float | None = None   # dang duoc ket luan la nguoi la; gia tri: lan thay mat ro dau tien
 
 
 def tao_so_khop(mau: dict[str, np.ndarray], nguong: float, khoang_cach: float) -> Callable[[np.ndarray], MatchResult]:
@@ -48,6 +58,8 @@ class NhanTen:
     def __init__(self, settings: dict, tim_mat, can_mat, nhan_dang, so_khop: Callable):
         self.gs, self.ppe, self.diem_mat = settings["giam_sat"], settings["ppe"], settings["face"]["score_threshold"]
         self.tim_mat, self.can_mat, self.nhan_dang, self.so_khop = tim_mat, can_mat, nhan_dang, so_khop
+        self.nguong = nguong_nhan_dang(settings["face"])[0]
+        self.nguoi_la: dict[int, float] = {}  # cua khung vua xet: {ma duoc ket luan la nguoi la: lan thay mat ro dau tien}
         self._nguoi: dict[int, _DuLieu] = {}
 
     def cap_nhat(self, khung: np.ndarray, kq: KetQuaKhung, giay: float,
@@ -60,25 +72,28 @@ class NhanTen:
             elif ma in nghi.xoa or ma in nghi.dang_nghi:
                 self._bo_ten(ma, giay, NGHI_NGO, doi)
         for n in kq.nguoi:
-            self._nguoi.setdefault(n.ma, _DuLieu(giay)).thay_luc = giay
+            self._nguoi.setdefault(n.ma, _DuLieu(giay, deque(maxlen=self.gs["so_khung_mat_xet"]))).thay_luc = giay
 
         for n in self._thu_tu([n for n in kq.nguoi if n.ma not in nghi.dang_nghi], giay):
             dong = self.mat_cua(khung, n, kq)
             if dong is not None:  # vector duy nhat cua khung nay
                 self._nguoi[n.ma].vector_luc = giay
                 anh = self.can_mat.align(khung, dong)
-                self._quan_sat(n.ma, self.so_khop(self.nhan_dang.embed([anh])), giay, doi)
+                khop = self.so_khop(self.nhan_dang.embed([anh]))
+                self._xet_nguoi_la(n.ma, dong, khop, giay)
+                self._quan_sat(n.ma, khop, giay, doi)
                 break
+        self.nguoi_la = {n.ma: self._nguoi[n.ma].la_tu for n in kq.nguoi if self._nguoi[n.ma].la_tu is not None}
         return {n.ma: self._nguoi[n.ma].danh_tinh for n in kq.nguoi}, doi
 
     def _thu_tu(self, ds: list[Nguoi], giay: float) -> list[Nguoi]:
         """Chua co ten truoc, roi nguoi co ten den han kiem tra lai; trong moi nhom ai lay vector lau nhat thi truoc.
-        Nguoi co ten qua han gap doi duoc len dau, de nguoi la (khong bao gio co ten) khong chiem het luot."""
+        Nguoi co ten qua han gap doi duoc len dau, de nguoi chua co ten khong chiem het luot. Nguoi la da ket luan: nhu nguoi co ten."""
         han, xep = self.gs["kiem_tra_lai_giay"], []
         for n in ds:
             dl = self._nguoi[n.ma]
             cho = giay - dl.vector_luc
-            if dl.danh_tinh is None:
+            if dl.danh_tinh is None and dl.la_tu is None:
                 xep.append((1, dl.vector_luc, n.ma, n))
             elif cho >= han - 1e-6:
                 xep.append((0 if cho >= 2 * han - 1e-6 else 2, dl.vector_luc, n.ma, n))
@@ -106,33 +121,63 @@ class NhanTen:
             return None  # nam ca trong vung dau nguoi ben canh
         return dong[i] if dong[i, 2] >= self.gs["min_face_px"] else None
 
-    def _quan_sat(self, ma: int, khop: MatchResult, giay: float, doi: list) -> None:
-        la_ai = khop.ma
-        if la_ai is None:
+    def _mat_ro(self, dong: np.ndarray) -> bool:
+        mat = float(np.hypot(dong[4] - dong[6], dong[5] - dong[7]))
+        lech = abs(float(dong[8]) - float(dong[4] + dong[6]) / 2)
+        return (float(dong[14]) >= self.gs["nguoi_la_diem_mat"] - SAI_SO and mat > 0
+                and lech <= self.gs["nguoi_la_lech_mui"] * mat + SAI_SO)
+
+    def _xet_nguoi_la(self, ma: int, dong: np.ndarray, khop: MatchResult, giay: float) -> None:
+        """Da ket luan thi giu, ke ca khi kiem tra lai thua hon va cua so khong con du so lan; chi _quen_nguoi_la bo ket luan."""
+        gs, dl = self.gs, self._nguoi[ma]
+        if not gs["bat_nguoi_la"] or dl.danh_tinh is not None or dl.la_tu is not None or khop.diem is None or not self._mat_ro(dong):
             return
-        dl = self._nguoi[ma]
+        ds = dl.mat_ro
+        ds.append((giay, khop.diem >= self.nguong))
+        while ds[0][0] < giay - gs["nguoi_la_cua_so_giay"] - SAI_SO:
+            ds.popleft()
+        if (len(ds) >= gs["nguoi_la_so_lan"] and giay - ds[0][0] >= gs["nguoi_la_toi_thieu_giay"] - SAI_SO
+                and sum(dat for _, dat in ds) <= gs["nguoi_la_ty_le_dat_toi_da"] * len(ds) + SAI_SO):
+            dl.la_tu = ds[0][0]
+
+    def _quan_sat(self, ma: int, khop: MatchResult, giay: float, doi: list) -> None:
+        if khop.diem is None:
+            return
+        la_ai, dl = khop.ma, self._nguoi[ma]
+        if la_ai is None:
+            dl.gan_day.append(None)
+            return
         if dl.danh_tinh is not None and dl.danh_tinh != la_ai:
             self._bo_ten(ma, giay, MAU_THUAN, doi)
-        if dl.ung_vien != la_ai:
-            dl.ung_vien, dl.so_lan = la_ai, 0
-        dl.so_lan += 1
-        if dl.danh_tinh is not None or dl.so_lan < self.gs["so_khung_mat_toi_thieu"]:
+        if any(x not in (None, la_ai) for x in dl.gan_day):  # truoc do khop nguoi khac: dem lai cho nguoi moi
+            dl.gan_day.clear()
+        dl.gan_day.append(la_ai)
+        if dl.danh_tinh is not None or dl.gan_day.count(la_ai) < self.gs["so_khung_mat_toi_thieu"]:
             return
         trung = [m for m, d in self._nguoi.items() if m != ma and d.danh_tinh == la_ai]
         for m in trung:
             self._bo_ten(m, giay, TRUNG, doi)
         if any(self._nguoi[m].thay_luc == giay for m in trung):  # ca hai dang hien: khong biet ai dung, bo ca hai
-            dl.ung_vien, dl.so_lan = None, 0
+            dl.gan_day.clear()
+            self._quen_nguoi_la(dl)
             doi.append(DoiDanhTinh(giay, ma, None, TRUNG))
             return
         dl.danh_tinh = la_ai
+        self._quen_nguoi_la(dl)
         doi.append(DoiDanhTinh(giay, ma, la_ai, GAN, khop.diem))
 
     def _bo_ten(self, ma: int, giay: float, ly_do: str, doi: list) -> None:
         dl = self._nguoi[ma]
         if dl.danh_tinh is not None:
             doi.append(DoiDanhTinh(giay, ma, None, ly_do))
-        dl.danh_tinh, dl.ung_vien, dl.so_lan = None, None, 0
+        dl.danh_tinh = None
+        dl.gan_day.clear()
+        self._quen_nguoi_la(dl)
+
+    @staticmethod
+    def _quen_nguoi_la(dl: _DuLieu) -> None:
+        dl.mat_ro.clear()
+        dl.la_tu = None
 
 
 def _trong(tam: np.ndarray, o) -> np.ndarray:
