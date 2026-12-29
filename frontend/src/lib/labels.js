@@ -119,6 +119,7 @@ export const NHAT_KY = {
   tu_choi_phep: 'Từ chối phép',
   xac_nhan_khong_phep: 'Xác nhận không phép',
   xac_nhan_vang: 'Xác nhận vắng không phép',
+  bo_qua_chua_cham_cong: 'Bỏ qua lời nhắc chưa chấm công',
   bao_nham: 'Báo nhầm',
 }
 
@@ -128,6 +129,7 @@ export const VIEC = {
   di_muon_khong_phep: ['Đi muộn chưa có phép', 'warn'],
   ve_som_khong_phep: ['Về sớm chưa có phép', 'warn'],
   vang_khong_phep: ['Vắng chưa có phép', 'bad'],
+  co_mat_chua_cham_cong: ['Có mặt nhưng chưa chấm công', 'info'],   // DA5: lời nhắc từ camera phòng lab, KHÔNG phải vi phạm
   phep_cho_duyet: ['Phép chờ duyệt', 'info'],
   // DA3: hồ sơ an toàn (backend chỉ trả mục người xem xử lý được; mục sức khoẻ chỉ người xem được sức khoẻ)
   chung_chi_het_han: ['Chứng chỉ hết hạn', 'bad'],
@@ -202,6 +204,8 @@ export const THU_TUAN = [
 export const CHUA_RO = 'Chưa rõ danh tính'
 export const DANH_TINH = { da_xac_dinh: 'Đã rõ danh tính', chua_ro: CHUA_RO }
 
+export const LOAI_VI_PHAM = { thieu_bao_ho: 'Thiếu đồ bảo hộ', nguoi_la: 'Người lạ' }
+
 /** Trạng thái xác minh vi phạm (DA5 chỉ hiển thị, DA6 mới có nút) */
 export const XAC_MINH = {
   cho_xac_minh: ['Chờ xác minh', 'warn'],
@@ -215,6 +219,8 @@ export const VI_SAO_KET_THUC = {
   mat_dau: 'Người đó không còn trong hình',
   chua_ro: 'Không còn nhìn rõ mũ, áo',
   doi_danh_tinh: 'Nhận ra là người khác',
+  nhan_ra_cong_nhan: 'Nhận ra là công nhân đã đăng ký',
+  khong_ro_mat: 'Không còn nhìn rõ mặt',
   dung_chuong_trinh: 'Giám sát được tắt',
   mat_hinh: 'Mất hình từ camera',
   tat_dot_ngot: 'Hệ thống bị tắt đột ngột',
@@ -233,8 +239,8 @@ export const KHONG_CO_CLIP = {
   khong_duoc_xem: 'Tổ trưởng chỉ xem được ảnh, vì clip không làm mờ mặt người khác.',
 }
 
-/** ["hardhat", "vest"] -> "Thiếu mũ bảo hộ, áo phản quang" */
-export const thieuMon = (ds) => `Thiếu ${ds.map((k) => DO_BAO_HO[k] ?? k).join(', ')}`
+/** Một câu cho mọi loại vi phạm: "Thiếu mũ bảo hộ, áo phản quang"; loại không có món nào thì là tên loại: "Người lạ" */
+export const moTaViPham = (loai, monThieu) => (monThieu.length ? `Thiếu ${monThieu.map((k) => DO_BAO_HO[k] ?? k).join(', ')}` : LOAI_VI_PHAM[loai])
 
 /** Tình trạng giám sát phòng lab (API hoặc sự kiện giam_sat_trang_thai) + tình trạng WebSocket -> [câu, tông] */
 export function trangThaiGiamSat(st, ws) {

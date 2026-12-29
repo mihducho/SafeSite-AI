@@ -9,10 +9,10 @@ import { AnhNho, DanhSachGon, KeoDai, TenNguoi } from '../components/vipham/ViPh
 import ViPhamDetailModal from '../components/vipham/ViPhamDetailModal.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { doiNgay, gio, thuNgay } from '../lib/format.js'
-import { DANH_TINH, DO_BAO_HO, DO_BAO_HO_TEN, XAC_MINH } from '../lib/labels.js'
+import { DANH_TINH, DO_BAO_HO, DO_BAO_HO_TEN, LOAI_VI_PHAM, XAC_MINH } from '../lib/labels.js'
 import { selectUser } from '../store/authSlice.js'
 
-const LOC = ['cong_nhan_id', 'danh_tinh', 'mon', 'trang_thai']
+const LOC = ['loai', 'cong_nhan_id', 'danh_tinh', 'mon', 'trang_thai']
 
 /** Dòng của bảng; xem mọi ngày thì chia nhóm theo ngày */
 function cacDong(ds, chiaNgay, dongCua) {
@@ -31,7 +31,7 @@ export default function ViPhamPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const laToTruong = useSelector(selectUser)?.vai_tro === 'to_truong'   // chỉ thấy vi phạm đã rõ là người của tổ mình
+  const laToTruong = useSelector(selectUser)?.vai_tro === 'to_truong'   // chỉ thấy vi phạm đã rõ là người của tổ mình, nên không có người lạ
   const [params, setParams] = useSearchParams()
 
   // Bộ lọc nằm trên địa chỉ trang như Lịch sử kiểm tra: không có "ngay" = hôm nay, "ngay=" (rỗng) = mọi ngày
@@ -66,7 +66,8 @@ export default function ViPhamPage() {
   const dangLoc = LOC.some((k) => filter[k]) || filter.ngay !== cfg.today
   const trong = {
     icon: ShieldCheck, title: dangLoc ? 'Không có vi phạm nào khớp bộ lọc' : 'Hôm nay chưa có vi phạm nào',
-    text: dangLoc ? 'Thử chọn ngày khác hoặc bỏ lọc.' : 'Khi camera giám sát thấy người thiếu mũ hoặc áo, vi phạm sẽ hiện ở đây.',
+    text: dangLoc ? 'Thử chọn ngày khác hoặc bỏ lọc.'
+      : `Khi camera giám sát thấy ${laToTruong ? 'người trong tổ thiếu mũ hoặc áo' : 'người thiếu mũ, áo hoặc người lạ'}, vi phạm sẽ hiện ở đây.`,
   }
   const sub = data ? `${data.tong} vi phạm${filter.ngay ? ` · ${thuNgay(filter.ngay)}` : ' · mọi ngày'}` : ' '
 
@@ -79,6 +80,12 @@ export default function ViPhamPage() {
           <Segmented ariaLabel="Chọn nhanh ngày" value={nhanh} onChange={(v) => setFilter({ ngay: v === 'hom_nay' ? cfg.today : v === 'hom_qua' ? homQua : '' })}
             options={[{ value: 'hom_nay', label: 'Hôm nay' }, { value: 'hom_qua', label: 'Hôm qua' }, { value: 'tat_ca', label: 'Mọi ngày' }]} />
           <Form.Control type="date" value={filter.ngay} onChange={(e) => setFilter({ ngay: e.target.value })} aria-label="Ngày" />
+          {!laToTruong && (
+            <Form.Select value={filter.loai} onChange={(e) => setFilter({ loai: e.target.value })} aria-label="Loại vi phạm">
+              <option value="">Mọi loại vi phạm</option>
+              {Object.entries(LOAI_VI_PHAM).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </Form.Select>
+          )}
           <Form.Select value={filter.cong_nhan_id} onChange={(e) => setFilter({ cong_nhan_id: e.target.value })} aria-label="Công nhân">
             <option value="">Mọi công nhân</option>
             {(workers?.ds ?? []).map((w) => <option key={w.id} value={w.id}>{w.full_name} ({w.code})</option>)}
@@ -110,7 +117,7 @@ export default function ViPhamPage() {
           <table className="sg-table">
             <thead>
               <tr>
-                <th>Vi phạm</th><th>Công nhân</th><th>Món thiếu</th><th>Kéo dài</th><th>Lặp lại</th><th>Trạng thái</th>
+                <th>Vi phạm</th><th>Công nhân</th><th>Loại vi phạm</th><th>Kéo dài</th><th>Lặp lại</th><th>Trạng thái</th>
               </tr>
             </thead>
             <tbody>
@@ -125,7 +132,10 @@ export default function ViPhamPage() {
                       </div>
                     </td>
                     <td><TenNguoi nguoi={e.cong_nhan} /></td>
-                    <td>{e.mon_thieu.map((k) => <div key={k}>{DO_BAO_HO_TEN[k] ?? k}</div>)}</td>
+                    <td>
+                      {LOAI_VI_PHAM[e.loai]}
+                      {e.mon_thieu.length > 0 && <div className="small muted">{e.mon_thieu.map((k) => DO_BAO_HO_TEN[k] ?? k).join(', ')}</div>}
+                    </td>
                     <td><KeoDai e={e} /></td>
                     <td>{e.so_lan_lap ? `${e.so_lan_lap} lần` : <span className="muted">Không</span>}</td>
                     <td><StatusBadge map={XAC_MINH} value={e.trang_thai} /></td>

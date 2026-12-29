@@ -123,6 +123,9 @@ export const xacNhanKhongPhep = (attendanceId, lyDo) =>
   client.post('/viec-can-xu-ly/xac-nhan-khong-phep', { attendance_id: attendanceId, ly_do: lyDo || null }).then(data)
 export const xacNhanVang = (workerId, ngay, lyDo) =>
   client.post('/viec-can-xu-ly/xac-nhan-khong-phep', { worker_id: workerId, ngay, ly_do: lyDo || null }).then(data)
+/** Bỏ qua lời nhắc "Có mặt nhưng chưa chấm công" của một ngày (bắt buộc lý do); bảng công không đổi */
+export const boQuaChuaChamCong = (workerId, ngay, lyDo) =>
+  client.post('/viec-can-xu-ly/bo-qua-chua-cham-cong', { worker_id: workerId, ngay, ly_do: lyDo }).then(data)
 
 // ─── CA LÀM ────────────────────────────────────────────────────────────────────
 export const layCaLam = () => client.get('/ca-lam').then(data)
@@ -139,7 +142,7 @@ export const khoiDongLaiCong = () => client.post('/cong/khoi-dong-lai').then(dat
 // ─── GIÁM SÁT PHÒNG LAB, VI PHẠM (DA5, chỉ đọc) ───────────────────────────────
 /** -> { trang_thai: tat | dang_khoi_dong | dang_chay | loi, mat_camera, van_de: [mã], khung_giay, so_nguoi, ... } */
 export const layTrangThaiGiamSat = () => client.get('/giam-sat/trang-thai').then(data)
-/** params: { ngay, trang_thai, cong_nhan_id, danh_tinh, mon, trang, so_dong } -> { tong, trang, so_trang, ds } (tổ trưởng: tổ mình) */
+/** params: { ngay, loai, trang_thai, cong_nhan_id, danh_tinh, mon, trang, so_dong } -> { tong, trang, so_trang, ds } (tổ trưởng: tổ mình) */
 export const layDanhSachViPham = (params = {}) => client.get('/vi-pham', { params }).then(data)
 /** Như ds[i], thêm { mon: { <món>: { bat_dau_luc, ket_thuc_luc } }, lap_lai: [{ luc, mon }] } */
 export const layChiTietViPham = (id) => client.get(`/vi-pham/${id}`).then(data)

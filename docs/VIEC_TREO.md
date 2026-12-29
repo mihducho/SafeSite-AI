@@ -315,3 +315,16 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   đến 275,55). Không sửa dữ liệu cũ.
 - **Đã chạy đúng với camera Imou thật:** 21:18 ngày 29/12/2026, sự kiện số 3, CN008 thiếu mũ, tháo lại 1 lần, ghi đúng 1 lần lặp.
 - Test: `LapLaiTest`, `HaiMaMotSuKienTest` trong `tests/test_su_kien_giam_sat.py`.
+
+### 22. Giám sát: thử với người lạ thật rồi chốt các số tạm (DA5a bước 8, 30/12/2026)
+
+- **Đã làm ở bước 8:** sự kiện người lạ; nhắc "Có mặt nhưng chưa chấm công" ở trang Việc cần xử lý; gắn tên khi 3 trong 5 lần so khớp gần nhất cùng chỉ một người.
+  Quy tắc, căn cứ của từng số, hạn chế: `docs/GIAM_SAT_PHONG_LAB.md`.
+- **Vì sao treo:** các số mới dựa trên buoi_B, 2 công nhân, người lạ giả lập bằng cách bỏ mẫu của chính họ. Chưa có người lạ thật nào đứng trước camera.
+- **Cần thử với camera Imou, ít nhất 3 người chưa đăng ký, mỗi người đứng 5 phút trở lên:**
+  - có bị báo là người lạ không, sau bao lâu;
+  - có bị gắn nhầm tên công nhân không (chỗ cần xem nhất, khoá `so_khung_mat_xet`);
+  - công nhân đã đăng ký đứng cùng có bị báo nhầm là người lạ không, nhất là lúc cúi đầu hoặc đứng xa.
+- **Làm cùng việc 4:** đổi ngưỡng nhận diện thì phải xem lại `nguoi_la_ty_le_dat_toi_da` và `so_khung_mat_xet`, vì hai số này dựa trên ngưỡng 0,31.
+- **Hạn chế đã biết:** một sự kiện người lạ có thể nối hai người khác nhau đến cách nhau dưới 60 giây; công nhân chưa đủ mẫu hoặc đã nghỉ việc hiện là người lạ.
+- Test: `tests/test_su_kien_nguoi.py`, `tests/test_co_mat_chua_cham_cong.py`, `frontend/tests/giam_sat.spec.js`.

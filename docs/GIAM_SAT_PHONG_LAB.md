@@ -1,6 +1,14 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 6 (28–29/12/2026). Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm; vi phạm mới chỉ để xem, chưa xác minh được.
+DA5a bước 2 đến 8 (28–30/12/2026). Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm; vi phạm mới chỉ để xem, chưa xác minh được.
+
+Ba loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
+
+| `loai` | Là gì | Hiện ở đâu | Ảnh, clip, thông báo nổi |
+|---|---|---|---|
+| `thieu_bao_ho` | Vi phạm: thiếu mũ, áo | Trang Giám sát, Vi phạm, Tổng quan | Có |
+| `nguoi_la` | Vi phạm: khuôn mặt không khớp công nhân nào | Như trên | Có |
+| `chua_cham_cong` | **Không phải vi phạm**, chỉ là lời nhắc: công nhân có mặt mà chưa có giờ vào | Chỉ trang Việc cần xử lý | Không |
 
 ## Luồng xử lý
 
@@ -45,10 +53,18 @@ Tỷ lệ nằm giữa hai ngưỡng thì giữ trạng thái cũ, để không 
 `src/giam_sat` không đọc CSDL. Chương trình gọi đọc mẫu của công nhân **đang làm, đã đồng ý, đủ mẫu**, rồi truyền vào hàm so khớp. Ngưỡng và khoảng cách với người thứ hai dùng đúng của cổng.
 
 - **Chọn mặt:** cắt vùng đầu của box người trên khung gốc, tìm mặt bằng YuNet. Chỉ dùng khi có đúng một mặt nằm trong vùng đầu của người đó, không nằm trong vùng đầu người khác, rộng từ `min_face_px`.
-- **Gắn:** 3 lần quan sát tốt cùng chỉ một người (`so_khung_mat_toi_thieu`). Một lần tốt chỉ người khác thì đếm lại. Lần không đạt ngưỡng thì bỏ qua, không tính.
+- **Gắn:** trong 5 lần so khớp gần nhất của mã đó (`so_khung_mat_xet`) có ít nhất 3 lần cùng chỉ một người (`so_khung_mat_toi_thieu`). Lần không khớp ai cũng chiếm một chỗ trong 5 lần. Một lần chỉ người khác thì đếm lại từ người mới. Áp dụng cho mọi mã chưa có tên, kể cả mã đã kết luận là người lạ.
 - **Kiểm tra lại:** người đã có tên được xem lại mỗi `kiem_tra_lai_giay`; một lần tốt chỉ người khác là bỏ tên ngay.
 - **Không thấy mặt:** giữ nguyên, không đoán theo vị trí hay quần áo.
 - **Tiết kiệm CPU:** mỗi khung tạo tối đa 1 vector, ưu tiên người chưa có tên, chia đều. Người đã có tên mà quá hạn kiểm tra gấp đôi thì được lên đầu.
+
+**Vì sao là 3 trong 5** (chủ dự án quyết định 30/12/2026; trước đó là 3 lần, không giới hạn bao lâu). Người lạ thỉnh thoảng bị khớp nhầm một công nhân. Cộng dồn không giới hạn thì đứng càng lâu càng dễ bị gắn nhầm tên. Căn cứ, đo trên buoi_B, người lạ giả lập bằng cách bỏ mẫu của chính họ:
+
+- 4/387 lần quan sát người lạ khớp nhầm một công nhân khác, các lần đó hay đi liền nhau.
+- Mô phỏng người lạ đứng 15 phút: bị gắn nhầm tên trong khoảng 85% số lần với quy tắc cũ, còn khoảng 2% với 3 trong 5.
+- Công nhân thật: 307/307 điểm bắt đầu vẫn gắn đúng tên, thời gian chờ được gắn tên (trung vị, p95) không đổi.
+- Số 5 là **số tạm**: mới có 2 công nhân, chưa có người lạ thật.
+- Tệp đo: `runs/giam_sat/do_3_trong_5/` (không vào git; đứng trong thư mục đó chạy `python -I ten3.py`). Phép đo dùng cả video 02 (`den_du_dong_nguoi_02.mp4`), nên **video 02 không còn là dữ liệu kiểm tra độc lập cho quy tắc này**. Phải thử với người lạ thật mới kết luận được.
 
 Lý do trong `doi_danh_tinh.csv`: `gắn`; `mâu thuẫn` (mặt chỉ người khác); `nghi ngờ` (hai người lại gần nhau); `trùng` (hai mã cùng một tên: cả hai về chưa rõ); `mất dấu` (mã biến mất quá `mat_dau_giay`).
 
@@ -96,6 +112,52 @@ Chỉ chạy khi có `--su-kien` (cần kèm `--nhan-ten`).
 - `chua_ro` tính theo mã theo dõi, tối đa `gioi_han_chua_ro_moi_phut` sự kiện mỗi phút cho cả camera. Phần vượt được in ra và đếm ở cuối.
 
 **Trường dữ liệu:** tên theo bảng `su_kien_vi_pham` (`DE_TAI_DO_AN.md` mục 7). `bat_dau_giay` là lúc trạng thái chuyển `THIEU`, trễ khoảng 2 giây so với lúc tháo đồ thật. `bat_dau_luc`, `ket_thuc_luc` (giờ thực) chỉ có khi chạy camera. `mon_thieu` dùng khoá `hardhat`, `vest`.
+
+## Người lạ (`src/giam_sat/danh_tinh.py`, `src/giam_sat/su_kien_nguoi.py`)
+
+Là vi phạm như thiếu mũ, áo: có ảnh (nhãn "Người lạ"), clip, thông báo nổi. `mon_thieu` luôn trống, danh tính luôn là `chua_ro`. Tắt bằng `bat_nguoi_la: false`.
+
+**Kết luận một mã là người lạ** khi mã đó chưa có tên và trong `nguoi_la_cua_so_giay` (15 giây) gần nhất có đủ cả ba:
+
+- thấy mặt **rõ** từ 10 lần (`nguoi_la_so_lan`). Mặt rõ là điểm YuNet từ 0,90 và gần như nhìn thẳng: mũi lệch khỏi giữa hai mắt không quá 0,25 khoảng cách hai mắt;
+- lần đầu và lần cuối cách nhau từ 10 giây (`nguoi_la_toi_thieu_giay`);
+- không quá 20% số lần đạt ngưỡng nhận diện (`nguoi_la_ty_le_dat_toi_da`).
+
+Đã kết luận thì giữ tới khi mã đó mất dấu, vào đoạn nghi ngờ hoặc được gắn tên công nhân. Không thấy mặt rõ (quay lưng, che mặt, cúi đầu) thì không kết luận, người đó vẫn là "Chưa rõ". Lần so khớp không có điểm (chưa có mẫu, CSDL lỗi) không tính.
+
+**Căn cứ của các số trên, đều là TẠM.** Đo trên buoi_B, 2 công nhân, người lạ giả lập bằng cách bỏ mẫu của chính họ:
+
+| | Điểm so khớp (ngưỡng 0,31) |
+|---|---|
+| Đúng người | thường 0,38–0,58 |
+| Đúng người nhưng cúi xem điện thoại | tụt còn khoảng 0,24 trong vài giây |
+| Người lạ giả lập | trung vị 0,14–0,25, cao nhất 0,34 |
+
+Với cửa sổ 15 giây, tỉ lệ đạt ngưỡng thấp nhất của công nhân là 79%, xa mức 20%.
+
+**Sự kiện**
+
+| Lý do đóng | Khi nào |
+|---|---|
+| `nhan_ra_cong_nhan` | Nhận ra người đó là công nhân đã đăng ký |
+| `khong_ro_mat` | Vẫn thấy người nhưng quá `nguoi_la_dong_sau_giay` (20 giây) không kết luận lại được |
+| `mat_dau` | Không thấy người quá 20 giây |
+| `mat_hinh`, `dung_chuong_trinh`, `tat_dot_ngot` | Như sự kiện thiếu mũ, áo |
+
+- **Thời điểm kết thúc** là lần cuối còn thấy người lạ.
+- **Nối lại:** có người lạ trong vòng 60 giây sau khi sự kiện trước đóng (`nguoi_la_noi_lai_giay`) thì mở lại sự kiện đó, không tạo sự kiện mới. Bộ theo dõi hay cấp mã mới cho cùng một người, nên không dựa vào mã. Không nối khi hai mã từng cùng hiện trong hình, hoặc khi sự kiện trước đã đóng vì `nhan_ra_cong_nhan`.
+- **Sau khi hai người đứng sát nhau** thì mã có thể đã chuyển sang người khác. Vì vậy mã đó được gắn tên công nhân cũng không đóng sự kiện người lạ; sự kiện tự đóng sau 20 giây nếu không còn thấy người lạ.
+- **Tối đa 3 sự kiện mới mỗi phút** (`nguoi_la_moi_phut`). Phần vượt được in ra và đếm ở cuối.
+
+## Có mặt nhưng chưa chấm công (`src/giam_sat/su_kien_nguoi.py`)
+
+**Không phải vi phạm** (quyết định của chủ dự án, 30/12/2026): quên chấm công là việc của tổ trưởng và hành chính. Chỉ là lời nhắc ở trang Việc cần xử lý: không nằm trong trang Vi phạm, không tính vào thẻ Vi phạm hôm nay, không thông báo nổi, không ảnh, không clip, không biên bản, không tự cộng hay trừ công. Tắt bằng `bat_chua_cham_cong: false`.
+
+- **Được phép có mặt:** công nhân có phiên công đang mở (kể cả mở từ hôm trước, vì có ca đêm), hoặc vừa chấm công ra trong `vua_ra_phut` (10 phút). Ứng dụng web đọc danh sách này mỗi 3 giây rồi đưa vào; `src/giam_sat` vẫn không đọc CSDL.
+- **Ghi nhận:** công nhân đã có tên, không nằm trong danh sách trên, thấy liên tục từ `chua_cham_cong_giay` (30 giây). Mất dấu không quá `dong_sau_giay` vẫn tính là liên tục.
+- **Đóng:** `da_cham_cong` khi đã có giờ vào; `mat_dau` khi không thấy quá `dong_sau_giay`. Thấy lại trong `chong_lap_phut` thì nối vào sự kiện cũ.
+- **CSDL lỗi:** không biết ai đã chấm công thì không nhắc ai, 15 giây sau đọc lại.
+- Mọi API vi phạm và thông báo tức thời coi như không có loại này. Mục hiện và mất khi nào: `docs/LOGIC_CHAM_CONG.md` mục 14.2.
 
 ## Ảnh và clip minh chứng (`src/giam_sat/minh_chung.py`)
 
@@ -152,14 +214,18 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 
 **Trang Vi phạm (`/vi-pham`)**
 
-- Bảng có bộ lọc nằm trên địa chỉ trang. `/vi-pham/<số>` mở thẳng một vi phạm: ảnh, clip, thời gian từng món, các lần lặp. Clip chỉ tải khi chọn xem; đóng chi tiết thì dừng tải.
+- Bảng có bộ lọc nằm trên địa chỉ trang, gồm cả loại vi phạm (tổ trưởng không có, vì không thấy người lạ). `/vi-pham/<số>` mở thẳng một vi phạm: ảnh, clip; thiếu đồ thì thêm thời gian từng món, các lần lặp. Clip chỉ tải khi chọn xem; đóng chi tiết thì dừng tải.
+- Người lạ có ghi chú "Không có trong danh sách nhận diện. Có thể là công nhân chưa đăng ký khuôn mặt." Kết thúc vì `nhan_ra_cong_nhan` thì thay bằng "Nhận ra là công nhân đã đăng ký".
+- Vi phạm được nối lại khi trang đang mở: vẫn là một dòng, trở về "Đang diễn ra".
 - Không có ảnh hoặc clip thì trang nêu lý do: đã xoá theo thời hạn, đang ghi (sự kiện mới lưu dưới 2 phút), không ghi được, hoặc tổ trưởng không được xem clip.
 - "Chờ xác minh" chỉ để xem. Xác minh Đúng / Báo nhầm làm ở DA6.
 
+**Thẻ "Vi phạm hôm nay" ở Tổng quan.** Số vi phạm bắt đầu trong hôm nay, gồm thiếu đồ và người lạ, không gồm chưa chấm công. Tự cập nhật khi có vi phạm mới, bấm vào mở trang Vi phạm. Chỉ hiện với người xem được vi phạm; tổ trưởng chỉ đếm tổ mình.
+
 **Thông báo tức thời.** Tin `vi_pham` gửi qua WebSocket sau khi đã lưu CSDL, nên bấm vào là xem được ngay:
 
-- Gửi khi mở, đổi danh tính, đóng, mở lại, thêm món, lặp, có ảnh, có clip, gộp. Nội dung chỉ có số vi phạm, loại thay đổi, mã và tên công nhân, món thiếu, giờ bắt đầu và kết thúc.
-- Tổ trưởng chỉ nhận tin của tổ mình, không nhận tin chưa rõ danh tính.
+- Gửi khi mở, đổi danh tính, đóng, mở lại, thêm món, lặp, có ảnh, có clip, gộp. Nội dung chỉ có số vi phạm, loại vi phạm, loại thay đổi, mã và tên công nhân, món thiếu, giờ bắt đầu và kết thúc.
+- Tổ trưởng chỉ nhận tin của tổ mình, không nhận tin chưa rõ danh tính và người lạ.
 - Các trang quản lý hiện thông báo nổi, mỗi vi phạm một lần trong mỗi tab. Màn hình cổng không hiện, vì nhiều người nhìn thấy màn hình đó.
 - Tin gửi lỗi thì sự kiện vẫn được lưu và giám sát vẫn chạy.
 
@@ -188,7 +254,7 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 | Vai trò | Trang Giám sát, hình trực tiếp | Trang Vi phạm: sự kiện, ảnh, thông báo | Clip |
 |---|---|---|---|
 | Quản trị, ban chỉ huy, giám sát an toàn | Có | Có | Có |
-| Tổ trưởng | Không | Chỉ công nhân tổ mình, không có sự kiện chưa rõ danh tính | Không, vì clip không làm mờ mặt |
+| Tổ trưởng | Không | Chỉ công nhân tổ mình, không có sự kiện chưa rõ danh tính và người lạ | Không, vì clip không làm mờ mặt |
 | Nhân sự, bảo vệ | Không | Không | Không |
 
 ## Tham số (`configs/settings.yaml`, khối `giam_sat`)
@@ -217,6 +283,7 @@ Tham số của bước 3 (giá trị tạm, chỉ dùng khi nhận tên; ngư�
 | `tach_ro_giay` | 0,6 | Phải tách rõ liên tục bao lâu |
 | `cho_nguoi_lai_giay` | 6,0 | Chờ người biến mất quay lại |
 | `mat_dau_giay` | 1,0 | Mất mã lâu hơn thì bắt đầu lại từ chưa rõ |
+| `so_khung_mat_xet` | 5 | Thêm ở bước 8: gắn tên khi `so_khung_mat_toi_thieu` (3) lần khớp cùng một người trong bấy nhiêu lần so khớp gần nhất. Không được nhỏ hơn `so_khung_mat_toi_thieu` |
 
 Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `chong_lap_phut` (5), `clip_truoc_giay` (5), `clip_sau_giay` (5):
 
@@ -226,6 +293,24 @@ Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `
 | `dong_sau_giay` | 10,0 | Mất dấu hoặc chưa rõ quá lâu thì đóng |
 | `gioi_han_chua_ro_moi_phut` | 5 | Số sự kiện `chua_ro` tối đa mỗi phút, cả camera |
 | `bo_dem_mb` | 32 | Bộ nhớ tối đa của bộ đệm khung |
+
+Tham số của bước 8 (giá trị tạm, **chưa thử với người lạ thật**; không đổi ngưỡng nhận mặt):
+
+| Khoá | Tạm | Ý nghĩa |
+|---|---|---|
+| `bat_nguoi_la` | `true` | Bật sự kiện người lạ |
+| `nguoi_la_cua_so_giay` | 15 | Chỉ nhìn lại bấy nhiêu giây gần nhất |
+| `nguoi_la_toi_thieu_giay` | 10 | Lần thấy mặt rõ đầu và cuối phải cách nhau từ bấy nhiêu giây |
+| `nguoi_la_so_lan` | 10 | Số lần thấy mặt rõ tối thiểu |
+| `nguoi_la_ty_le_dat_toi_da` | 0,2 | Quá tỉ lệ này số lần đạt ngưỡng nhận diện thì không kết luận |
+| `nguoi_la_diem_mat` | 0,90 | Mặt rõ: điểm YuNet tối thiểu |
+| `nguoi_la_lech_mui` | 0,25 | Mặt rõ: mũi lệch tối đa khỏi giữa hai mắt, so với khoảng cách hai mắt |
+| `nguoi_la_dong_sau_giay` | 20 | Không còn kết luận là người lạ quá lâu thì đóng |
+| `nguoi_la_noi_lai_giay` | 60 | Người lạ mới trong bấy nhiêu giây sau khi đóng thì nối lại |
+| `nguoi_la_moi_phut` | 3 | Số sự kiện người lạ mới tối đa mỗi phút |
+| `bat_chua_cham_cong` | `true` | Bật nhắc chưa chấm công |
+| `chua_cham_cong_giay` | 30 | Thấy liên tục bao lâu mà chưa có giờ vào thì nhắc |
+| `vua_ra_phut` | 10 | Vừa chấm công ra trong bấy nhiêu phút vẫn được phép có mặt |
 
 - **Tốc độ xử lý:** cần 8 khung trong 3 giây, nên máy chạy dưới khoảng 3 khung/giây thì luôn ra `CHUA_RO`.
 - **Ngưỡng Person cho ByteTrack:** ByteTrack có thể dùng box điểm 0,1–0,25 để giữ mã khi người bị mờ, nhưng `conf: 0.35` đã loại chúng từ trước. Muốn thử: `conf_theo_lop: {Person: 0.1}`. Lưu ý `bytetrack.yaml` cho tạo mã mới từ 0,25, nên hạ ngưỡng cũng làm người điểm 0,25–0,35 được tạo mã. Mặc định giữ 0,35 cho tới khi thử trên buoi_B.
@@ -240,6 +325,10 @@ Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `
 .venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --nhan-ten --luu
 # Thêm sự kiện thiếu mũ, áo kèm ảnh và clip
 .venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --nhan-ten --su-kien --luu
+# Thử người lạ khi chưa có người lạ thật: bỏ mẫu của CN007 để người này đóng vai người lạ
+.venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --nhan-ten --su-kien --bo-mau CN007 --luu
+# Thử nhắc chưa chấm công: coi như chỉ CN008 đã chấm công (không đọc bảng công)
+.venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon data\lab_video\buoi_B\TEN_VIDEO.mp4 --nhan-ten --su-kien --co-mat CN008 --luu
 # Camera Imou (GIAM_SAT_SOURCE trong .env)
 .venv\Scripts\python.exe scripts\xem_giam_sat.py --nguon env
 ```
@@ -251,6 +340,16 @@ Phím `q` để thoát. `--khong-hien`: không mở cửa sổ. `--luu` ghi vào
 ## Hạn chế đã thấy
 
 Chạy `thao_mu_01.mp4` (buoi_A) để tìm lỗi chương trình: khi 3 người đứng sát nhau, YOLO hay vẽ **một box ôm hai, ba người** hoặc bỏ sót người. Khi đó mũ, áo bị gán lẫn, có lúc báo thiếu áo cho người đang mặc áo. Đây là box thô của mô hình, không phải do bước bỏ box trùng. DA4 cũng đo recall Person chỉ 0,555 trên tập lab. Góc camera (việc 14 trong `VIEC_TREO.md`) ảnh hưởng trực tiếp tới điểm này.
+
+**Người lạ và chưa chấm công (bước 8):**
+
+- **Người lạ giống một công nhân vẫn có thể bị gắn nhầm tên.** Quy tắc 3 trong 5 chỉ làm việc này hiếm đi. Vì vậy giám sát an toàn phải xem ảnh trước khi xác minh.
+- **Công nhân chưa đủ mẫu khuôn mặt hoặc đã nghỉ việc sẽ hiện là người lạ**, vì không có trong danh sách nhận diện.
+- **Người quay lưng hoặc che mặt vẫn là "Chưa rõ danh tính"**, không bị báo là người lạ.
+- **Một sự kiện người lạ có thể nối hai người khác nhau** nếu người sau đến cách người trước dưới 60 giây.
+- **Tắt đột ngột:** giờ kết thúc là lần cuối đã lưu vào CSDL, có thể sớm hơn thật.
+- **Mất kết nối CSDL lâu:** lần không khớp ai không chiếm chỗ trong 5 lần (không biết là người lạ hay chưa đọc được mẫu), nên các lần khớp nhầm rải rác lại có thể cộng dồn. Lúc này cũng không kết luận thêm người lạ mới.
+- **Chưa thử với người lạ thật.** Mới giả lập trên buoi_B, hai công nhân.
 
 ## Chạy thử buoi_B 28/12/2026
 
@@ -385,6 +484,21 @@ Chủ dự án tự đo bằng `do_toc_do_giam_sat.py --chinh-thuc`, lúc không
 - **YOLO chiếm khoảng 62% thời gian xử lý mỗi khung** ở trường hợp cổng + giám sát (trung bình 73,8 trong 118,9 ms).
 - **Giới hạn:** phần mềm diệt virus RAV chiếm khoảng 12% cả máy; video cổng lúc nào cũng có người đứng, nặng hơn thực tế.
 
+## Chạy thử bước 8, 30/12/2026
+
+`xem_giam_sat.py` trên video 01 của buoi_B, bốn lần. Video này đã dùng để chỉnh quy tắc, nên đây không phải đánh giá độc lập.
+
+| Lần chạy | Thiếu đồ | Người lạ | Chưa chấm công |
+|---|---|---|---|
+| Không thêm tham số | CN008 thiếu mũ 25,6–48,0; CN007 thiếu áo 58,6–88,6 | 0 | 0 |
+| `--bo-mau CN007` | Hai lần như trên, lần thiếu áo là "Chưa rõ" | 1, từ giây 10,2, mở lúc 20,4 | 0 |
+| `--bo-mau CN008` | Hai lần như trên, lần thiếu mũ là "Chưa rõ" | 1, từ giây 10,2, mở lúc 20,4 | 0 |
+| `--co-mat CN008` | Như lần đầu | 0 | 1: CN007, từ giây 4,2, ghi nhận lúc 34,2 |
+
+- Lần đầu cho đúng hai sự kiện như trước bước 8: cùng danh sách, thời gian, ảnh, clip. Quy tắc 3 trong 5 không làm đổi kết quả nào ở cả bốn lần.
+- Ở hai lần bỏ mẫu, sau đoạn hai người đi chéo ở cuối video, sự kiện người lạ đóng ở giây 117,4 rồi nối lại khoảng 1 giây sau, vẫn là một sự kiện.
+- Không lần nào công nhân còn mẫu bị báo là người lạ.
+
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát. Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử với người lạ thật; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát. Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

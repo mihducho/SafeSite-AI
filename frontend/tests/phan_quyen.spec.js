@@ -35,7 +35,7 @@ const VAI_TRO = [
 const CHUP_MENU = new Set(['totruong', 'baove', 'nhansu'])
 
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u
-const MA_KY_THUAT = /\b(cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|KHONG_DAT|ghi_vao|ghi_ra|dang_lam|thieu_gio_ra|cham_cong\.xem|cong_nhan\.xem|chung_chi_het_han|thieu_chung_chi|kham_qua_han|ho_so_suc_khoe|xac_dinh_thoi_han|thu_hoi|hieu_luc)\b/
+const MA_KY_THUAT = /\b(cho_duyet|da_duyet|tu_choi|phep_cho_duyet|quan_tri|ban_chi_huy|giam_sat_an_toan|to_truong|nhan_su|bao_ve|KHONG_DAT|ghi_vao|ghi_ra|dang_lam|thieu_gio_ra|cham_cong\.xem|cong_nhan\.xem|chung_chi_het_han|thieu_chung_chi|kham_qua_han|ho_so_suc_khoe|xac_dinh_thoi_han|thu_hoi|hieu_luc|nguoi_la|nhan_ra_cong_nhan|khong_ro_mat|chua_cham_cong|co_mat_chua_cham_cong|bo_qua_chua_cham_cong|da_cham_cong|loai_vi_pham)\b/
 
 test.beforeAll(() => {
   if (!PASSWORD) throw new Error('Đặt biến môi trường DEMO_PASSWORD (mật khẩu 6 tài khoản demo) trước khi chạy')

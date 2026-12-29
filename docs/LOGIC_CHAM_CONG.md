@@ -494,6 +494,11 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   3. chưa có dòng nhật ký `xac_nhan_vang` (mục 12.3).
 
   Công nhân chưa đăng ký khuôn mặt vẫn xét bình thường. Công nhân xét: đang làm, cộng người nghỉ việc từ đầu cửa sổ trở đi.
+- `co_mat_chua_cham_cong` (DA5a, 30/12/2026): camera phòng lab nhận ra công nhân nhưng lúc đó chưa có giờ vào. **Chỉ là lời nhắc, không phải vi phạm, không đổi công.** Mỗi công nhân mỗi ngày một mục, `attendance_id` null, mô tả `Camera phòng lab thấy lúc 08:12, chưa có giờ vào` (nhiều lần: `thấy lần đầu .., lần cuối ..`). Nguồn: dòng `su_kien_vi_pham` loại `chua_cham_cong` (`docs/GIAM_SAT_PHONG_LAB.md`).
+  - Cửa sổ: từ `hôm nay − vang_xet_toi_da_ngay` đến **hôm nay** (ngày vắng thì chỉ đến hôm qua).
+  - Mỗi lần thấy được bỏ ra khi có phiên chưa huỷ, vào trước khi hết ngày đó, và ra **sau** lúc bắt đầu thấy hoặc chưa có giờ ra. Mô tả chỉ kể các lần còn lại; không còn lần nào thì mục biến mất.
+  - Phiên của **ngày khác** không làm mất mục, trừ phiên còn mở hoặc kéo dài qua lúc đó (ca đêm).
+  - Mục vắng cùng người, cùng ngày có thêm " (camera phòng lab có thấy trong ngày)" để cán bộ không xác nhận nhầm.
 - `phep_cho_duyet` (DA2): mỗi phép đang chờ duyệt một mục, mô tả `<mô tả phép>. Lý do: <lý do>`, kèm `phep_id`, `nguoi_de_nghi`. Giao diện có nút Duyệt, Từ chối.
 - **Phép chờ duyệt chưa có tác dụng:** ngày vắng, đi muộn, về sớm có phép chờ duyệt **vẫn** là mục cần xử lý, mô tả thêm " (có phép đang chờ duyệt)". Duyệt phép thì mục biến mất (ngày thành nghỉ phép hoặc có phép); từ chối thì mục còn nguyên, bỏ phần ghi thêm.
 - **Theo vai trò (DA2):** mỗi người chỉ nhận loại việc mình xử lý được; tổ trưởng chỉ công nhân tổ mình.
@@ -502,6 +507,7 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   |---|---|---|
   | `thieu_gio_ra` | `cham_cong.sua` | Quản trị, Nhân sự |
   | `di_muon_khong_phep`, `ve_som_khong_phep`, `vang_khong_phep` | `cham_cong.sua` hoặc `phep.de_nghi` | Quản trị, Nhân sự, Tổ trưởng (để đề nghị phép) |
+  | `co_mat_chua_cham_cong` (DA5a) | `cham_cong.sua` hoặc `phep.de_nghi` | Quản trị, Nhân sự; Tổ trưởng chỉ xem để nhắc người của tổ |
   | `phep_cho_duyet` | `phep.duyet` | Quản trị, Ban chỉ huy, Nhân sự |
 
   Không có quyền nào ở trên và không có `chung_chi.xem` (từ DA3 chỉ còn Bảo vệ): API trả 403, menu không có trang Việc cần xử lý. Gọi hàm không truyền người xem (`nguoi_xem=None`): mọi mục, mọi tổ, như trước DA2.
@@ -515,6 +521,9 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   | `bao_ho_den_han_thay` (DA3 mục 5) | lần cấp **mới nhất** của mỗi món đồ bảo hộ có hạn thay trong `dieu_kien.bao_truoc_ngay` ngày tới (vàng) hoặc đã qua (đỏ); khi `cap_phat_bao_ho.bat` | `chung_chi.xem` (nút sửa: `chung_chi.sua`) | như dòng chứng chỉ |
 
   Người không có quyền xem sức khoẻ **không** nhận mục sức khoẻ (hàm bỏ hẳn phần xét khám cho người đó). Quyết định duyệt DA3: mục chứng chỉ và đồ bảo hộ hiện với người **xem** được chứng chỉ (tổ trưởng: tổ mình), Giám sát an toàn mở được trang này (trước đó 403, Q14 đã sửa theo). `kham_khong_du` là loại thêm so với prompt DA3, đã được duyệt (khám mới nhất kết luận không đủ sức khoẻ).
+- **Cách xử lý có mặt nhưng chưa chấm công** (cần `cham_cong.sua`):
+  - "Thêm giờ công": thêm phiên cho ngày đó như chấm công tay, mục tự biến mất;
+  - "Bỏ qua" (`POST /api/viec-can-xu-ly/bo-qua-chua-cham-cong`, bắt buộc lý do): chỉ ghi một dòng nhật ký `bo_qua_chua_cham_cong`, bảng công không đổi, ngày đó không nhắc lại nữa.
 - **Cách xử lý ngày vắng:**
   - thêm phép nghỉ cả ngày (đã duyệt): ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**. Tổ trưởng thêm phép thì phép chờ duyệt, mục còn đến khi được duyệt;
   - xác nhận không phép (mục 12.3);

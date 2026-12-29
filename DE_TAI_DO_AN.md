@@ -173,6 +173,14 @@ Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền
 6. Mặt rõ, không khớp ai đang có mặt: tìm trong toàn bộ mẫu. Khớp một công nhân → sự kiện `chua_cham_cong` (có mặt trong lab mà chưa chấm công);
    không khớp ai → sự kiện `nguoi_la`.
 
+> **Quyết định của chủ dự án, 30/12/2026 (DA5a bước 8).** Chỗ nào khác các ý trên thì theo ghi chú này:
+> - **`chua_cham_cong` không phải vi phạm an toàn.** Quên chấm công là việc của tổ trưởng và hành chính, nên chỉ nhắc ở trang Việc cần xử lý: không nằm trong
+>   trang Vi phạm, không tính vào số vi phạm, không thông báo nổi, không ảnh, không clip, không tự cộng hay trừ công. DA6 không xác minh và không lập biên bản cho loại này.
+> - **`nguoi_la` vẫn là vi phạm** như `thieu_bao_ho`, danh tính luôn là `chua_ro`.
+> - **Gắn tên khi 3 trong 5 lần so khớp gần nhất cùng chỉ một người** (`so_khung_mat_toi_thieu`, `so_khung_mat_xet`), thay cho 3 lần không giới hạn. Người lạ giả lập
+>   đứng 15 phút bị gắn nhầm tên trong khoảng 2% số lần mô phỏng, trước đó khoảng 85%. Số tạm, chưa thử với người lạ thật.
+> - Quy tắc đầy đủ: `docs/GIAM_SAT_PHONG_LAB.md`.
+
 ### 6.7. Giám sát phòng lab: vi phạm
 - Trong cửa sổ `giam_sat.cua_so_giay` (khoảng 3 giây), tỷ lệ khung thiếu một món ≥ `ty_le_thieu_bat` → bật vi phạm; chỉ tắt khi < `ty_le_thieu_tat` (có trễ để không nhấp nháy).
 - Một vi phạm đang diễn ra của một track là **một sự kiện**; cùng người, cùng món, trong `giam_sat.chong_lap_phut` phút không tạo sự kiện mới.

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useGateEvents } from '../../lib/events.js'
 import { gio } from '../../lib/format.js'
-import { CHUA_RO, thieuMon } from '../../lib/labels.js'
+import { CHUA_RO, moTaViPham } from '../../lib/labels.js'
 import { dongToast, showToast } from '../../lib/toast.js'
 
 /**
@@ -45,7 +45,7 @@ export default function ThongBaoViPham() {
     // tổ trưởng không nhận tin lúc chưa rõ danh tính, nên tin đầu tiên của họ có thể là "danh_tinh"
     if (!ev.thay_doi.some((x) => x === 'mo' || x === 'danh_tinh') || !danhDauDaBao(`${ev.id}|${ev.bat_dau_luc}`)) return
     const ai = ev.cong_nhan ? `${ev.cong_nhan.ma} ${ev.cong_nhan.ten}` : CHUA_RO
-    showToast(<><b>Vi phạm mới: {ai}</b><br />{thieuMon(ev.mon_thieu)}, lúc {gio(ev.bat_dau_luc, true)}</>, 'warning', {
+    showToast(<><b>Vi phạm mới: {ai}</b><br />{moTaViPham(ev.loai_vi_pham, ev.mon_thieu)}, lúc {gio(ev.bat_dau_luc, true)}</>, 'warning', {
       khoa, ms: HIEN_MS,
       khiBam: () => {   // đang ở trang Vi phạm thì giữ bộ lọc
         const { pathname, search } = window.location

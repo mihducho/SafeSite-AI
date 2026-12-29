@@ -35,6 +35,10 @@
 
 Mỗi thao tác ghi người, thời điểm, lý do vào sự kiện và một dòng `nhat_ky_he_thong`. Sự kiện `chua_cham_cong` / `nguoi_la` cũng xác minh được như trên; với `chua_cham_cong` có thêm nút "Mở ngày công" để cán bộ thêm phiên nếu người đó thật sự đang làm.
 
+> **Quyết định của chủ dự án, 30/12/2026, thay câu trên và mục 2 với `chua_cham_cong`:** quên chấm công không phải vi phạm an toàn. Loại này xử lý ở trang Việc cần xử lý (đã làm ở DA5a bước 8: nút Thêm giờ công, Bỏ qua). DA6 **không** xác minh, **không** lập biên bản, **không** gửi thông báo web hay Telegram, **không** đếm vào số vi phạm cho loại này. Các dòng `chua_cham_cong` vẫn nằm trong bảng `su_kien_vi_pham` với `trang_thai = cho_xac_minh`, nên mọi truy vấn của DA6 phải loại chúng ra.
+>
+> `nguoi_la` vẫn xác minh được như trên. Người lạ giống một công nhân có thể bị gắn nhầm tên, nên màn hình xác minh phải cho xem ảnh trước khi bấm Đúng (`docs/GIAM_SAT_PHONG_LAB.md`, mục "Hạn chế đã thấy").
+
 ## 4. Lần tái phạm và mức xử lý
 
 - `lan_thu` = số sự kiện `dung`, loại `thieu_bao_ho`, của cùng công nhân, có `bat_dau_luc` trong `vi_pham.cua_so_ngay` ngày **tính đến thời điểm sự kiện này** (kể cả sự kiện này).

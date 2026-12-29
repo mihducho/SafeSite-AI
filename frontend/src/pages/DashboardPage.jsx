@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import {
   CalendarClock, ChevronRight, ClipboardX, DoorOpen, FileWarning, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert,
-  UserCheck, Users,
+  TriangleAlert, UserCheck, Users,
 } from 'lucide-react'
-import { layTongQuan } from '../api/endpoints.js'
+import { layDanhSachViPham, layTongQuan } from '../api/endpoints.js'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
 import { Card, EmptyState, PageHead, Person, Pill, Skeleton, StatCard, StatusBadge } from '../components/common/ui.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
@@ -13,6 +14,7 @@ import { useGateEvents, useGateStatus, useWsState } from '../lib/events.js'
 import { gio, ngay, thuNgay } from '../lib/format.js'
 import { DIEU_KIEN, HANH_DONG, KET_QUA, MAT, VIEC, thieuText, trangThaiCong } from '../lib/labels.js'
 import { Q, useQuyen } from '../lib/quyen.js'
+import { selectUser } from '../store/authSlice.js'
 
 // ─── biểu đồ cột: số lượt theo giờ hôm nay, tô theo MÀU MÀN HÌNH CỔNG (backend phân loại, giống "lượt không đạt") ──
 const C_DAT = '#059669'    // xanh: đã ghi công (vào / ra / bỏ qua trùng)
@@ -84,6 +86,25 @@ function GateCard({ last, xemLuot = true }) {
 }
 
 /**
+ * DA5: số vi phạm bắt đầu trong hôm nay (backend: tổ trưởng chỉ đếm tổ mình; không gồm có mặt nhưng chưa chấm công).
+ * Có tin vi phạm thì components/vipham/ThongBaoViPham.jsx làm mới mọi truy vấn ['vi-pham', ...], kể cả số này.
+ */
+function ViPhamCard() {
+  const { today } = useWebConfig()
+  const laToTruong = useSelector(selectUser)?.vai_tro === 'to_truong'
+  const query = { ngay: today, so_dong: 1 }
+  const { data, isLoading } = useQuery({
+    queryKey: ['vi-pham', query], queryFn: () => layDanhSachViPham(query), staleTime: 0, refetchInterval: 60_000,
+  })
+  return (
+    <Link to="/vi-pham" className="stat-link" aria-label="Mở trang Vi phạm">
+      <StatCard icon={TriangleAlert} tone={data?.tong ? 'bad' : 'ok'} label="Vi phạm hôm nay" value={data?.tong} loading={isLoading}
+        sub={data ? (!data.tong ? 'chưa có vi phạm nào' : laToTruong ? 'của công nhân trong tổ' : 'thiếu mũ, áo hoặc người lạ') : ''} />
+    </Link>
+  )
+}
+
+/**
  * DA3: công nhân đang làm theo màu điều kiện vào làm hôm nay (bấm -> danh sách công nhân đã lọc) và 10 mục hồ sơ sắp hết
  * hạn gần nhất (backend bỏ mục sức khoẻ với người không có quyền xem sức khoẻ).
  */
@@ -108,7 +129,7 @@ function DieuKienCards({ dem, sapHetHan }) {
       <Card title="Sắp hết hạn" sub={sapHetHan.length ? `${sapHetHan.length} mục gần nhất` : ''} flush>
         {!sapHetHan.length ? <EmptyState icon={CalendarClock} title="Không có hồ sơ sắp hết hạn" text="Chứng chỉ, lần khám, hợp đồng sắp hết hạn sẽ hiện ở đây." />
           : (
-            <table className="sg-table">
+            <div className="table-wrap no-max"><table className="sg-table">
               <tbody>
                 {sapHetHan.map((x) => (
                   <tr key={`${x.worker_id}-${x.loai}-${x.mo_ta}`}>
@@ -124,7 +145,7 @@ function DieuKienCards({ dem, sapHetHan }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
       </Card>
     </div>
@@ -144,6 +165,7 @@ export default function DashboardPage() {
   // Không có quyền xem bảng công (giám sát an toàn, quyết định duyệt DA3): backend không trả số liệu chấm công, lượt
   // cổng; trang chỉ có số công nhân, Việc cần xử lý, điều kiện vào làm và trạng thái cổng.
   const xemCong = co(Q.CHAM_CONG_XEM)
+  const xemViPham = co(Q.VI_PHAM_XEM)
   const { data, isLoading } = useQuery({ queryKey: ['tong-quan'], queryFn: layTongQuan, refetchInterval: 60_000 })
 
   // lượt mới (WebSocket) -> tải lại số liệu (gộp nhiều sự kiện liền nhau)
@@ -167,10 +189,12 @@ export default function DashboardPage() {
   const chi = data ? d.che_do === 'chi_khuon_mat' : chiKhuonMat
   const tenDo = chi ? 'Bị từ chối' : 'Không đạt'
 
+  // số thẻ -> lưới; 7 thẻ thì chia 4 cột, thẻ cuối rộng gấp đôi cho kín hàng (màn hình hẹp 2 cột cũng kín)
+  const soThe = (chi ? 6 : 5) + (xemViPham ? 1 : 0)
   const viecCard = (
-    <Link to="/viec-can-xu-ly" className="stat-link" aria-label="Mở danh sách Việc cần xử lý">
+    <Link to="/viec-can-xu-ly" className={`stat-link${soThe === 7 && xemCong ? ' rong-2' : ''}`} aria-label="Mở danh sách Việc cần xử lý">
       <StatCard icon={ListTodo} tone={d.viec_can_xu_ly ? 'warn' : 'ok'} label="Việc cần xử lý" value={d.viec_can_xu_ly}
-        loading={isLoading} sub={data ? (d.viec_can_xu_ly ? (xemCong ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, phép chờ duyệt, hồ sơ an toàn' : 'hồ sơ an toàn, đồ bảo hộ') : 'không có việc tồn') : ''} />
+        loading={isLoading} sub={data ? (d.viec_can_xu_ly ? (xemCong ? 'thiếu giờ ra, muộn / sớm / vắng chưa có phép, chưa chấm công, phép chờ duyệt, hồ sơ an toàn' : 'hồ sơ an toàn, đồ bảo hộ') : 'không có việc tồn') : ''} />
     </Link>
   )
 
@@ -179,9 +203,10 @@ export default function DashboardPage() {
       <div className="page">
         <PageHead title="Tổng quan hôm nay" sub={data ? thuNgay(data.ngay) : ' '} />
         <div className="grid grid-2-1 mb-3">
-          <div className="grid start" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+          <div className="grid grid-3">
             <StatCard icon={Users} tone="neutral" label="Công nhân đang làm" value={d.so_cong_nhan} loading={isLoading}
               sub="trong danh sách đang làm việc" />
+            {xemViPham && <ViPhamCard />}
             {viecCard}
           </div>
           <GateCard xemLuot={false} />
@@ -195,7 +220,7 @@ export default function DashboardPage() {
     <div className="page">
       <PageHead title="Tổng quan hôm nay" sub={data ? thuNgay(data.ngay) : ' '} />
 
-      <div className={`grid ${chi ? 'grid-6' : 'grid-5'} mb-3`}>
+      <div className={`grid grid-${soThe === 7 ? 4 : soThe} mb-3`}>
         <StatCard icon={Users} tone="neutral" label="Công nhân đang làm" value={d.so_cong_nhan} loading={isLoading}
           sub="trong danh sách đang làm việc" />
         <StatCard icon={LogIn} tone="ok" label="Đã vào hôm nay" value={d.da_vao} loading={isLoading}
@@ -214,6 +239,7 @@ export default function DashboardPage() {
           <StatCard icon={ClipboardX} tone="bad" label="Lượt không đạt hôm nay" value={d.luot_khong_dat} loading={isLoading}
             sub={data ? `vào thiếu bảo hộ · trong ${d.so_luot} lượt` : ''} />
         )}
+        {xemViPham && <ViPhamCard />}
         {viecCard}
       </div>
 
@@ -233,7 +259,7 @@ export default function DashboardPage() {
           {isLoading ? <div className="sg-card__body"><Skeleton height={44} /><Skeleton height={44} style={{ marginTop: 12 }} /></div>
             : !luot.length ? <EmptyState icon={ScanFace} title="Chưa có lượt kiểm tra nào" text="Lượt kiểm tra ở cổng sẽ hiện ở đây ngay khi có người đứng vào." />
               : (
-                <table className="sg-table">
+                <div className="table-wrap no-max"><table className="sg-table">
                   <tbody>
                     {luot.map((c) => (
                       <tr key={c.id} className={`clickable${newIds.includes(c.id) ? ' flash' : ''}`} onClick={() => setCheckId(c.id)}>
@@ -255,14 +281,14 @@ export default function DashboardPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               )}
         </Card>
         <Card title="Đang có mặt" sub={data ? `${d.dang_co_mat_ds.length} người` : ''} flush>
           {isLoading ? <div className="sg-card__body"><Skeleton height={40} /></div>
             : !d.dang_co_mat_ds.length ? <EmptyState icon={DoorOpen} title="Chưa có ai đang có mặt" text={chi ? 'Công nhân được nhận ra ở cổng sẽ được ghi giờ vào và hiện ở đây.' : 'Công nhân qua cổng đủ bảo hộ sẽ được ghi giờ vào và hiện ở đây.'} />
               : (
-                <table className="sg-table">
+                <div className="table-wrap no-max"><table className="sg-table">
                   <tbody>
                     {d.dang_co_mat_ds.map((p) => (
                       <tr key={p.worker_id}>
@@ -271,7 +297,7 @@ export default function DashboardPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               )}
         </Card>
       </div>

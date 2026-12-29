@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ImageOff } from 'lucide-react'
 import { gio, khoangThoiGian, ngay } from '../../lib/format.js'
-import { CHUA_RO, KHONG_CO_ANH, thieuMon } from '../../lib/labels.js'
+import { CHUA_RO, KHONG_CO_ANH, moTaViPham } from '../../lib/labels.js'
 import { Pill } from '../common/ui.jsx'
 
 /** Ảnh nhỏ của một vi phạm trong bảng, danh sách */
@@ -33,7 +33,7 @@ export function DanhSachGon({ ds, onOpen, coNgay = false }) {
           <b>{coNgay && `${ngay(e.bat_dau_luc)} `}{gio(e.bat_dau_luc, true)}</b><span className="small muted"><KeoDai e={e} /></span>
         </span>
         <TenNguoi nguoi={e.cong_nhan} />
-        <span className="small text-bad">{thieuMon(e.mon_thieu)}</span>
+        <span className="small text-bad">{moTaViPham(e.loai, e.mon_thieu)}</span>
       </span>
     </button>
   ))

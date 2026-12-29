@@ -262,6 +262,7 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5px; }
   color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .grid { display: grid; gap: var(--gap); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -272,6 +273,8 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5px; }
 .nowrap { white-space: nowrap; }
 @media (max-width: 1400px) { .grid-5, .grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1200px) { .grid-4, .grid-5, .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; } }
+@media (max-width: 767px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-3 > :last-child { grid-column: span 2; } }
+.rong-2 { grid-column: span 2; }
 
 /* ─── Stat Cards (No circular colored icon backgrounds; clean 16-18px 1.5px stroke icons) ─── */
 .stat {
@@ -985,6 +988,7 @@ button.seg-thumb:hover { border-color: var(--text); }
 }
 .app.collapsed .sidebar__badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
 .stat-link { display: block; color: inherit; border-radius: var(--radius); }
+.stat-link > .stat { height: 100%; }
 .stat-link:hover { color: inherit; }
 .stat-link:hover .sg-card { border-color: #A1A1AA; }
 .stat-link:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

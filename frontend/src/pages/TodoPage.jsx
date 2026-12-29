@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from 'react-bootstrap'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, FileSignature, HardHat, HeartPulse, IdCard, ShieldX, X,
+  BellOff, CalendarPlus, CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, FileSignature, HardHat, HeartPulse, IdCard, ShieldX, X,
 } from 'lucide-react'
-import { duyetPhep, layViecCanXuLy, tuChoiPhep, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
+import { boQuaChuaChamCong, duyetPhep, layViecCanXuLy, tuChoiPhep, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
 import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
 import ReasonModal from '../components/common/ReasonModal.jsx'
@@ -24,6 +24,7 @@ const LOC = [
   ['di_muon_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
   ['ve_som_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
   ['vang_khong_phep', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI]],
+  ['co_mat_chua_cham_cong', [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI], true],   // DA5: chỉ khi có mục, vì nhiều nơi không bật giám sát
   ['phep_cho_duyet', [Q.PHEP_DUYET]],
   // DA3 hồ sơ an toàn: chỉ hiện nút lọc khi có mục (backend lọc theo quyền: chứng chỉ -> chung_chi.sua, sức khoẻ ->
   // suc_khoe.chi_tiet, hợp đồng -> cong_nhan.sua)
@@ -55,8 +56,9 @@ const phepMacDinh = (x) => {
 
 /**
  * Việc cần xử lý (Q9, Q14, Q21): ngày thiếu giờ ra; ngày đi muộn / về sớm chưa có phép quá ngưỡng; ngày vắng chưa có phép;
- * phép chờ duyệt (DA2) (do backend xét theo quyền và tổ của người xem, giao diện không tự tính). Mỗi mục có nút xử lý nhanh
- * theo quyền; xử lý xong (nhập giờ ra, thêm phép, xác nhận không phép, duyệt / từ chối phép) thì mục tự biến mất.
+ * phép chờ duyệt (DA2); người có mặt nhưng chưa chấm công (DA5: chỉ là lời nhắc, tổ trưởng xem để nhắc người của tổ) (do
+ * backend xét theo quyền và tổ của người xem, giao diện không tự tính). Mỗi mục có nút xử lý nhanh theo quyền; xử lý xong
+ * (nhập giờ ra, thêm giờ công, thêm phép, xác nhận không phép, duyệt / từ chối phép, bỏ qua) thì mục tự biến mất.
  */
 export default function TodoPage() {
   const navigate = useNavigate()
@@ -69,6 +71,7 @@ export default function TodoPage() {
   const [dayModal, setDayModal] = useState(null)   // { item }
   const [leave, setLeave] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [boQua, setBoQua] = useState(null)
   const { data, isLoading } = useQuery({ queryKey: ['viec-can-xu-ly'], queryFn: layViecCanXuLy, refetchInterval: 60_000 })
   useGateEvents((ev) => { if (ev.loai === 'luot' && ev.ghi_cong) lamMoi() })
 
@@ -105,7 +108,7 @@ export default function TodoPage() {
               {isLoading ? <SkeletonRows cols={5} rows={4} />
                 : !rows.length ? (
                   <EmptyRow colSpan={5} icon={CircleCheckBig} title="Không có việc nào cần xử lý"
-                    text="Ngày thiếu giờ ra, ngày đi muộn / về sớm, ngày vắng chưa có phép, phép chờ duyệt và hồ sơ an toàn hết hạn / sắp hết hạn sẽ hiện ở đây." />
+                    text="Ngày thiếu giờ ra, ngày đi muộn / về sớm, ngày vắng chưa có phép, người có mặt nhưng chưa chấm công, phép chờ duyệt và hồ sơ an toàn hết hạn / sắp hết hạn sẽ hiện ở đây." />
                 ) : rows.map((x) => {
                   const [ten, tone] = VIEC[x.loai] ?? [x.ten_loai, 'neutral']
                   return (
@@ -135,6 +138,13 @@ export default function TodoPage() {
                             </>
                           ) : x.loai === 'thieu_gio_ra' ? (
                             co(Q.CHAM_CONG_SUA) && <Button size="sm" onClick={() => setDayModal(x)}><DoorClosed size={15} />Nhập giờ ra</Button>
+                          ) : x.loai === 'co_mat_chua_cham_cong' ? (
+                            co(Q.CHAM_CONG_SUA) && (
+                              <>
+                                <Button size="sm" onClick={() => setDayModal(x)}><CalendarPlus size={15} />Thêm giờ công</Button>
+                                <Button size="sm" variant="secondary" onClick={() => setBoQua(x)}><BellOff size={15} />Bỏ qua</Button>
+                              </>
+                            )
                           ) : (
                             <>
                               {co(Q.PHEP_DE_NGHI) && <Button size="sm" onClick={() => setLeave(x)}><ClipboardList size={15} />Thêm phép</Button>}
@@ -153,7 +163,7 @@ export default function TodoPage() {
             </tbody>
           </table>
         </div>
-        <div className="sg-card__foot"><span>Đi muộn / về sớm chưa có phép chỉ hiện khi quá {cfg.nguongGiaiTrinh} phút; về sớm chỉ xét khi ca của ngày đó đã kết thúc. Vắng chưa có phép xét trong {cfg.vangXetToiDa} ngày gần nhất, đến hôm qua.</span></div>
+        <div className="sg-card__foot"><span>Đi muộn / về sớm chưa có phép chỉ hiện khi quá {cfg.nguongGiaiTrinh} phút; về sớm chỉ xét khi ca của ngày đó đã kết thúc. Vắng chưa có phép xét trong {cfg.vangXetToiDa} ngày gần nhất, đến hôm qua. Có mặt nhưng chưa chấm công là lời nhắc từ camera phòng lab, tự mất khi đã có giờ công.</span></div>
       </Card>
 
       {dayModal && (
@@ -169,6 +179,13 @@ export default function TodoPage() {
           placeholder="vd Đang cao điểm đổ bê tông, đề nghị đổi sang ngày khác"
           onConfirm={async (lyDo) => { const p = await tuChoiPhep(tuChoi.phep_id, lyDo); toast.success(`Đã từ chối phép: ${p.mo_ta}`); lamMoi() }}
           onClose={() => setTuChoi(null)} />
+      )}
+      {boQua && (
+        <ReasonModal title={`Bỏ qua lời nhắc của ${boQua.ho_ten} ngày ${ngay(boQua.ngay)}?`} confirmLabel="Bỏ qua"
+          message={<>{boQua.mo_ta}. Ngày này không nhắc lại nữa. Bảng công giữ nguyên, lý do được ghi vào nhật ký.</>}
+          placeholder="vd Vào lấy đồ rồi về, hôm đó không làm việc"
+          onConfirm={async (lyDo) => { await boQuaChuaChamCong(boQua.worker_id, boQua.ngay, lyDo); toast.success('Đã bỏ qua lời nhắc'); lamMoi() }}
+          onClose={() => setBoQua(null)} />
       )}
       {confirm?.loai === 'vang_khong_phep' ? (
         <ReasonModal title={`Xác nhận ${confirm.ho_ten} vắng không phép ngày ${ngay(confirm.ngay)}?`} required={false} confirmLabel="Xác nhận không phép"

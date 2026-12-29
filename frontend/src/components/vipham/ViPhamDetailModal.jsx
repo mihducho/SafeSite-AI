@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { ImageOff, Info, SearchX } from 'lucide-react'
 import { layChiTietViPham } from '../../api/endpoints.js'
 import { gio, khoangThoiGian, ngay, thuNgay } from '../../lib/format.js'
-import { CHUA_RO, DO_BAO_HO, DO_BAO_HO_TEN, KHONG_CO_ANH, KHONG_CO_CLIP, VI_SAO_KET_THUC, XAC_MINH, thieuMon } from '../../lib/labels.js'
+import { CHUA_RO, DO_BAO_HO, DO_BAO_HO_TEN, KHONG_CO_ANH, KHONG_CO_CLIP, VI_SAO_KET_THUC, XAC_MINH, moTaViPham } from '../../lib/labels.js'
 import { EmptyState, Pill, Segmented, Skeleton, StatusBadge } from '../common/ui.jsx'
 
 /** Gỡ khỏi trang phải bỏ src rồi load(): nếu không, trình duyệt vẫn tải tiếp clip sau khi đã đóng chi tiết. */
@@ -42,26 +42,10 @@ function AnhVaClip({ e }) {
   )
 }
 
-function ThongTin({ e }) {
-  const dong = [
-    ['Trạng thái', <StatusBadge map={XAC_MINH} value={e.trang_thai} />],
-    ['Bắt đầu', gio(e.bat_dau_luc, true)],
-    ['Kết thúc', e.dang_mo ? <Pill tone="bad">Đang diễn ra</Pill> : gio(e.ket_thuc_luc, true)],
-    ['Kéo dài', e.dang_mo ? '' : khoangThoiGian(e.bat_dau_luc, e.ket_thuc_luc)],
-    ['Vì sao kết thúc', e.dang_mo ? '' : VI_SAO_KET_THUC[e.ly_do_dong]],
-    ['Camera', e.camera.ten],
-  ].filter(([, v]) => v)
+/** Chỉ có ở vi phạm thiếu đồ */
+function MonVaLapLai({ e }) {
   return (
-    <div style={{ minWidth: 0 }}>
-      <div className="mb-3">
-        <div style={{ fontSize: 18, fontWeight: 700 }}>
-          {e.cong_nhan ? <Link to={`/cong-nhan/${e.cong_nhan.id}`}>{e.cong_nhan.ten}</Link> : CHUA_RO}
-        </div>
-        <div className="muted num mono-meta">{[e.cong_nhan?.ma, thuNgay(e.bat_dau_luc)].filter(Boolean).join(' · ')}</div>
-        <div className="text-bad mt-1" style={{ fontWeight: 600 }}>{thieuMon(e.mon_thieu)}</div>
-      </div>
-      <table className="kv mb-3"><tbody>{dong.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
-
+    <>
       <div className="form-group-title">Thời gian từng món</div>
       <table className="sg-table mb-3">
         <thead><tr><th>Món thiếu</th><th>Từ</th><th>Đến</th></tr></thead>
@@ -82,6 +66,34 @@ function ThongTin({ e }) {
           {e.lap_lai.map((x) => <li key={`${x.luc}-${x.mon}`}><span className="num">{gio(x.luc, true)}</span> lại thiếu {DO_BAO_HO[x.mon] ?? x.mon}</li>)}
         </ul>
       ) : <div className="small muted">Không có. Nếu người này lại thiếu cùng món trong thời gian ngắn thì ghi thêm vào đây.</div>}
+    </>
+  )
+}
+
+function ThongTin({ e }) {
+  const dong = [
+    ['Trạng thái', <StatusBadge map={XAC_MINH} value={e.trang_thai} />],
+    ['Bắt đầu', gio(e.bat_dau_luc, true)],
+    ['Kết thúc', e.dang_mo ? <Pill tone="bad">Đang diễn ra</Pill> : gio(e.ket_thuc_luc, true)],
+    ['Kéo dài', e.dang_mo ? '' : khoangThoiGian(e.bat_dau_luc, e.ket_thuc_luc)],
+    ['Vì sao kết thúc', e.dang_mo ? '' : VI_SAO_KET_THUC[e.ly_do_dong]],
+    ['Camera', e.camera.ten],
+  ].filter(([, v]) => v)
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div className="mb-3">
+        <div style={{ fontSize: 18, fontWeight: 700 }}>
+          {e.cong_nhan ? <Link to={`/cong-nhan/${e.cong_nhan.id}`}>{e.cong_nhan.ten}</Link> : CHUA_RO}
+        </div>
+        <div className="muted num mono-meta">{[e.cong_nhan?.ma, thuNgay(e.bat_dau_luc)].filter(Boolean).join(' · ')}</div>
+        <div className="text-bad mt-1" style={{ fontWeight: 600 }}>{moTaViPham(e.loai, e.mon_thieu)}</div>
+      </div>
+      {e.loai === 'nguoi_la' && e.ly_do_dong !== 'nhan_ra_cong_nhan' && (
+        <div className="note neutral mb-3"><Info size={16} />Không có trong danh sách nhận diện. Có thể là công nhân chưa đăng ký khuôn mặt.</div>
+      )}
+      <table className="kv mb-3"><tbody>{dong.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
+
+      {Object.keys(e.mon).length > 0 && <MonVaLapLai e={e} />}
     </div>
   )
 }
