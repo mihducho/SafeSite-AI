@@ -483,3 +483,13 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 **2026-12-28 (đóng DA4):**
 - **Đáp án `lab_test`:** nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào. Nhãn không đổi nên không chấm lại; các con số và lựa chọn `ppe_26s_sh17` ở khối trên giữ nguyên. Tình trạng này thay câu "chưa có người soát" ở khối trên. Cách tạo nhãn nháp và giới hạn của tập lab vẫn như đã ghi.
 - **Không đo tốc độ ở DA4, chuyển sang DA5:** đo khi module giám sát hoàn chỉnh và chạy cùng cổng, bằng video phòng lab, lúc máy rảnh. Mốc tham khảo: YOLO dưới khoảng 100 ms mỗi khung. Hiện **chưa có số tốc độ chính thức** (`docs/VIEC_TREO.md` việc 12).
+
+**2026-12-30 (DA5a bước 7: kết quả đo tốc độ chính thức):**
+- Duyệt công cụ đo (`a419569`). Chủ dự án tự đo tối 29/12/2026; quy tắc nhiễu và mức đạt đã chốt trước khi đo (`docs/VIEC_TREO.md` việc 12 và 3). Khối này thay câu "chưa có số tốc độ chính thức" ở khối "đóng DA4".
+- **Cổng + giám sát, không ai xem (trường hợp C): ĐẠT cả hai vòng.** Giám sát trung vị 4,84 khung/giây, 0% thời gian thiếu khung (ít hơn 8 khung trong 3 giây gần nhất); cổng nhận 29,8 khung/giây.
+- **Thêm một cửa sổ Edge xem trang Giám sát trên cùng máy (trường hợp D): CHƯA KẾT LUẬN, không ghi là đạt.** Cả 6 lần đo đều nhiễu (ứng dụng khác chiếm 27,3–28,3% cả máy, ngưỡng 25%). Số thô: trung vị 4,23–4,44 khung/giây nhưng 9,9–14,9% thời gian thiếu khung, vượt mức 5%.
+  - Cả 6 lần, khoảng 65 giây đầu chạy 4,6 khung/giây và 0% thiếu khung. Từ khoảng giây 69, `svchost.exe` tăng từ khoảng 2% lên 14–25% cả máy, giám sát còn khoảng 2,75 khung/giây. C không có hiện tượng này. Chưa rõ nguyên nhân, đang chẩn đoán.
+- **Cổng với webcam thật, w600k_r50, 20 lượt:** trung vị 600 ms khi chạy một mình (SFace trước đây 658,5 ms). Kèm giám sát camera Imou thật: 997,5 ms, **đạt mức dưới 1000 ms nhưng sát nút: 10/20 lượt từ 1000 ms trở lên**.
+- **YOLO `ppe_26s_sh17`, OpenVINO CPU:** trung vị 57,1 ms một mình, 69,6 ms khi cổng chạy cùng, dưới mốc tham khảo 100 ms. Iris Xe 28,1–30,5 ms, chỉ để tham khảo.
+- **Giới hạn:** phần mềm diệt virus RAV chiếm khoảng 12% cả máy trong lúc đo; cổng ở A, C, D dùng video luôn có người, nặng hơn thực tế.
+- Số gốc: `docs/bao_cao/ket_qua_goc/toc_do_giam_sat_20261229_2303.md`, `toc_do_yolo_20261229_235020.md`; `docs/bao_cao/do_truc_tiep/20261229_235651_do_truc_tiep.md`, `20261230_000135_do_truc_tiep.md`.

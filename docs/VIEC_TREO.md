@@ -31,32 +31,31 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
 - **So với:** 22/12 (2 khung, chưa lật, chỉ V2): 319 ms. Mốc trước đại tu (DA0): 1816 ms. Dự tính 0,5 giây; thực tế
   chậm hơn chủ yếu vì YuNet chạy trên cả 4 khung (khoảng 330 ms mỗi lượt).
 
-### 3. Đo 20 lượt thật với w600k_r50 và tìm mặt trên khung thu nhỏ: **CHƯA có số chính thức**
+### 3. Đo 20 lượt thật với w600k_r50 và tìm mặt trên khung thu nhỏ: **đã có số chính thức (29/12/2026)**
 
-- **Vì sao treo:** từ 23/12/2026 bộ nhận dạng mặc định là w600k_r50 + OpenVINO, và lượt tìm mặt trên khung thu nhỏ một
-  nửa (`cong_nhanh.ty_le_tim_mat: 0.5`); cần người thật đứng trước camera.
-- **Lệnh** (tắt ứng dụng web trước; cùng cách với lần đo SFace ở việc 2 để so được; script tự đọc
-  `face.recognizer: w600k_r50` trong `settings.yaml`):
+- **Kết quả** (webcam laptop 1280×720, chống giả mạo bật, tìm mặt ở tỷ lệ 0,5, 20 lượt, mỗi lượt 4 khung). Thời gian từ lúc thấy mặt tới lúc có kết quả:
+
+  | | Trung vị (ms) | Nhỏ nhất – lớn nhất | Lượt từ 1000 ms trở lên | Mức đạt: trung vị dưới 1000 ms |
+  |---|---|---|---|---|
+  | Chỉ cổng | **600** | 541–666 | 0/20 | **ĐẠT** |
+  | Cổng + giám sát camera Imou thật | **997,5** | 863–1232 | 10/20 | **ĐẠT nhưng sát nút** |
+
+  - **Kèm giám sát: trung vị đạt mức đã chốt, nhưng một nửa số lượt (10/20) từ 1000 ms trở lên.** Đo lại có thể ra không đạt: khoảng tin cậy 95% của trung vị
+    (bootstrap trên 20 lượt) là 934–1029 ms.
+  - Chậm hơn vì cổng và giám sát dùng chung CPU: nhận dạng mỗi mặt 97 → 212 ms, YuNet mỗi khung 22 → 30 ms (trung vị).
+  - Giám sát trong 92 giây đó chạy 4,74 khung/giây, 0% thời gian có ít hơn 8 khung trong 3 giây (khung 2304×1296).
+- **So với SFace, tỷ lệ 1 (việc 2):** trung vị 658,5 ms. Khi chạy một mình, cổng không chậm hơn: w600k_r50 chậm hơn SFace nhưng tìm mặt trên khung thu nhỏ bù lại.
+- **Mức đạt chốt 29/12/2026 trước khi đo:** trung vị dưới 1000 ms, cả khi có và không có giám sát.
+- **Tệp:** `docs/bao_cao/do_truc_tiep/20261229_235651_do_truc_tiep.md` (chỉ cổng), `20261230_000135_do_truc_tiep.md` (kèm Imou) và `.json` cùng tên. Đã bổ sung vào
+  báo cáo C.5 mục 9.5.
+- **Lệnh, nếu cần đo lại** (tắt ứng dụng web trước; lệnh sau cần camera Imou, `env` là `GIAM_SAT_SOURCE` trong `.env`):
 
   ```powershell
   .venv\Scripts\python.exe scripts\do_truc_tiep.py --source 0 --gate cong_gia_v1 --so-luot 20 --che-do chi_khuon_mat
-  ```
-
-  Mỗi lượt: đứng vào vị trí, đợi dòng "[Luot n]", bước ra khỏi khung hình ít nhất 1 giây rồi đứng vào lại. Dòng đầu
-  báo cáo phải ghi "nhận dạng `buffalo_l_w600k_r50` + lật ngang, … tìm mặt trên khung thu nhỏ tỷ lệ 0,5". Muốn đo lại
-  không thu nhỏ để so: thêm `--ty-le-tim-mat 1`.
-- **Đo thêm một lần khi giám sát phòng lab chạy cùng** (DA5a bước 7). `env` là camera Imou trong `.env` (`GIAM_SAT_SOURCE`). Chương trình đợi giám sát
-  chạy ổn định rồi mới tính lượt, dùng CSDL và thư mục tạm, báo cáo thêm khung/giây giám sát và % thời gian có ít hơn 8 khung trong 3 giây:
-
-  ```powershell
   .venv\Scripts\python.exe scripts\do_truc_tiep.py --source 0 --gate cong_gia_v1 --so-luot 20 --che-do chi_khuon_mat --kem-giam-sat env
   ```
-- **Mức đạt, chốt 29/12/2026 trước khi đo:** trung vị từ lúc thấy mặt tới lúc có kết quả dưới 1000 ms, cả khi có và không có giám sát.
-- **So với:** SFace, tỷ lệ 1: 660 ms (việc 2), trong đó YuNet 82 ms mỗi khung × 4 khung. Đo riêng (không camera, 23/12):
-  YuNet trên khung 1280×720 giảm 78 → 20,5 ms mỗi khung ở tỷ lệ 0,5 (`do_ty_le_tim_mat_20261223.md`); nhận dạng có lật
-  khoảng 100 ms mỗi mặt với w600k_r50 + OpenVINO, so với 45 ms của SFace. Dự tính khoảng 0,55–0,6 giây mỗi lượt,
-  **chưa đo**. Mục tiêu: dưới 1 giây.
-- **Kết quả:** `docs/bao_cao/do_truc_tiep/<thời gian>_do_truc_tiep.md`; bổ sung vào báo cáo C.5 mục 9.5.
+
+  Mỗi lượt: đứng vào vị trí, đợi dòng "[Luot n]", bước ra khỏi khung hình ít nhất 1 giây rồi đứng vào lại. Muốn đo không thu nhỏ để so: thêm `--ty-le-tim-mat 1`.
 
 ### 4. Hiệu chỉnh ngưỡng nhận dạng chính thức khi đủ người
 
@@ -166,10 +165,37 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Chấm chính thức,
   chỉnh ngưỡng và chạy thật đều dùng đầu ra không NMS. `so_sanh_yolo.py` chấm cả hai (bảng 6); chỉ xem lại nếu có NMS hơn rõ trên tập lab.
 
-### 12. Đo tốc độ giám sát và YOLO: **đã có công cụ (DA5a bước 7, 29/12/2026), CHƯA có số chính thức**
+### 12. Đo tốc độ giám sát và YOLO: **đã có số chính thức (29/12/2026), riêng trường hợp D CHƯA KẾT LUẬN**
 
+- **Kết quả** (`docs/bao_cao/ket_qua_goc/toc_do_giam_sat_20261229_2303.md` và `.json`; mã nguồn `a419569`; 14 lần đo, từ 23:04). "Thiếu khung" là % thời gian có ít hơn
+  8 khung trong 3 giây gần nhất:
+
+  | Trường hợp | Lần đo hợp lệ | Giám sát: trung vị; thấp nhất (khung/giây) | Thiếu khung | Cổng (khung/giây) | Thấy mặt → kết quả, trung vị | Kết luận |
+  |---|---|---|---|---|---|---|
+  | A: chỉ cổng | 2 | – | – | 29,8 | 440 ms | – |
+  | B: chỉ giám sát | 2 | 5,04; 4,44 | 0% | – | – | – |
+  | C: cổng + giám sát, không ai xem | 2 | **4,84**; 4,03 | **0%** | 29,8 | 648 ms | **ĐẠT cả hai vòng** |
+  | D: như C, thêm Edge xem trang Giám sát trên cùng máy | **0** (6 lần đều nhiễu) | số thô 4,23–4,44; 1,81 | số thô 9,9–14,9% | 29,8 | số thô 735–821 ms | **CHƯA KẾT LUẬN** |
+
+- **D chưa kết luận, không được ghi là đạt.** Cả 6 lần đo, ứng dụng khác chiếm 27,3–28,3% cả máy (ngưỡng nhiễu 25%). Số thô cũng không đạt: trung vị trên
+  4 khung/giây, nhưng 9,9–14,9% thời gian thiếu khung, vượt mức 5%.
+- **Trong mỗi lần đo D, giám sát tụt từ khoảng giây 69, cả 6 lần đều như vậy** (tính lại từ `.json`; mỗi ô là khoảng của 6 lần):
+
+  | Đoạn | Giám sát (khung/giây) | Thiếu khung | `svchost.exe` (% cả máy) | YOLO mỗi khung, trung vị | CPU cả máy | Xung CPU |
+  |---|---|---|---|---|---|---|
+  | Giây 0–64 | 4,61–4,67 | 0% | khoảng 2 | 100–104 ms | khoảng 70% | 2,7 GHz |
+  | Giây 69–124 | 2,66–2,82 | 22–34% | 14–25 | 193–205 ms | 87–89% | 2,2–2,3 GHz |
+
+  C đo cùng cách không có hiện tượng này (`svchost.exe` nhiều nhất 4,4%). Chưa rõ nguyên nhân, đang chẩn đoán.
+- **B vòng 2 phải đo 3 lần** vì Windows tự chạy việc nền: lần 11 `svchost.exe` lên tới 29% cùng lúc với `MoUsoCoreWorker.exe` (Windows Update), lần 12 `CompatTelRunner.exe`
+  khoảng 10%. Hai lần đó bị tính là nhiễu, không vào kết quả.
+- **YOLO** (`toc_do_yolo_20261229_235020.md`; `ppe_26s_sh17`, OpenVINO CPU, trung vị mỗi khung): 57,1 ms một mình, 69,6 ms khi cổng chạy cùng, đều dưới mốc tham khảo 100 ms.
+  Giữ nhịp 5 khung/giây như khi chạy thật: 59,2 ms. Iris Xe 28,1–30,5 ms, chỉ để tham khảo vì hệ thống ghim OpenVINO ở CPU.
+- **Cổng với webcam thật và camera Imou thật:** xem việc 3.
+- **Giới hạn của các số trên:** phần mềm diệt virus RAV chiếm đều khoảng 12% cả máy; cổng ở A, C, D dùng video lúc nào cũng có người đứng, nặng hơn thực tế.
+- **Còn treo:** kết luận cho D, sau khi rõ nguyên nhân tụt ở giây 69.
 - **Số cũ không dùng được:** `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy); `toc_do_yolo_20261227.md` đo bằng
-  bản ultralytics cũ 8.4.152 và video cổng. Các số khung/giây trong `GIAM_SAT_PHONG_LAB.md` là số chạy thử.
+  bản ultralytics cũ 8.4.152 và video cổng. Các số ghi là chạy thử trong `GIAM_SAT_PHONG_LAB.md` cũng không dùng.
 - **Cách đo** (`scripts/do_toc_do_giam_sat.py`): chạy ứng dụng web thật trên CSDL tạm; nguồn giám sát là video 01 của `buoi_B`, nguồn cổng là
   `du_do_01.mp4`. Bốn trường hợp, mỗi lần đo một tiến trình riêng:
   - A: chỉ cổng. B: chỉ giám sát. C: cổng + giám sát, không ai xem. D: như C, thêm một cửa sổ Edge mở trang Giám sát trên cùng máy.
@@ -191,7 +217,7 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 
   Lệnh đầu mất khoảng 25 phút, thêm khoảng 3 phút cho mỗi lần nhiễu phải đo lại; lệnh sau khoảng 6 phút. Muốn dừng thì bấm Ctrl+C, đừng đóng cửa sổ lệnh.
   Muốn xem công cụ chạy trước: `--thu` thay cho `--chinh-thuc` (khoảng 5 phút, ghi vào `runs/`, không dùng cho báo cáo).
-- **Kết quả:** `docs/bao_cao/ket_qua_goc/toc_do_giam_sat_<ngày>_<giờ>.md`, `.json` và `toc_do_yolo_<ngày>_<giờ>.md`. Ở tệp YOLO, cột "Ứng dụng khác"
+- **Nơi ghi kết quả:** `docs/bao_cao/ket_qua_goc/toc_do_giam_sat_<ngày>_<giờ>.md`, `.json` và `toc_do_yolo_<ngày>_<giờ>.md`. Ở tệp YOLO, cột "Ứng dụng khác"
   phải thấp và đều giữa các dòng. Nếu lần D có dòng lỗi `ConnectionResetError` thì đó là lúc Edge ngắt kết nối (lỗi sẵn của Python 3.13 trên Windows),
   không phải lỗi giám sát.
 

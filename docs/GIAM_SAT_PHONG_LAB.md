@@ -368,6 +368,19 @@ Chủ dự án chạy ứng dụng web với camera Imou, 1 người.
 - **Kiểm thêm khi sửa:** 4.200 kịch bản ngẫu nhiên (3 mã, nhận nhầm mặt, ra vào khung hình, đoạn nghi ngờ) không còn cặp lần lặp nào sai quy tắc. Cũng nhờ kịch bản ngẫu nhiên mà thấy trường hợp gộp sự kiện làm một lần tháo bị đếm hai lần, đã sửa cùng lúc. So với code bước 5 trên 1.000 kịch bản, các lần mở, đóng, nối lại, gộp không khác gì.
 - **Video 01 của buoi_B:** vẫn đúng 2 sự kiện, cùng thời điểm như trước. Chạy liền 3 vòng: mỗi vòng sau thêm đúng 1 lần lặp cho mỗi lần tháo đồ.
 
+## Đo tốc độ chính thức, 29/12/2026
+
+Chủ dự án tự đo bằng `do_toc_do_giam_sat.py --chinh-thuc`, lúc không dùng máy vào việc khác. Quy tắc, mức đạt và số từng trường hợp: việc 12 trong `VIEC_TREO.md`. Số gốc: `bao_cao/ket_qua_goc/toc_do_giam_sat_20261229_2303.md`.
+
+- **Cổng và giám sát chạy cùng lúc, không ai xem hình: ĐẠT cả hai vòng.** Giám sát trung vị 4,84 khung/giây (đặt 5), thấp nhất 4,03; không lúc nào có ít hơn 8 khung trong 3 giây. Cổng vẫn nhận 29,8 khung/giây.
+- **Thêm một cửa sổ Edge xem trang Giám sát trên cùng máy: CHƯA KẾT LUẬN**, vì cả 6 lần đo đều nhiễu.
+  - Khoảng 65 giây đầu: 4,6 khung/giây, không thiếu khung.
+  - Từ khoảng giây 69, lần nào cũng vậy: `svchost.exe` của Windows tăng từ khoảng 2% lên 14–25% cả máy, giám sát còn khoảng 2,75 khung/giây. Dưới khoảng 3 khung/giây thì mũ, áo dễ ra `CHUA_RO`.
+  - Tính cả lần đo, 9,9–14,9% thời gian thiếu khung, vượt mức 5%. Chưa rõ nguyên nhân, đang chẩn đoán.
+- **Camera Imou thật, cùng lúc cổng chạy bằng webcam thật:** giám sát 4,74 khung/giây, không thiếu khung trong 92 giây. Cổng thì chậm lại: 600 ms khi chạy một mình, 997,5 ms khi kèm giám sát, đạt mức dưới 1000 ms nhưng sát nút (việc 3).
+- **YOLO chiếm khoảng 62% thời gian xử lý mỗi khung** ở trường hợp cổng + giám sát (trung bình 73,8 trong 118,9 ms).
+- **Giới hạn:** phần mềm diệt virus RAV chiếm khoảng 12% cả máy; video cổng lúc nào cũng có người đứng, nặng hơn thực tế.
+
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát; đo tốc độ chính thức khi chạy cùng cổng (đã có công cụ, chưa đo; việc 12 và 3 trong `VIEC_TREO.md`).
+Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát; kết luận tốc độ khi có người xem trang Giám sát trên cùng máy (việc 12 trong `VIEC_TREO.md`).
