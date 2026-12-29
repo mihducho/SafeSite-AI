@@ -31,7 +31,7 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
 - **So với:** 22/12 (2 khung, chưa lật, chỉ V2): 319 ms. Mốc trước đại tu (DA0): 1816 ms. Dự tính 0,5 giây; thực tế
   chậm hơn chủ yếu vì YuNet chạy trên cả 4 khung (khoảng 330 ms mỗi lượt).
 
-### 3. Đo 20 lượt thật với w600k_r50 và tìm mặt trên khung thu nhỏ
+### 3. Đo 20 lượt thật với w600k_r50 và tìm mặt trên khung thu nhỏ: **CHƯA có số chính thức**
 
 - **Vì sao treo:** từ 23/12/2026 bộ nhận dạng mặc định là w600k_r50 + OpenVINO, và lượt tìm mặt trên khung thu nhỏ một
   nửa (`cong_nhanh.ty_le_tim_mat: 0.5`); cần người thật đứng trước camera.
@@ -45,6 +45,13 @@ Những việc đã quyết là phải làm nhưng chưa làm được (thiếu 
   Mỗi lượt: đứng vào vị trí, đợi dòng "[Luot n]", bước ra khỏi khung hình ít nhất 1 giây rồi đứng vào lại. Dòng đầu
   báo cáo phải ghi "nhận dạng `buffalo_l_w600k_r50` + lật ngang, … tìm mặt trên khung thu nhỏ tỷ lệ 0,5". Muốn đo lại
   không thu nhỏ để so: thêm `--ty-le-tim-mat 1`.
+- **Đo thêm một lần khi giám sát phòng lab chạy cùng** (DA5a bước 7). `env` là camera Imou trong `.env` (`GIAM_SAT_SOURCE`). Chương trình đợi giám sát
+  chạy ổn định rồi mới tính lượt, dùng CSDL và thư mục tạm, báo cáo thêm khung/giây giám sát và % thời gian có ít hơn 8 khung trong 3 giây:
+
+  ```powershell
+  .venv\Scripts\python.exe scripts\do_truc_tiep.py --source 0 --gate cong_gia_v1 --so-luot 20 --che-do chi_khuon_mat --kem-giam-sat env
+  ```
+- **Mức đạt, chốt 29/12/2026 trước khi đo:** trung vị từ lúc thấy mặt tới lúc có kết quả dưới 1000 ms, cả khi có và không có giám sát.
 - **So với:** SFace, tỷ lệ 1: 660 ms (việc 2), trong đó YuNet 82 ms mỗi khung × 4 khung. Đo riêng (không camera, 23/12):
   YuNet trên khung 1280×720 giảm 78 → 20,5 ms mỗi khung ở tỷ lệ 0,5 (`do_ty_le_tim_mat_20261223.md`); nhận dạng có lật
   khoảng 100 ms mỗi mặt với w600k_r50 + OpenVINO, so với 45 ms của SFace. Dự tính khoảng 0,55–0,6 giây mỗi lượt,
@@ -159,13 +166,34 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - Hai đầu ra cho điểm tin cậy khác nhau (`so_phien_ban_yolo_20261228.md`). Chấm chính thức,
   chỉnh ngưỡng và chạy thật đều dùng đầu ra không NMS. `so_sanh_yolo.py` chấm cả hai (bảng 6); chỉ xem lại nếu có NMS hơn rõ trên tập lab.
 
-### 12. Đo tốc độ YOLO: **chuyển sang DA5 (quyết định 28/12/2026)**
+### 12. Đo tốc độ giám sát và YOLO: **đã có công cụ (DA5a bước 7, 29/12/2026), CHƯA có số chính thức**
 
-- **Hiện chưa có số chính thức.** `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy); `toc_do_yolo_20261227.md` đo bằng
-  bản ultralytics cũ 8.4.152 và video cổng.
-- Đo khi module giám sát hoàn chỉnh, chạy cùng cổng, bằng video phòng lab, lúc máy rảnh. Mốc tham khảo: YOLO dưới khoảng 100 ms mỗi khung.
-- Trước khi đo: đóng Imou, trình duyệt, Label Studio, chờ phần mềm diệt virus quét xong. Cột "Ứng dụng khác" của
-  `scripts/do_toc_do_yolo.py` phải thấp và đều giữa các dòng.
+- **Số cũ không dùng được:** `toc_do_yolo_20261228.md` bị nhiễu (ứng dụng khác chiếm 50–85% máy); `toc_do_yolo_20261227.md` đo bằng
+  bản ultralytics cũ 8.4.152 và video cổng. Các số khung/giây trong `GIAM_SAT_PHONG_LAB.md` là số chạy thử.
+- **Cách đo** (`scripts/do_toc_do_giam_sat.py`): chạy ứng dụng web thật trên CSDL tạm; nguồn giám sát là video 01 của `buoi_B`, nguồn cổng là
+  `du_do_01.mp4`. Bốn trường hợp, mỗi lần đo một tiến trình riêng:
+  - A: chỉ cổng. B: chỉ giám sát. C: cổng + giám sát, không ai xem. D: như C, thêm một cửa sổ Edge mở trang Giám sát trên cùng máy.
+  - Vòng 1 đo A B C D, vòng 2 đo D C B A, nghỉ 30 giây giữa các lần. Mỗi lần bỏ 10 giây đầu rồi đo 124 giây (trọn một vòng video 01).
+- **Quy tắc, chốt trước khi đo:**
+  - Lần đo bị coi là **nhiễu** khi ứng dụng khác (gồm diệt virus, không gồm Edge ở D) chiếm trung bình trên 25% cả máy, hoặc máy không cắm sạc. Đo lại
+    tối đa 2 lần. Lần nhiễu vẫn nằm trong báo cáo nhưng không tính vào kết quả.
+  - Hai vòng lệch nhau trên 15% về khung/giây thì báo cáo ghi cảnh báo.
+  - **Mức đạt cho C và D:** trung vị (theo cửa sổ 5 giây) từ 4 khung/giây trở lên, và không quá 5% thời gian có ít hơn 8 khung trong 3 giây gần nhất.
+    Cả hai vòng đều phải đạt.
+  - YOLO chỉ so với mốc tham khảo 100 ms mỗi khung. Không đạt thì ghi là không đạt, không chỉnh tham số.
+- **Trước khi đo:** cắm sạc, tắt `.\web`, đóng Imou, trình duyệt, Label Studio, VS Code, chờ phần mềm diệt virus quét xong. Không dùng máy trong lúc đo.
+- **Lệnh** (chạy lần lượt, không chạy cùng lúc):
+
+  ```powershell
+  .venv\Scripts\python.exe scripts\do_toc_do_giam_sat.py --chinh-thuc
+  .venv\Scripts\python.exe scripts\do_toc_do_yolo.py --video data\lab_video\buoi_B\den_du_dong_nguoi_01.mp4 --so-khung 200 --kem-cong data\raw\cong_gia_v1\du_do_01.mp4
+  ```
+
+  Lệnh đầu mất khoảng 25 phút, thêm khoảng 3 phút cho mỗi lần nhiễu phải đo lại; lệnh sau khoảng 6 phút. Muốn dừng thì bấm Ctrl+C, đừng đóng cửa sổ lệnh.
+  Muốn xem công cụ chạy trước: `--thu` thay cho `--chinh-thuc` (khoảng 5 phút, ghi vào `runs/`, không dùng cho báo cáo).
+- **Kết quả:** `docs/bao_cao/ket_qua_goc/toc_do_giam_sat_<ngày>_<giờ>.md`, `.json` và `toc_do_yolo_<ngày>_<giờ>.md`. Ở tệp YOLO, cột "Ứng dụng khác"
+  phải thấp và đều giữa các dòng. Nếu lần D có dòng lỗi `ConnectionResetError` thì đó là lúc Edge ngắt kết nối (lỗi sẵn của Python 3.13 trên Windows),
+  không phải lỗi giám sát.
 
 ### 13. Soát 115 ảnh `lab_test`: **xong 28/12/2026**
 
@@ -241,5 +269,5 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   một lần tháo có thể đã được đếm ở cả hai sự kiện. Tháo 3 lần thật, có đội lại giữa các lần, vẫn đếm 3.
 - Sự kiện số 1 trong CSDL thật được lưu trước khi sửa, hiện có 8 mốc lặp: 3 mốc trên và 5 mốc nữa ghi tiếp trong cùng phiên chạy (giây 250,30
   đến 275,55). Không sửa dữ liệu cũ.
-- **Còn lại:** mới kiểm bằng dữ liệu giả và video 01 của buoi_B; chưa chạy lại với camera Imou thật.
+- **Đã chạy đúng với camera Imou thật:** 21:18 ngày 29/12/2026, sự kiện số 3, CN008 thiếu mũ, tháo lại 1 lần, ghi đúng 1 lần lặp.
 - Test: `LapLaiTest`, `HaiMaMotSuKienTest` trong `tests/test_su_kien_giam_sat.py`.

@@ -12,6 +12,9 @@ Chay:
   .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source http://<IP>:4747/video/force/1280x720 --so-luot 12   (IP doi; vung, goc xoay nhu tren)
   .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source data\\raw\\cong_gia_v1\\du_do_01.mp4 --gate cong_gia_v1 --so-luot 3 --thu
   .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source 0 --gate cong_gia_v1 --so-luot 20 --che-do chi_khuon_mat   (DA1)
+  .venv\\Scripts\\python.exe scripts\\do_truc_tiep.py --source 0 --gate cong_gia_v1 --so-luot 20 --che-do chi_khuon_mat --kem-giam-sat env   (DA5)
+--kem-giam-sat <nguon>: chay them giam sat phong lab that (GiamSatService) trong cung tien trinh, nhu ung dung web; nguon la tep video, hoac env =
+GIAM_SAT_SOURCE trong .env. Mau khuon mat chi doc tu CSDL; su kien, anh, clip ghi vao CSDL va thu muc tam trong runs/, xoa khi xong.
 --che-do chi_khuon_mat bat chong gia mao (weights/face/minifasnet/minifasnet_v2.onnx) du settings.yaml dang tat;
 --khong-chong-gia-mao de tat.
 Moi luot: dung vao vi tri, doi dong "[Luot n]", buoc ra khoi khung hinh it nhat 1 giay, roi dung vao lai.
@@ -19,6 +22,7 @@ Moi luot: dung vao vi tri, doi dong "[Luot n]", buoc ra khoi khung hinh it nhat 
 Ket qua: <--out>/<thoi_gian>_do_truc_tiep.md va .json. URL camera duoc an dia chi, khong ghi vao file.
 """
 import argparse
+import contextlib
 import ctypes
 import json
 import platform
@@ -41,6 +45,7 @@ from src.gate.worker import GateWorker
 from src.zone.zone import load_gate
 
 ROOT = Path(__file__).resolve().parents[1]
+DAT_MS = 1000  # muc dat: trung vi tu luc thay mat toi luc co ket qua, ca khi co va khong co giam sat
 
 
 def an_nguon(source: str) -> str:
@@ -139,6 +144,17 @@ def nguon_tu_csdl() -> dict:
         return {"source": cfg.gate_source or gate.camera_source, "zone": gate.zone, "rotate": gate.rotate}
 
 
+def _dong_giam_sat(g: dict, trung_vi_ms: float | None) -> list[str]:
+    """Phan them vao bao cao khi co --kem-giam-sat."""
+    so = lambda x: f"{x:.2f}".replace(".", ",")  # noqa: E731
+    return [f"**Giám sát phòng lab chạy cùng tiến trình** (nguồn: {g['nguon']}, khung {g['khung_hinh']}), tính trong {g['giay']:.0f} giây đo lượt: "
+            f"{so(g['khung_giay'])} khung/giây; theo cửa sổ 5 giây trung vị {so(g['trung_vi'])}, thấp nhất {so(g['thap_nhat'])}; khoảng trống dài nhất "
+            f"{so(g['khoang_trong'])} giây; {so(g['thieu_khung'])}% thời gian có ít hơn {g['so_khung_toi_thieu']} khung trong {g['cua_so_giay']:g} giây gần nhất. "
+            "CPU của tiến trình trong bảng dưới gồm cả giám sát.", "",
+            f"**Mức đạt chốt trước khi đo:** trung vị từ lúc thấy mặt tới lúc có kết quả dưới {DAT_MS} ms. Kết quả: "
+            + ("chưa có lượt nào." if trung_vi_ms is None else f"{'ĐẠT' if trung_vi_ms < DAT_MS else 'KHÔNG ĐẠT'} ({trung_vi_ms:.0f} ms)."), ""]
+
+
 def viet_bao_cao(path: Path, kq: dict) -> None:
     def dong(ten, tk, dv=""):
         if not tk.get("n"):
@@ -159,6 +175,7 @@ def viet_bao_cao(path: Path, kq: dict) -> None:
         f"{kq['may'].get('he_dieu_hanh')}", "",
         f"**Số khung/giây nhận được từ camera:** {kq['fps_nhan']} (đo {kq['fps_giay']} giây)", "",
         f"**Số lượt tính:** {len(kq['luot'])} (bỏ {kq['so_luot_bo']} lượt không thấy mặt)", "",
+        *(_dong_giam_sat(kq["giam_sat"], th["tu_luc_thay_mat_ms"].get("trung_vi")) if "giam_sat" in kq else []),
         "| Chỉ số | Số lượt | Trung bình | Nhỏ nhất | Lớn nhất | Trung vị |", "|---|---|---|---|---|---|",
         dong("Từ lúc thấy mặt tới lúc có kết quả (ms)", th["tu_luc_thay_mat_ms"]),
         dong("Riêng 1 lượt kiểm tra (ms)", th["thoi_gian_luot_ms"]),
@@ -200,6 +217,9 @@ def main():
     parser.add_argument("--ty-le-tim-mat", type=float, default=None,
                         help="Che do chi_khuon_mat: ti le thu nho khung truoc khi tim mat; bo trong = cong_nhanh.ty_le_tim_mat "
                              "(1 = khung day du, de so voi truoc khi toi uu).")
+    parser.add_argument("--kem-giam-sat", metavar="NGUON", default=None,
+                        help="Chay them giam sat phong lab trong cung tien trinh: tep video, hoac env = GIAM_SAT_SOURCE trong .env. "
+                             "Bo trong = chi do cong, nhu truoc.")
     parser.add_argument("--out", default="docs/bao_cao/do_truc_tiep")
     args = parser.parse_args()
     settings = load_settings()
@@ -262,7 +282,12 @@ def main():
         sys.exit(f"Loi: khong mo duoc camera: {an_nguon(e)}\nIP dien thoai co the da doi: xem IP trong ung dung DroidCam roi chay lai "
                  "voi --source http://<IP>:4747/video/force/1280x720")
     bat_dau = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    kem = contextlib.ExitStack()
     try:
+        if args.kem_giam_sat:
+            from scripts.do_toc_do_giam_sat import giam_sat_kem
+            print("Dang khoi dong giam sat, doi chay on dinh...", flush=True)
+            do_gs = kem.enter_context(giam_sat_kem(args.kem_giam_sat, nguon["source"]))
         print(f"Do so khung/giay nhan duoc trong {args.giay_fps:g} giay...", flush=True)
         id0, t0 = reader.latest_id, time.perf_counter()
         time.sleep(args.giay_fps)
@@ -278,15 +303,18 @@ def main():
         print(f"Do CPU khi CHO trong {args.giay_cho:g} giay: CHUA dung vao camera..." if not args.thu else "Bat dau cac luot...", flush=True)
         time.sleep(0 if args.thu else args.giay_cho)
         print(f"Bat dau. Dung vao vi tri, lam {args.so_luot} luot (Ctrl+C de dung som).", flush=True)
+        luot_tu = time.perf_counter()
         try:
             while not xong.wait(0.5):
                 pass
         except KeyboardInterrupt:
             print("Dung som.", flush=True)
+        luot_den = time.perf_counter()
         worker.stop()
         cpu.stop()
     finally:
         reader.stop()
+        kem.close()
 
     so_nhan = __import__("os").cpu_count() or 1
     kq = {"bat_dau": bat_dau, "lenh": "python " + " ".join(an_nguon(a) for a in sys.argv), "nguon": an_nguon(nguon["source"]),
@@ -303,6 +331,13 @@ def main():
                        "yunet_ms": thong_ke([r["yunet_ms"] for r in luot]),
                        "sface_ms": thong_ke([r["sface_ms"] for r in luot]),
                        **({"chong_gia_mao_ms": thong_ke([r.get("chong_gia_mao_ms") for r in luot])} if che_do == "chi_khuon_mat" else {})}}
+    if args.kem_giam_sat:
+        from scripts.do_toc_do_giam_sat import nhip
+        gs = settings["giam_sat"]
+        kq["giam_sat"] = {"nguon": "GIAM_SAT_SOURCE trong .env" if args.kem_giam_sat.strip().lower() == "env" else an_nguon(args.kem_giam_sat),
+                          "khung_hinh": "x".join(map(str, do_gs.co_khung)), "giay": round(luot_den - luot_tu, 1),
+                          "so_khung_toi_thieu": gs["so_khung_hop_le_toi_thieu"], "cua_so_giay": gs["cua_so_giay"],
+                          **{k: round(v, 2) for k, v in nhip([k[0] for k in do_gs.khung], luot_tu, luot_den, gs).items() if k != "cua_so"}}
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"{time.strftime('%Y%m%d_%H%M%S')}_do_truc_tiep"
@@ -311,6 +346,8 @@ def main():
     print(f"Xong. Ket qua: {stem.with_suffix('.md')}")
     print(f"Tu luc thay mat toi luc co ket qua (ms): {kq['thong_ke']['tu_luc_thay_mat_ms']}")
     print(f"CPU: {kq['cpu']}")
+    if args.kem_giam_sat:
+        print(f"Giam sat: {kq['giam_sat']['khung_giay']} khung/giay, thieu khung {kq['giam_sat']['thieu_khung']}% thoi gian")
 
 
 if __name__ == "__main__":

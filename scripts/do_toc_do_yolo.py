@@ -5,7 +5,7 @@ Chay:  .venv\\Scripts\\python.exe scripts\\do_toc_do_yolo.py --video <tep> --so-
 Moi to hop chay trong tien trinh rieng (PyTorch va OpenVINO chung tien trinh thi tranh luong nhau, so sai). So khung chia
 2 vong, vong 2 dao thu tu, de bu viec may nong dan. Bo 10 khung dau moi vong. ms = ca YoloDetector(khung), gom thu nho anh
 va loc ket qua, khong gom doc video. Tat ung dung nang truoc khi do; tai nen luc bat dau duoc ghi vao bao cao.
-Ghi docs/bao_cao/ket_qua_goc/toc_do_yolo_<ngay>.md
+Ghi docs/bao_cao/ket_qua_goc/toc_do_yolo_<ngay>_<gio>.md (moi lan chay mot tep moi)
 """
 import argparse
 import json
@@ -145,7 +145,7 @@ def main() -> None:
                          + f"{(tong := np.average([x['ca_may'] for x in v], weights=giay)):.0f}% | "
                          + f"{max(tong - 100 * rieng / psutil.cpu_count(), 0):.0f}% |"
                          + (f" {len(l)} | {np.median(l) if l else float('nan'):.0f} |" if cong else "")).replace(".", ","))
-    ra = ROOT / "docs/bao_cao/ket_qua_goc" / f"toc_do_yolo_{datetime.now():%Y%m%d}.md"
+    ra = ROOT / "docs/bao_cao/ket_qua_goc" / f"toc_do_yolo_{datetime.now():%Y%m%d_%H%M%S}.md"
     ra.write_text("\n".join(dong) + "\n", encoding="utf-8")
     print("\n".join(dong), "\nĐã ghi", ra.relative_to(ROOT))
 

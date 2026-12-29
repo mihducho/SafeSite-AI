@@ -340,7 +340,8 @@ Chủ dự án chạy ứng dụng web với camera Imou, 1 người.
 
 - **Sự kiện:** CN008 thiếu mũ từ 02:22:08 đến 02:24:07, đóng đúng khi đội mũ, đủ ảnh và clip.
 - **Tốc độ:** khoảng 4 khung/giây, không phải số đo tốc độ chính thức.
-- **Lỗi thấy được:** số lần lặp ghi 3 nhưng thật là 1; phiên chạy tiếp tới giây 275,55 thì thành 8. Đã sửa ở bước 6 (xem "Một lần lặp chỉ đếm một lần"); chưa chạy lại với camera Imou. Không sửa dữ liệu cũ.
+- **Lỗi thấy được:** số lần lặp ghi 3 nhưng thật là 1; phiên chạy tiếp tới giây 275,55 thì thành 8. Đã sửa ở bước 6 (xem "Một lần lặp chỉ đếm một lần"). Không sửa dữ liệu cũ.
+- **Chạy lại sau khi sửa, 21:18 cùng ngày, camera Imou thật:** sự kiện số 3, CN008 thiếu mũ, tháo lại 1 lần, ghi đúng 1 lần lặp.
 
 ## Chạy thử bước 6, 29/12/2026
 
@@ -369,4 +370,4 @@ Chủ dự án chạy ứng dụng web với camera Imou, 1 người.
 
 ## Chưa làm
 
-Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát; đo tốc độ chính thức khi chạy cùng cổng (việc 12 trong `VIEC_TREO.md`).
+Nhận người lạ, người chưa chấm công; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát; đo tốc độ chính thức khi chạy cùng cổng (đã có công cụ, chưa đo; việc 12 và 3 trong `VIEC_TREO.md`).
