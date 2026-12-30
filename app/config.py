@@ -11,6 +11,8 @@
   GATE_ENABLED     (tuy chon) 0 = khong chay vong lap cong (chi xem web, chay test)
   GIAM_SAT_SOURCE  (tuy chon) nguon hinh giam sat phong lab: URL RTSP co mat khau chi dat o day
   GIAM_SAT_ENABLED (tuy chon) 1 = chay giam sat trong ung dung web, 0 = tat; khong dat = theo giam_sat.bat
+  ZALO_BOT_TOKEN   (tuy chon) token cua Zalo Bot, kenh phu bao vi pham (DA6). Khong in ra, khong ghi log
+  ZALO_CHAT_ID     (tuy chon) chat id nhan tin Zalo, mot hoac nhieu, cach nhau dau phay. Khong in ra, khong ghi log
 """
 import secrets
 from dataclasses import dataclass, field
@@ -37,6 +39,8 @@ class AppConfig:
     giam_sat_source: str | None = field(default=None, repr=False)  # co the chua mat khau camera
     giam_sat_enabled: bool | None = None  # None: theo giam_sat.bat trong settings.yaml
     secret_from_env: bool = True  # False: SECRET_KEY ngau nhien moi lan chay (khoi dong lai thi phai dang nhap lai)
+    zalo_bot_token: str | None = field(default=None, repr=False)
+    zalo_chat_id: tuple[str, ...] = field(default=(), repr=False)
 
 
 def normalize_database_url(url: str) -> str:
@@ -76,6 +80,8 @@ def load_app_config(env_file: str | Path = ENV_FILE, settings_path: str | Path =
         giam_sat_source=env("GIAM_SAT_SOURCE", default="").strip() or None,
         giam_sat_enabled=giam_sat in ("1", "true", "yes", "on") if giam_sat else None,
         secret_from_env=bool(secret),
+        zalo_bot_token=env("ZALO_BOT_TOKEN", default="").strip() or None,
+        zalo_chat_id=tuple(dict.fromkeys(filter(None, map(str.strip, env("ZALO_CHAT_ID", default="").split(","))))),
     )
 
 

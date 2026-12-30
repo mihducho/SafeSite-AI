@@ -224,7 +224,7 @@ giam_sat:
   dong_sau_giay: 10.0         # khong con thay thieu ma cung khong thay du (mat dau, chua ro) qua bay nhieu giay thi dong su kien
   gioi_han_chua_ro_moi_phut: 5   # ca camera: so su kien chua ro danh tinh toi da moi phut; phan vuot duoc dem va bao ra
   bo_dem_mb: 32               # bo nho toi da cua bo dem khung truoc su kien
-  # DA5a buoc 8: nguoi la (khuon mat ro nhung khong khop cong nhan nao). Gia tri TAM, moi thu voi 1 nguoi la that khoang 90 giay
+  # DA5a buoc 8: nguoi la (khuon mat ro nhung khong khop cong nhan nao). Gia tri TAM, moi thu voi 1 nguoi la that, hai buoi (khoang 8 phut)
   bat_nguoi_la: true
   nguoi_la_cua_so_giay: 15    # chi nhin lai bay nhieu giay gan nhat
   nguoi_la_toi_thieu_giay: 10   # lan thay mat ro dau va cuoi trong cua so cach nhau it nhat bay nhieu giay
@@ -243,7 +243,15 @@ vi_pham:
   cua_so_ngay: 30
   dia_diem: "Phòng lab"
   don_vi: "Ban chỉ huy công trường"
-  telegram: {bat: false, chat_id_nhom: null, so_lan_thu: 5}   # TELEGRAM_BOT_TOKEN dat trong .env
+  # DA6: bao vi pham qua Zalo Bot, kenh phu (web la kenh chinh). ZALO_BOT_TOKEN, ZALO_CHAT_ID chi dat trong .env.
+  # Tham so cho DA6 buoc 4; ung dung chua gui tin nao, thu bang scripts\thu_zalo.py
+  zalo:
+    bat: false
+    so_lan_thu: 5               # mat mang hoac may chu Zalo loi: thu toi da bay nhieu lan (1-20)
+    cho_anh_giay: 10            # cho anh minh chung bay nhieu giay roi moi gui, khong co anh thi gui chu (0-120)
+    gian_cach_chua_ro_phut: 5   # nguoi chua ro ten, nguoi la: moi camera toi da mot thong bao trong bay nhieu phut (0-1440)
+    kem_anh: true
+    dia_chi_web: null           # dia chi web ma dien thoai mo duoc, vd http://192.168.1.10:8000; null = tin khong co duong dan
 
 web:
   session_hours: 12           # dang nhap het han sau bay nhieu gio

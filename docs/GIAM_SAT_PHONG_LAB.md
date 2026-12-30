@@ -1,6 +1,6 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 8 (28–30/12/2026). Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm; vi phạm mới chỉ để xem, chưa xác minh được.
+DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm; vi phạm mới chỉ để xem, chưa xác minh được (DA6).
 
 Ba loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
 
@@ -64,8 +64,8 @@ Tỷ lệ nằm giữa hai ngưỡng thì giữ trạng thái cũ, để không 
 - 4/387 lần quan sát người lạ khớp nhầm một công nhân khác, các lần đó hay đi liền nhau. 3 trong 4 lần nằm ở video 02.
 - Mô phỏng người lạ đứng 15 phút: bị gắn nhầm tên trong khoảng 85% số lần với quy tắc cũ, còn khoảng 2% với 3 trong 5. Đứng lâu hơn thì tỉ lệ này tăng: 30 phút là 5%, 60 phút là 10%.
 - Công nhân thật: 307/307 điểm bắt đầu vẫn gắn đúng tên, thời gian chờ được gắn tên (trung vị, p95) không đổi. Lần chờ lâu nhất tăng từ 5,4 lên 9,0 giây.
-- Số 5 là **số tạm**: mới có 2 công nhân; người lạ thật mới có một người, khoảng 90 giây (mục "Thử thật 30/12/2026").
-- Tệp đo: `runs/giam_sat/do_3_trong_5/` (không vào git; đứng trong thư mục đó chạy `python -I ten3.py`). Phép đo dùng cả video 02 (`den_du_dong_nguoi_02.mp4`), nên **video 02 không còn là dữ liệu kiểm tra độc lập cho quy tắc này**. Phải thử thêm với người lạ thật mới kết luận được.
+- Số 5 là **số tạm**: mới có 2 công nhân; người lạ thật mới có một người, hai buổi (khoảng 90 giây và gần 7 phút), không lần nào bị gắn nhầm tên (mục "Thử thật 30/12/2026" và "Thử thật lần hai").
+- Tệp đo: `runs/giam_sat/do_3_trong_5/` (không vào git; đứng trong thư mục đó chạy `python -I ten3.py`). Phép đo dùng cả video 02 (`den_du_dong_nguoi_02.mp4`), nên **video 02 không còn là dữ liệu kiểm tra độc lập cho quy tắc này**. Phải thử thêm với người lạ khác mới kết luận được.
 
 Lý do trong `doi_danh_tinh.csv`: `gắn`; `mâu thuẫn` (mặt chỉ người khác); `nghi ngờ` (hai người lại gần nhau); `trùng` (hai mã cùng một tên: cả hai về chưa rõ); `mất dấu` (mã biến mất quá `mat_dau_giay`).
 
@@ -296,7 +296,7 @@ Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `
 | `gioi_han_chua_ro_moi_phut` | 5 | Số sự kiện `chua_ro` tối đa mỗi phút, cả camera |
 | `bo_dem_mb` | 32 | Bộ nhớ tối đa của bộ đệm khung |
 
-Tham số của bước 8 (giá trị tạm, **mới thử với một người lạ thật, khoảng 90 giây**; không đổi ngưỡng nhận mặt):
+Tham số của bước 8 (giá trị tạm, **mới thử với một người lạ thật, hai buổi, tổng cộng khoảng 8 phút**; không đổi ngưỡng nhận mặt):
 
 | Khoá | Tạm | Ý nghĩa |
 |---|---|---|
@@ -351,7 +351,8 @@ Chạy `thao_mu_01.mp4` (buoi_A) để tìm lỗi chương trình: khi 3 ngườ
 - **Một sự kiện người lạ có thể nối hai người khác nhau** nếu người sau đến cách người trước dưới 60 giây.
 - **Tắt đột ngột:** giờ kết thúc là lần cuối đã lưu vào CSDL, có thể sớm hơn thật.
 - **Mất kết nối CSDL lâu:** lần không khớp ai không chiếm chỗ trong 5 lần (không biết là người lạ hay chưa đọc được mẫu), nên các lần khớp nhầm rải rác lại có thể cộng dồn. Lúc này cũng không kết luận thêm người lạ mới.
-- **Mới thử với một người lạ thật, khoảng 90 giây** (mục "Thử thật 30/12/2026"). Phần còn lại là giả lập trên buoi_B, hai công nhân.
+- **Mới thử với một người lạ thật, hai buổi** (mục "Thử thật 30/12/2026" và "Thử thật lần hai"). Phần còn lại là giả lập trên buoi_B, hai công nhân.
+- **Một người chưa rõ tên có thể sinh nhiều vi phạm thiếu đồ liền nhau:** 9 vi phạm trong 7 phút ở buổi 31/12/2026. Không sửa phần giám sát; DA6 xử lý bằng gộp thông báo và xác minh nhiều vi phạm một lần.
 
 ## Chạy thử buoi_B 28/12/2026
 
@@ -508,7 +509,7 @@ Chủ dự án tự đo bằng `do_toc_do_giam_sat.py --chinh-thuc`, lúc không
 
 - **Nhắc chưa chấm công:** ghi sau 30 giây kể từ lúc CN008 có tên.
 - **Người lạ:** báo sau khoảng 10,5 giây, không bị gắn nhầm tên. Điểm so với các công nhân: trung vị 0,16, cao nhất 0,19 (24 lần quan sát, ngưỡng 0,31). Đo lại trên mọi khung thấy mặt của 3 clip (109 lần, một phần trùng giờ nhau): trung vị 0,16, cao nhất 0,22.
-- **Chưa đủ để kết luận về gắn nhầm tên.** Phải thử lại với người lạ ở trong hình 5–10 phút.
+- **Chưa đủ để kết luận về gắn nhầm tên.** Đã thử lại gần 7 phút ngày 31/12/2026 (mục "Thử thật lần hai").
 - **Hạn chế:** một người chưa rõ danh tính quay lưng rồi được cấp mã mới, nên 90 giây sinh ra 3 vi phạm (2 thiếu đồ, 1 người lạ).
 
 **Lỗi tìm thấy: mặt người ngồi gần camera nằm ngoài vùng đầu.** Lúc đó giám sát dùng vùng đầu của cổng, chỉ tới 35% chiều cao box. Người ngồi gần camera có box cao gần bằng rộng, tâm mặt ở 37–46% chiều cao. Hậu quả (tên ảnh, clip bắt đầu bằng giờ ghi nhận):
@@ -534,6 +535,17 @@ Chạy `xem_giam_sat.py --nhan-ten --su-kien` trên 4 clip của buổi thử v�
 - **Đổi lại:** vùng đầu của người ngồi dài hơn, nên hai người ngồi sát nhau thì mặt một người dễ nằm trong vùng đầu của cả hai. Khi đó mặt này không được dùng để gắn tên và bị làm mờ trên ảnh.
 - Ảnh đã lưu trước khi sửa vẫn giữ nguyên, không tự làm lại.
 
+## Thử thật lần hai, 31/12/2026, 00:31-00:41
+
+Ứng dụng web, camera Imou, tắt cổng, chạy với vùng đầu đã sửa. Có CN008 và **cùng người chưa đăng ký như buổi 30/12**. Người này ở trong hình từ 00:33:22 đến 00:40:08 (gần 7 phút), có lúc đứng, có lúc ngồi gần camera.
+
+- **Người lạ:** báo sau khoảng 11 giây. Cả buổi chỉ có một sự kiện người lạ, nối lại 3 lần. Không lần nào bị gắn tên.
+- **Điểm so với các công nhân:** đo lại 7 clip chỉ có người đó, 338 lần so khớp, cao nhất 0,23 (ngưỡng 0,31).
+- **Ảnh che đúng mặt.** Nhắc chưa chấm công đúng.
+- **Hạn chế:** cả hai buổi chỉ có một người lạ nên chưa biết kết quả với người khác. Người đó còn sinh ra 9 vi phạm thiếu đồ trong 7 phút.
+
+Sau buổi này chủ dự án đóng DA5. Phần "thử thêm người khác" vẫn mở (việc 22 trong `VIEC_TREO.md`), không chặn DA6.
+
 ## Chưa làm
 
-Thử lại với người lạ thật, 5–10 phút (việc 22 trong `VIEC_TREO.md`); xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát. Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); xác minh vi phạm, ghi vi phạm bằng tay, biên bản, thông báo Zalo (DA6); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

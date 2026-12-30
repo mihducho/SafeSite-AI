@@ -50,7 +50,7 @@ class DocCauHinhMoiTest(unittest.TestCase):
         self.assertEqual(s["face"]["match_backend"], "bo_nho")
         self.assertEqual(s["camera"]["backend"], "msmf")  # chot sau DA0 (DE_TAI_DO_AN.md muc 8, 13)
         self.assertFalse(s["giam_sat"]["bat"])
-        self.assertFalse(s["vi_pham"]["telegram"]["bat"])
+        self.assertFalse(s["vi_pham"]["zalo"]["bat"])
         self.assertFalse(s["chong_gia_mao"]["bat"])
         self.assertEqual(s["dieu_kien"]["che_do"], "canh_bao")
         self.assertEqual(s["face"]["nguong"]["sface"], {"match_threshold": 0.40, "match_margin": 0.05})
@@ -94,11 +94,11 @@ class DocCauHinhMoiTest(unittest.TestCase):
         data = goc()
         del data["giam_sat"]["tracker"]
         data["giam_sat"]["fps"] = 3
-        data["vi_pham"]["telegram"] = None
+        data["vi_pham"]["zalo"] = None
         s = doc(data)
         self.assertEqual(s["giam_sat"]["tracker"], "bytetrack.yaml")
         self.assertEqual(s["giam_sat"]["fps"], 3)  # khoa da co giu nguyen
-        self.assertEqual(s["vi_pham"]["telegram"], MAC_DINH_DO_AN["vi_pham"]["telegram"])
+        self.assertEqual(s["vi_pham"]["zalo"], MAC_DINH_DO_AN["vi_pham"]["zalo"])
 
 
 class GiaTriSaiTest(unittest.TestCase):
@@ -135,8 +135,8 @@ class GiaTriSaiTest(unittest.TestCase):
         data["giam_sat"]["bat"] = "flase"
         self.assert_tu_choi(data, "giam_sat.bat", "true, false")
         data = goc()
-        data["vi_pham"]["telegram"]["bat"] = 1
-        self.assert_tu_choi(data, "vi_pham.telegram.bat")
+        data["vi_pham"]["zalo"]["bat"] = 1
+        self.assert_tu_choi(data, "vi_pham.zalo.bat")
 
     def test_auraface_chua_hieu_chinh_nguong_thi_khong_cho_chay(self):
         data = goc()

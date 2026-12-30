@@ -1,102 +1,98 @@
-**DA6: quy trình xử lý vi phạm — thông báo, xác minh, biên bản nhắc nhở, đếm tái phạm.** Giảng viên yêu cầu giám sát phải **báo về tổ giám sát để lập biên bản nhắc nhở**. AI chỉ phát hiện; **con người xác minh** rồi mới lập biên bản. Đây là điểm giúp hệ thống đúng thực tế và đúng luật.
+DA6: XỬ LÝ VI PHẠM (xác minh, ghi vi phạm bằng tay, biên bản nhắc nhở, thông báo web và Zalo)
 
-**Quy tắc làm việc (bắt buộc):**
-- Đọc `DE_TAI_DO_AN.md` mục 5, 6.8, 6.9, 7, 8, 11; code sau DA5 (`su_kien_vi_pham`, `app/giam_sat_service.py`, trang Vi phạm), `app/quyen.py`, `app/events.py`, `nhat_ky_he_thong` (DA2).
-- **Không phạt tiền, không trừ lương, không tự kỷ luật** (Điều 127, 122, 124 BLLĐ 2019). Hệ thống chỉ lập **biên bản nhắc nhở** và **đề xuất**. Biên bản và giao diện ghi rõ điều này.
-- Thư viện được thêm: `reportlab`, chọn bản **không đòi nâng Pillow** (kiểm kê DA0: 4.5.1), ghim phiên bản. Telegram gọi Bot API bằng `httpx`, không thêm thư viện Telegram.
-- Token Telegram chỉ ở `.env` (`TELEGRAM_BOT_TOKEN`). Không in token ra log; log lỗi thì che token.
-- Tin Telegram và WebSocket **không chứa** vector, dữ liệu sức khoẻ, số điện thoại.
-- Mất mạng không được làm treo hay chậm giám sát, cổng, web: gửi Telegram chạy trong luồng riêng có hàng đợi.
-- Test cũ vẫn OK trên SQLite và MariaDB. Đổi CSDL bằng Alembic, có `downgrade`; sao lưu CSDL thật trước khi `upgrade`.
-- Chỉ một mình bạn sửa `frontend/`. Không dùng `git reset --hard`, `git checkout -- .`, `git clean -fd`, `git push --force`.
+Nội dung này mình đã duyệt ngày 31/12/2026, THAY TOÀN BỘ prompt_dai_tu/PROMPT_DA6_VI_PHAM_BIEN_BAN.md (bản cũ dùng Telegram). Việc đầu tiên: chép nguyên văn khối này vào tệp đó.
+Có 5 bước. Xong mỗi bước thì báo cáo rồi DỪNG chờ mình duyệt. LẦN NÀY CHỈ LÀM BƯỚC 1.
 
-## 1. CSDL (migration `0006_bien_ban`)
+=== A. QUY TẮC CHUNG ===
+- Đọc trước khi viết: DE_TAI_DO_AN.md mục 5, 6.7, 6.8, 6.9, 7, 8, 11; app/services/vi_pham.py, app/giam_sat_service.py, app/routers/giam_sat.py, app/quyen.py, app/events.py, app/services/tai_khoan.py, app/services/ho_so.py, frontend/src/components/vipham/. Prompt này sai so với code thì báo mình, không tự đoán.
+- Dùng lại hàm có sẵn: ghi_nhat_ky_he_thong, loai_tep, kiem_tra_tep, tep_trong, pham_vi_to, yeu_cau, StatusBadge, ReasonModal, ConfirmModal.
+- Không sửa phần AI (src/giam_sat), cổng, chấm công.
+- Mọi thao tác xác minh, ghi tay, biên bản ghi một dòng nhat_ky_he_thong. Quyền thao tác: vi_pham.xac_minh. Quyền xem: vi_pham.xem, tổ trưởng chỉ thấy tổ mình.
+- Giao diện: hệ thống thiết kế v2, câu tiếng Việt dễ hiểu, không lộ mã kỹ thuật, dùng được trên điện thoại.
+- Test và alembic KHÔNG BAO GIỜ chạy trên CSDL thật safegate (kiểm tra tên CSDL có chữ "test"). Mình tự sao lưu và nâng cấp CSDL thật, bạn chỉ đưa lệnh.
+- Test cũ giữ nguyên assert, trừ các dòng mình cho phép ở bước 1. Test không gọi Zalo thật, dùng httpx.MockTransport.
+- Token và chat id Zalo chỉ nằm trong .env. Không in, không ghi log, không đưa vào tài liệu hay báo cáo. Không đọc nội dung .env ra màn hình.
+- Không dùng git reset --hard, git checkout -- ., git clean -fd, git push --force. Chưa commit khi mình chưa duyệt. Không push.
+- Không bịa số liệu. Chưa đo thì ghi "chưa đo".
 
-- `bien_ban`: `id`, `so` (duy nhất, dạng `BB-<năm>-<4 chữ số>`, tăng dần theo năm), `su_kien_id` (duy nhất), `worker_id`, `lan_thu`, `muc_xu_ly` (`nhac_nho` / `bao_to_truong` / `de_xuat_xu_ly`), `noi_dung`, `y_kien_nguoi_lao_dong`, `nguoi_lap` (users), `nguoi_chung_kien` (chữ), `lap_luc`, `trang_thai` (`nhap` / `cho_ky` / `da_ky` / `huy`), `ly_do_huy`, `pdf_path`, `ban_ky_path`, `ky_luc`.
-- `thong_bao`: `id`, `kenh` (`web` / `telegram`), `user_id` (NULL được), `chat_id` (NULL được), `loai`, `tieu_de`, `noi_dung`, `su_kien_id`, `bien_ban_id`, `trang_thai` (`cho_gui` / `da_gui` / `loi` / `da_doc`), `so_lan_thu`, `loi_cuoi`, `tao_luc`, `gui_luc`.
-- `su_kien_vi_pham` đã có các cột xác minh từ DA5; thêm cột nếu thiếu.
+=== B. QUYẾT ĐỊNH NGHIỆP VỤ ===
+1. AI chỉ phát hiện, con người xác minh rồi mới lập biên bản.
+2. chua_cham_cong là lời nhắc, không phải vi phạm: DA6 không xác minh, không lập biên bản, không thông báo, không đếm. Đi muộn, về sớm thuộc chấm công, không đưa vào danh sách ghi tay.
+3. Dùng Zalo Bot thay Telegram. Web là kênh chính, Zalo là kênh phụ.
+4. Giám sát an toàn ghi được vi phạm bằng tay cho lỗi camera không thấy.
+5. Một biên bản gồm được nhiều vi phạm của CÙNG một người. Xác minh được nhiều vi phạm một lần.
+6. Lần tái phạm = 1 + số biên bản đã chốt (cho_ky, da_ky) của người đó có vi_pham_luc trong cua_so_ngay ngày trước vi_pham_luc của biên bản này. KHÔNG đếm theo số vi phạm. Lần 1 nhac_nho; lần 2 bao_to_truong; từ lần 3 de_xuat_xu_ly. Tính lại lúc chốt rồi giữ cố định.
+7. Không phạt tiền, không trừ lương, không tự kỷ luật.
+8. Người chưa rõ tên có thể sinh nhiều vi phạm liền nhau (31/12: 9 vi phạm trong 7 phút). Không sửa AI, xử lý bằng gộp thông báo và xác minh nhiều.
 
-## 2. Thông báo (`app/services/thong_bao.py`)
+=== C. CHỖ DỄ HỎNG, MÌNH ĐÃ THẤY TRONG CODE ===
+1. HangChoGhi._ghi ghi đè worker_id, danh_tinh, diem, nguoi_ai_doan mỗi khi sự kiện đổi, và xoá dòng khi gộp. Vi phạm đã được người xác minh thì giám sát KHÔNG được ghi đè các trường đó và KHÔNG được xoá dòng (giữ dòng, đóng lại). Giờ kết thúc, ảnh, clip vẫn cập nhật bình thường.
+2. don_minh_chung xoá tệp quá hạn ở hai chỗ: theo dòng CSDL và theo tên tệp trong thư mục ngày cũ. Không sửa hàm này. Lúc lập biên bản thì CHÉP ảnh sang data/bien_ban để giữ cùng biên bản.
+3. data/bien_ban chưa có trong .gitignore. Phải thêm trước khi tạo tệp đầu tiên.
+4. httpx ghi URL ra log ở mức INFO, mà URL Zalo chứa token. Phải tắt log đó và che token trong mọi câu lỗi. Có test.
+5. su_kien_json dùng e.camera.ten: vi phạm ghi tay không có camera nên phải xử lý None.
+6. Web chạy ở localhost, điện thoại không mở được đường dẫn đó.
 
-1. Khi có sự kiện mới (`cho_xac_minh`): tạo thông báo `web` cho mọi tài khoản có quyền xác minh vi phạm; nếu `vi_pham.telegram.bat`, tạo thông báo `telegram` tới `vi_pham.telegram.chat_id_nhom`.
-2. Khi sự kiện được xác minh **đúng** và mức là `bao_to_truong`: thông báo cho tổ trưởng của tổ người đó (web, và Telegram nếu tài khoản có `telegram_chat_id`); mức `de_xuat_xu_ly`: thêm ban chỉ huy.
-3. Gửi Telegram: luồng nền đọc hàng `cho_gui`, gọi `sendPhoto` (ảnh minh chứng) với chú thích ngắn: thời gian, camera, món thiếu, tên (hoặc "Chưa rõ danh tính"), "Xem và xác minh: <địa chỉ web>/vi-pham/<id>". Lỗi mạng: thử lại với khoảng chờ tăng dần, tối đa N lần (cấu hình), rồi `loi` kèm lỗi (đã che token). Khởi động lại ứng dụng thì gửi tiếp hàng còn `cho_gui`.
-4. Web: sự kiện WebSocket `{"loai": "thong_bao", ...}` tới đúng người (lọc theo quyền ở phía máy chủ trước khi gửi); API `GET /api/thong-bao` (của tôi, chưa đọc trước), `POST /api/thong-bao/{id}/da-doc`, `POST /api/thong-bao/da-doc-het`.
-5. `scripts/thu_telegram.py`: gửi một tin thử tới nhóm đã cấu hình, in kết quả (không in token). Hướng dẫn mình tạo bot bằng BotFather, thêm bot vào nhóm và lấy `chat_id` của nhóm.
+=== BƯỚC 1: ĐÓNG DA5, GỬI THỬ ZALO ===
+1a. Ghi kết quả lần thử thứ hai vào docs/GIAM_SAT_PHONG_LAB.md, việc 22 của docs/VIEC_TREO.md, đánh dấu DA5 đã đóng trong DE_TAI_DO_AN.md:
+- 31/12/2026, 00:31-00:41, camera Imou, tắt cổng, CN008 và CÙNG người chưa đăng ký như buổi 30/12.
+- Người lạ ở trong hình 00:33:22-00:40:08, có đứng, có ngồi gần camera. Báo sau khoảng 11 giây, một sự kiện người lạ, nối lại 3 lần, không lần nào bị gắn tên.
+- Đo lại 7 clip chỉ có người đó, 338 lần so khớp: cao nhất 0,23, ngưỡng 0,31.
+- Ảnh che đúng mặt. Nhắc chưa chấm công đúng.
+- Hạn chế: cả hai buổi chỉ có một người lạ; người đó sinh 9 vi phạm thiếu đồ trong 7 phút. Việc 22 vẫn mở phần "thử thêm người khác", không chặn DA6.
+1b. Đổi Telegram thành Zalo ở các tài liệu đang dùng: DE_TAI_DO_AN.md (mục 2, 3, 4, 6.8, 6.9, 7, 8, 12; thêm quyết định vào mục 13, gồm cách đếm lần tái phạm mới và vi phạm ghi tay), prompt_dai_tu/00_HUONG_DAN_SU_DUNG.md. Không sửa DE_TAI.md cũ và prompt các giai đoạn đã xong.
+1c. Cấu hình: thay vi_pham.telegram bằng
+  zalo: {bat: false, so_lan_thu: 5, cho_anh_giay: 10, gian_cach_chua_ro_phut: 5, kem_anh: true, dia_chi_web: null}
+có kiểm tra giá trị. .env.example thêm ZALO_BOT_TOKEN và ZALO_CHAT_ID (một hoặc nhiều, cách nhau dấu phẩy), để trống. Mình cho phép đổi tên khoá telegram thành zalo trong các assert của tests/test_cau_hinh_do_an.py, không nới điều kiện nào.
+1d. Lớp gọi Zalo nhỏ, dùng httpx, và scripts/thu_zalo.py:
+- Không tham số: getMe, in tên bot và can_join_groups (có vào nhóm được không).
+- --lay-chat-id: getUpdates, chờ mình nhắn cho bot, in chat id, loại PRIVATE hay GROUP.
+- --gui: gửi một tin chữ và một ảnh tự vẽ (không có người thật) tới ZALO_CHAT_ID.
+Dữ kiện từ tài liệu Zalo: https://bot-api.zaloplatforms.com/bot<TOKEN>/<hàm>; sendMessage JSON chat_id, text (1-2000 ký tự); sendPhoto multipart chat_id, photo, caption (JPEG/PNG/WebP, tối đa 10 MB); getUpdates JSON timeout, kết quả là MỘT đối tượng, chat id ở result.message.chat.id, 408 = chưa có tin mới; trả về ok, result, description, error_code. Trong nhóm, bot chỉ nhận tin khi được @nhắc tên hoặc trả lời tin của bot. Đọc lại https://bot.zaloplatforms.com/docs/ trước khi viết.
+Lỗi thử lại được: mạng, 403 (tài liệu ghi là lỗi hệ thống), 408, 503. Lỗi không thử lại: 400, 401, 404, 410, 422, 423, 429 (hết hạn mức tháng). 424 (ảnh lỗi): gửi lại dạng chữ một lần.
+1e. Báo cáo bước 1: tệp đã đổi, số test trước và sau, và hướng dẫn TỪNG LỆNH cho mình: điền .env, lấy chat id, gửi thử.
 
-## 3. Xác minh (`app/services/vi_pham.py`)
+=== BƯỚC 2: XÁC MINH VÀ GHI VI PHẠM BẰNG TAY (máy chủ + giao diện) ===
+2a. MỘT migration 0006_xu_ly_vi_pham cho cả DA6, có downgrade, thử trên SQLite và MariaDB test:
+- users: đổi tên telegram_chat_id thành zalo_chat_id (CSDL thật không có giá trị nào), nhận chữ và số; sửa API và trang Tài khoản theo.
+- su_kien_vi_pham: camera_id cho phép NULL; thêm loai_ghi_tay, mo_ta, nguoi_ghi, ly_do_xac_minh, bien_ban_id. loai thêm giá trị ghi_tay.
+- bien_ban: so (duy nhất, NULL khi còn nháp), worker_id (SET NULL), vi_pham_luc, lan_thu, muc_xu_ly, noi_dung, y_kien_nguoi_lao_dong, nguoi_chung_kien, trang_thai (nhap / cho_ky / da_ky / huy), ly_do_huy, nguoi_lap, tao_luc, chot_luc, ky_luc, thong_tin (JSON chụp mã, tên, tổ, nhà thầu, danh sách vi phạm lúc chốt), anh, pdf, ban_ky.
+- thong_bao: kenh (web / zalo), user_id, chat_id, loai, tieu_de, noi_dung, duong_dan, su_kien_id và bien_ban_id (xoá theo), trang_thai, so_lan_thu, thu_lai_luc, loi_cuoi, tao_luc, xong_luc.
+- downgrade: nếu đang có vi phạm ghi tay thì dừng và báo rõ, không tự xoá.
+2b. POST /api/vi-pham/xac-minh {ids (1-50), hanh_dong, worker_id?, ly_do?}, làm được tất cả hoặc không làm gì:
+- dung: từ cho_xac_minh.
+- bao_nham: từ cho_xac_minh hoặc dung, bắt buộc lý do.
+- sua_nguoi: chỉ loại thieu_bao_ho; chọn đúng công nhân và xác nhận Đúng luôn; giữ nguyên nguoi_ai_doan.
+- mo_lai: chỉ quản trị, bắt buộc lý do, về cho_xac_minh.
+- Vi phạm đã nằm trong biên bản chưa huỷ: không đổi được gì. Người khác vừa xử lý trước: 409, câu dễ hiểu.
+- nguoi_la: chỉ Đúng hoặc Báo nhầm.
+2c. POST /api/vi-pham/ghi-tay (multipart): loại, công nhân (bắt buộc), thời điểm (không ở tương lai), mô tả, ảnh (không bắt buộc). Trạng thái là dung ngay. Loại: hút thuốc sai nơi quy định; không đeo dây an toàn khi làm trên cao; vào khu vực cấm hoặc nguy hiểm; dùng máy, thiết bị khi chưa được phép hoặc sai cách; uống rượu bia trong giờ làm; thiếu đồ bảo hộ khác (giày, găng tay, kính); khác (bắt buộc mô tả). Ảnh giải mã rồi lưu lại JPG để bỏ thông tin vị trí, đặt trong data/giam_sat theo đúng kiểu tên hiện có. Nhắc người dùng chỉ chụp người vi phạm.
+2d. Giao diện: nút Đúng, Báo nhầm, Sửa người trong chi tiết; ô chọn nhiều dòng trong bảng và thanh thao tác; nút "Ghi vi phạm"; nút lọc nhanh "Chờ xác minh (N)" gồm mọi ngày; số chờ trên menu Vi phạm. Thẻ "Vi phạm hôm nay" không tính báo nhầm. Bộ lọc mặc định của trang giữ như cũ.
+2e. Test: từng hành động và từng chặn; bấm trùng; quyền 6 vai trò; giám sát cập nhật và gộp sự kiện SAU khi đã xác minh không làm mất kết quả; vi phạm không camera; chua_cham_cong bị từ chối; migration; Playwright cho luồng xác minh nhiều và ghi tay.
 
-| Thao tác | Điều kiện | Kết quả |
-|---|---|---|
-| **Đúng** | sự kiện `cho_xac_minh` | `dung`; nếu đã có tên thì tính lần thứ và mức (mục 4) |
-| **Báo nhầm** | `cho_xac_minh`, **bắt buộc lý do** | `bao_nham`; không tính vào số lần |
-| **Sửa người** | `cho_xac_minh` hoặc `dung` chưa có biên bản | đặt `worker_id` mới, `danh_tinh = da_xac_dinh`, **giữ `worker_id_ai`** để thống kê sai số; chọn người từ danh sách, ưu tiên người có mặt hôm đó |
-| **Mở lại** (chỉ quản trị) | `dung` / `bao_nham` chưa có biên bản đang hiệu lực | về `cho_xac_minh`, bắt buộc lý do |
+=== BƯỚC 3: BIÊN BẢN PDF (máy chủ + giao diện) ===
+3a. Thư viện reportlab==4.5.1 (bản 5.2.0 đòi nâng Pillow, không dùng). Font Be Vietnam Pro: BeVietnamPro-Regular.ttf (133 KB), BeVietnamPro-Bold.ttf (140 KB), OFL.txt (4 KB) từ https://github.com/google/fonts/tree/main/ofl/bevietnampro, đặt ở assets/fonts/. Hỏi mình trước khi tải và cài.
+3b. Luồng: chọn các vi phạm Đúng của cùng một người -> nháp (sửa được, PDF có chữ BẢN NHÁP) -> Chốt để in (cấp số BB-<năm>-<4 chữ số> theo giờ Việt Nam, lưu PDF, khoá nội dung) -> tải bản đã ký (PDF, JPG, PNG) -> da_ky. Huỷ được khi nhap hoặc cho_ky, bắt buộc lý do; số đã cấp không dùng lại; các vi phạm được lập biên bản lại. Mỗi người tối đa một bản nháp. Hai người chốt cùng lúc không trùng số.
+3c. Khi bấm Lập biên bản từ một vi phạm: gợi ý sẵn các vi phạm Đúng khác của người đó trong cùng ngày, người dùng bỏ chọn được. Cho thấy trước "đây sẽ là lần thứ N".
+3d. Nội dung A4: đơn vị, quốc hiệu, tiêu đề "BIÊN BẢN NHẮC NHỞ VI PHẠM AN TOÀN LAO ĐỘNG", số, thời gian, địa điểm, thành phần, người vi phạm (mã, tên, tổ, nhà thầu), danh sách vi phạm và cách phát hiện (camera, ai xác minh lúc nào; hoặc ai ghi nhận trực tiếp), ảnh nếu có, lần thứ và mức xử lý bằng lời, ý kiến người lao động, ba chỗ ký, và câu: "Biên bản này dùng để nhắc nhở và ghi nhận vi phạm, không phải quyết định xử lý kỷ luật. Việc xử lý kỷ luật (nếu có) thực hiện theo trình tự của Bộ luật Lao động."
+3e. API /api/bien-ban (tạo, danh sách có lọc, xem, sửa, chốt, tải bản ký, huỷ, xem PDF, xem bản ký). Trang Biên bản, xem PDF ngay trong trang.
+3f. Test: đếm lần (mốc 30 ngày, bản nháp và bản huỷ không tính, 9 vi phạm trong một biên bản = 1 lần); trùng số; sửa sau khi chốt bị chặn; khác người bị chặn; tệp sai loại, quá lớn; chữ trong PDF đúng dấu; quyền; ảnh biên bản còn sau khi dọn ảnh quá hạn; Playwright cả luồng.
+Báo cáo kèm một PDF mẫu với người giả.
 
-Mỗi thao tác ghi người, thời điểm, lý do vào sự kiện và một dòng `nhat_ky_he_thong`. Sự kiện `chua_cham_cong` / `nguoi_la` cũng xác minh được như trên; với `chua_cham_cong` có thêm nút "Mở ngày công" để cán bộ thêm phiên nếu người đó thật sự đang làm.
+=== BƯỚC 4: THÔNG BÁO WEB VÀ ZALO ===
+4a. Chuông trên thanh trên: số chưa đọc, danh sách, bấm mở đúng trang, đánh dấu đã đọc. WebSocket chỉ báo "có thông báo mới", trình duyệt tự gọi API lấy của mình.
+4b. Vi phạm mới từ camera: báo người có quyền xác minh (web) và ZALO_CHAT_ID (Zalo). Chốt biên bản lần 2: báo tổ trưởng của người đó. Từ lần 3: báo thêm ban chỉ huy. Hai loại sau gửi cả Zalo nếu tài khoản có zalo_chat_id.
+4c. Người chưa rõ tên và người lạ: mỗi camera tối đa một thông báo trong gian_cach_chua_ro_phut phút, cho cả web và Zalo.
+4d. Zalo chạy luồng riêng, đọc hàng chờ trong CSDL, không làm chậm giám sát, cổng, web. Chờ cho_anh_giay giây để có ảnh rồi mới gửi; không có ảnh thì gửi chữ. Nội dung lấy từ CSDL lúc gửi. Mất mạng thì thử lại với khoảng chờ tăng dần. Tin chờ quá 24 giờ thì bỏ, ghi lỗi. Tắt cờ zalo.bat thì không tạo tin Zalo nào.
+4e. Tin Zalo chỉ có: giờ, camera, lỗi vi phạm, tên hoặc "Chưa rõ danh tính", ảnh đã làm mờ người khác, số vi phạm; có đường dẫn khi đặt dia_chi_web. Không gửi clip, điểm, số điện thoại, dữ liệu sức khoẻ.
+4f. Test: đúng người nhận; gộp người chưa rõ; mất mạng, hết hạn mức, ảnh lỗi; khởi động lại gửi tiếp; log không có token; sự kiện bị gộp trước khi gửi.
 
-> **Quyết định của chủ dự án, 30/12/2026, thay câu trên và mục 2 với `chua_cham_cong`:** quên chấm công không phải vi phạm an toàn. Loại này xử lý ở trang Việc cần xử lý (đã làm ở DA5a bước 8: nút Thêm giờ công, Bỏ qua). DA6 **không** xác minh, **không** lập biên bản, **không** gửi thông báo web hay Telegram, **không** đếm vào số vi phạm cho loại này. Các dòng `chua_cham_cong` vẫn nằm trong bảng `su_kien_vi_pham` với `trang_thai = cho_xac_minh`, nên mọi truy vấn của DA6 phải loại chúng ra.
->
-> `nguoi_la` vẫn xác minh được như trên. Người lạ giống một công nhân có thể bị gắn nhầm tên, nên màn hình xác minh phải cho xem ảnh trước khi bấm Đúng (`docs/GIAM_SAT_PHONG_LAB.md`, mục "Hạn chế đã thấy").
+=== BƯỚC 5: HOÀN THIỆN VÀ ĐÓNG DA6 ===
+- Chi tiết công nhân: tab Vi phạm (số biên bản trong 30 ngày, danh sách vi phạm và biên bản).
+- Tổng quan: số chờ xác minh và biểu đồ 7 ngày (chỉ vi phạm Đúng), dùng kiểu biểu đồ có sẵn, không thêm thư viện.
+- Dữ liệu demo cho 6 vai trò trên CSDL demo, không đụng CSDL thật.
+- Cập nhật docs (quy trình xử lý vi phạm, API, nghiệp vụ, hạn chế); căn cứ pháp lý ghi "cần đối chiếu văn bản gốc".
+- Kịch bản thử thật cho mình: thiếu mũ -> nhận Zalo -> xác minh -> biên bản -> tải bản ký.
 
-## 4. Lần tái phạm và mức xử lý
-
-- `lan_thu` = số sự kiện `dung`, loại `thieu_bao_ho`, của cùng công nhân, có `bat_dau_luc` trong `vi_pham.cua_so_ngay` ngày **tính đến thời điểm sự kiện này** (kể cả sự kiện này).
-- Mức: 1 → `nhac_nho`; 2 → `bao_to_truong`; ≥ 3 → `de_xuat_xu_ly`.
-- Tính lại khi sửa người hoặc báo nhầm một sự kiện cũ, nhưng **không sửa biên bản đã ký**; biên bản chưa ký thì cập nhật và tạo lại PDF.
-- Hàm thuần `muc_xu_ly(lan_thu)` và `dem_lan(...)` có test riêng.
-
-## 5. Biên bản PDF (`app/services/bien_ban.py`)
-
-1. Chỉ lập cho sự kiện `dung` đã có công nhân; mỗi sự kiện tối đa một biên bản đang hiệu lực. Cấp `so` trong giao dịch có khoá để không trùng khi hai người bấm cùng lúc.
-2. Font: **Be Vietnam Pro** dạng TTF (Regular, Bold) đặt ở `assets/fonts/` cùng tệp giấy phép OFL (tải từ kho Google Fonts chính thức; hướng dẫn mình nếu máy bạn không tải được). Đăng ký font với ReportLab; mọi chữ tiếng Việt hiển thị đúng dấu.
-3. Bố cục khổ A4:
-   - góc trái: `vi_pham.don_vi`; góc phải: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM / Độc lập – Tự do – Hạnh phúc";
-   - tiêu đề "BIÊN BẢN NHẮC NHỞ VI PHẠM AN TOÀN LAO ĐỘNG", số biên bản;
-   - thời gian, địa điểm (`vi_pham.dia_diem`), thành phần: người lập (họ tên, vai trò), người vi phạm (mã, họ tên, tổ, nhà thầu), người chứng kiến;
-   - nội dung: thời điểm phát hiện, món bảo hộ thiếu, cách phát hiện ("camera giám sát, đã được {người xác minh} xác minh lúc …"), **ảnh minh chứng**;
-   - "Đây là lần vi phạm thứ {n} trong {cua_so_ngay} ngày" và mức xử lý bằng lời: nhắc nhở; nhắc nhở và báo tổ trưởng; báo ban chỉ huy, đề xuất xem xét xử lý theo nội quy lao động;
-   - ý kiến của người lao động (để trống nhiều dòng nếu chưa nhập);
-   - dòng ghi chú: "Biên bản này dùng để nhắc nhở và ghi nhận vi phạm, không phải quyết định xử lý kỷ luật. Việc xử lý kỷ luật (nếu có) thực hiện theo trình tự của Bộ luật Lao động.";
-   - ba cột ký: Người lập, Người vi phạm, Người chứng kiến (ký, ghi rõ họ tên).
-4. Trạng thái: `nhap` (sửa được nội dung, ý kiến, người chứng kiến; PDF tạo lại mỗi lần sửa) → **Chốt để in** → `cho_ky` (không sửa nội dung nữa) → **Tải bản đã ký** (PDF hoặc ảnh, kiểm tra loại và dung lượng) → `da_ky`. Huỷ được ở `nhap` / `cho_ky`, bắt buộc lý do. Mọi bước ghi `nhat_ky_he_thong`.
-5. Ảnh, clip của sự kiện có biên bản hiệu lực **không bị tác vụ xoá theo hạn** (DA5 mục 3.6) xoá.
-6. API: `POST /api/vi-pham/{id}/xac-minh` {hanh_dong: dung / bao_nham / sua_nguoi / mo_lai, worker_id?, ly_do?}, `POST /api/vi-pham/{id}/bien-ban`, `PATCH /api/bien-ban/{id}`, `POST /api/bien-ban/{id}/chot`, `POST /api/bien-ban/{id}/ban-ky` (tệp), `POST /api/bien-ban/{id}/huy`, `GET /api/bien-ban` (lọc), `GET /api/bien-ban/{id}/pdf`, `GET /api/bien-ban/{id}/ban-ky`. Quyền theo `DE_TAI_DO_AN.md` mục 5.
-
-## 6. Giao diện
-
-1. **Chuông thông báo** trên thanh trên: số chưa đọc, danh sách, bấm mở đúng trang; nhận mới qua WebSocket, có thông báo góc màn hình.
-2. **Trang Vi phạm**: bảng có cột "Lần thứ" (khi đã đúng), lọc theo trạng thái (mặc định "Chờ xác minh"). Chi tiết: ảnh lớn, clip, danh tính và điểm, người AI đoán; nút **Đúng**, **Báo nhầm** (hộp lý do), **Sửa người** (ô tìm công nhân, nhóm "Có mặt hôm nay" lên đầu), **Lập biên bản**.
-3. **Lập / sửa biên bản**: form ý kiến người lao động, người chứng kiến; xem trước PDF ngay trong trang; nút In; Chốt để in; Tải bản đã ký; Huỷ.
-4. Trang **Biên bản** (`/bien-ban`): bảng số, ngày, người, tổ, lần thứ, mức, trạng thái; lọc theo tháng, tổ, trạng thái.
-5. **Chi tiết công nhân**, tab mới **Vi phạm**: số lần trong 30 ngày, danh sách sự kiện và biên bản.
-6. **Tổng quan**: vi phạm hôm nay, chờ xác minh, biểu đồ 7 ngày theo món, theo tổ (chỉ sự kiện đúng).
-7. `npm run build`; thêm kịch bản Playwright (CSDL demo có sẵn sự kiện giả): đăng nhập Giám sát an toàn → xác minh Đúng → lập biên bản → chốt → tải bản ký → trạng thái "Đã ký".
-
-## 7. Test bắt buộc
-
-| Mã | Tình huống | Mong đợi |
-|---|---|---|
-| VP1 | Đúng một sự kiện của A (lần đầu trong 30 ngày) | `lan_thu = 1`, `nhac_nho` |
-| VP2 | A có sự kiện đúng cách 10 ngày và 25 ngày trước | `lan_thu = 3`, `de_xuat_xu_ly` |
-| VP3 | Sự kiện cũ 31 ngày trước | Không tính |
-| VP4 | Sự kiện bị báo nhầm | Không tính |
-| VP5 | Báo nhầm không lý do | 400, không đổi |
-| VP6 | Sửa người từ "chưa rõ" sang A | `worker_id = A`, `worker_id_ai` giữ nguyên (rỗng), `da_xac_dinh` |
-| VP7 | Sửa người khi AI đoán B | `worker_id_ai = B` giữ lại |
-| VP8 | Lập biên bản cho sự kiện chưa xác minh / chưa có người | 400 |
-| VP9 | Hai yêu cầu lập biên bản cùng lúc (năm mới) | Một biên bản, số `BB-<năm>-0001`, không trùng |
-| VP10 | PDF tạo ra | Mở được; trích chữ có đúng "BIÊN BẢN NHẮC NHỞ", tên có dấu, số biên bản, câu "không phải quyết định xử lý kỷ luật" |
-| VP11 | Sửa biên bản ở `cho_ky` | 400 |
-| VP12 | Tải bản ký sai loại / quá lớn | 400 |
-| VP13 | Sửa người ở sự kiện cũ làm đổi số lần của biên bản chưa ký / đã ký | Chưa ký: cập nhật và tạo lại PDF; đã ký: giữ nguyên |
-| VP14 | Thông báo khi có sự kiện mới | Đúng người có quyền; tổ trưởng chỉ nhận tổ mình |
-| VP15 | Telegram lỗi mạng (giả lập bằng `httpx.MockTransport`) | Thử lại rồi `loi`; giám sát không bị chặn; log không có token |
-| VP16 | Telegram thành công | Gọi `sendPhoto` đúng `chat_id`, chú thích không có dữ liệu cấm |
-| VP17 | Tác vụ xoá theo hạn | Không xoá ảnh, clip của sự kiện có biên bản hiệu lực |
-| VP18 | Quyền: tổ trưởng xác minh / lập biên bản; bảo vệ xem vi phạm | 403 |
-| VP19 | Migration `0006` | Upgrade / downgrade trên SQLite và MariaDB |
-
-## 8. Báo cáo cuối DA6 (rồi dừng chờ mình xác nhận)
-
-Tệp đã đổi; migration; một tệp PDF biên bản mẫu (từ CSDL demo, người giả) để mình xem; ảnh chụp các màn hình mới; kết quả gửi Telegram thử; số test trước / sau; Playwright. Cập nhật `docs/GIAM_SAT_PHONG_LAB.md` (quy trình xác minh, biên bản, mức xử lý; căn cứ pháp lý kèm câu "cần đối chiếu văn bản gốc"). Commit.
+=== BÁO CÁO CUỐI MỖI BƯỚC ===
+Tệp đã đổi; số test trước và sau trên SQLite và MariaDB test; Playwright (nếu có sửa giao diện); cách mình tự thử, từng lệnh một; việc nhỏ bạn tự quyết; chỗ chưa làm được; tên commit đề xuất. Rồi DỪNG.

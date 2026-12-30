@@ -23,7 +23,7 @@ python-multipart==0.0.32   # form dang nhap, tai anh len
 itsdangerous==2.2.0  # cookie phien dang nhap (SessionMiddleware)
 Jinja2==3.1.6        # trang HTML (F3)
 tzdata==2026.6       # du lieu mui gio cho zoneinfo tren Windows (Asia/Ho_Chi_Minh)
-httpx==0.28.1        # TestClient cua FastAPI (test)
+httpx==0.28.1        # TestClient cua FastAPI (test); DA6: goi Zalo Bot (app/services/zalo.py)
 
 
 # Do an (DA0, 2026-12-22): doi cau truc CSDL bang migration (migrations/, alembic.ini)

@@ -31,7 +31,7 @@ Ba trụ cột của bản đại tu:
 - Hồ sơ an toàn: nhà thầu, chứng chỉ / huấn luyện, khám sức khoẻ, hợp đồng; **điều kiện vào làm** xanh / vàng / đỏ dùng ở cổng.
 - Nhiều ca, phân ca theo tổ và cá nhân, ca qua đêm, ngày lễ, **đăng ký và duyệt tăng ca** có kiểm tra giới hạn luật.
 - Giám sát phòng lab: YOLO (YOLO26s hoặc YOLO11s, chọn theo số đo) qua OpenVINO, tracking, trạng thái bảo hộ theo từng người, danh tính bằng khuôn mặt.
-- Quy trình vi phạm: sự kiện có ảnh và clip ngắn → thông báo (web, Telegram nếu có mạng) → tổ giám sát xác minh → biên bản PDF → đếm lần trong 30 ngày.
+- Quy trình vi phạm: sự kiện có ảnh và clip ngắn → thông báo (web, Zalo nếu có mạng) → tổ giám sát xác minh → biên bản PDF → đếm lần trong 30 ngày. Lỗi camera không thấy thì giám sát an toàn ghi bằng tay.
 - Đánh giá có số liệu thật (mục 10) và cập nhật bộ tài liệu báo cáo.
 
 ### 2.2. Nếu kịp
@@ -49,7 +49,7 @@ camera IP qua Internet; lưu video liên tục.
 | Máy | Laptop Intel Core i5-1135G7, Iris Xe, **không có CUDA**, Windows. Python 3.13.7, MariaDB 12.2.2 cổng 3307. |
 | Camera cổng | **Webcam của laptop** (chấm công khuôn mặt). Đăng ký mẫu mặt bằng chính camera này. |
 | Camera giám sát | **Camera IP Imou IPC-C32SP** (Cue 2E): 3MP 2304×1296, ống kính 2,8 mm (góc 112°), lấy nét cố định, Wi-Fi 2,4 GHz. Lấy hình qua **RTSP trong mạng nội bộ** (đã bật "Ủy quyền ứng dụng khách bên thứ ba" trong app Imou cho riêng camera này). Gắn cao khoảng 2–2,5 m, nhìn về khu "phòng lab" (khoảng trống trước bục khi bảo vệ). Dự phòng: webcam USB Rapoo C260 hoặc video quay sẵn. |
-| Mạng | **Không cần Internet.** Camera giám sát và laptop cùng một mạng Wi-Fi 2,4 GHz (ví dụ điểm phát của điện thoại) để lấy hình RTSP; mọi xử lý chạy trên laptop. Telegram chỉ là kênh phụ, mất mạng thì xếp hàng gửi sau, không làm treo hệ thống. |
+| Mạng | **Không cần Internet.** Camera giám sát và laptop cùng một mạng Wi-Fi 2,4 GHz (ví dụ điểm phát của điện thoại) để lấy hình RTSP; mọi xử lý chạy trên laptop. Zalo chỉ là kênh phụ và cần Internet để gửi; mất mạng thì xếp hàng gửi sau, không làm treo hệ thống. |
 | Dự phòng | Cả hai nguồn hình đều chạy được từ **file video quay sẵn**. |
 
 ## 4. Quyết định kỹ thuật (thay mục 4 của `DE_TAI.md` cho giai đoạn đồ án)
@@ -67,7 +67,7 @@ chỉ trả vector và kết quả; backend mới so khớp. Thêm dịch vụ c
 | Lưu vector | `face_samples.embedding` BLOB | Giữ BLOB làm **nguồn chính**, thêm cột phiên bản mô hình; **trên MariaDB** thêm bảng `mau_mat_vector` cột `VECTOR(512)` + `VECTOR INDEX` (cosine) | Hai cách so khớp `bo_nho` / `mariadb_vector`, test chứng minh cho cùng kết quả |
 | Phát hiện bảo hộ | YOLO11s, chỉ dùng ở cổng | Chỉ dùng ở phòng lab. **YOLO26s 3 lớp** (`Person`, `Hardhat`, `Safety-Vest`) train trên bộ ghép: bộ cũ + Ultralytics Construction-PPE + SH17 (`weights/ppe_26s_sh17`). Đối chứng: YOLO26s và YOLO11s 10 lớp train trên bộ cũ. **Đã chốt `ppe_26s_sh17` ngày 28/12/2026** bằng số đo trên tập ảnh phòng lab (đáp án là nhãn nháp do AI tạo, chủ dự án đã soát 115 ảnh ngày 28/12/2026 và không sửa khung nào) | Suy luận qua **OpenVINO** (CPU Intel). Lớp vẫn tra theo tên |
 | Theo dõi người | Không (cổng) | **ByteTrack / BoT-SORT** của Ultralytics, chỉ theo dõi lớp người | Khác `DE_TAI.md` cũ vì phòng lab có nhiều người đi lại |
-| Thông báo | WebSocket | WebSocket (kênh chính) + **Telegram Bot API** (kênh phụ, gọi bằng `httpx`) | Token trong `.env` |
+| Thông báo | WebSocket | WebSocket (kênh chính) + **Zalo Bot API** (kênh phụ, gọi bằng `httpx`) | Token và chat id trong `.env` |
 | Biên bản | — | **ReportLab** + font TTF Be Vietnam Pro (giấy phép OFL) để có tiếng Việt | Font đặt ở `assets/fonts/` kèm tệp giấy phép |
 | Đổi cấu trúc CSDL | `create_all` + chặn khởi động khi thiếu cột | **Alembic**: mốc gốc khớp 11 bảng hiện có, mỗi giai đoạn một bản migration có bước quay lại | Sao lưu CSDL thật trước mỗi lần `upgrade` |
 
@@ -178,7 +178,8 @@ Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền
 >   trang Vi phạm, không tính vào số vi phạm, không thông báo nổi, không ảnh, không clip, không tự cộng hay trừ công. DA6 không xác minh và không lập biên bản cho loại này.
 > - **`nguoi_la` vẫn là vi phạm** như `thieu_bao_ho`, danh tính luôn là `chua_ro`.
 > - **Gắn tên khi 3 trong 5 lần so khớp gần nhất cùng chỉ một người** (`so_khung_mat_toi_thieu`, `so_khung_mat_xet`), thay cho 3 lần không giới hạn. Người lạ giả lập
->   đứng 15 phút bị gắn nhầm tên trong khoảng 2% số lần mô phỏng, trước đó khoảng 85%. Số tạm, chưa thử với người lạ thật.
+>   đứng 15 phút bị gắn nhầm tên trong khoảng 2% số lần mô phỏng, trước đó khoảng 85%. Số tạm; đã thử với một người lạ thật, hai buổi
+>   30 và 31/12/2026, không lần nào bị gắn nhầm tên.
 > - Quy tắc đầy đủ: `docs/GIAM_SAT_PHONG_LAB.md`.
 
 ### 6.7. Giám sát phòng lab: vi phạm
@@ -187,7 +188,7 @@ Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền
 - Mỗi sự kiện: ảnh minh chứng có vẽ khung, clip khoảng 10 giây (5 giây trước, 5 giây sau), món thiếu, danh tính và điểm.
 
 ### 6.8. Vi phạm → biên bản nhắc nhở
-1. Phát hiện → sự kiện `cho_xac_minh` → thông báo web cho người có quyền xem, Telegram cho nhóm tổ giám sát.
+1. Phát hiện → sự kiện `cho_xac_minh` → thông báo web cho người có quyền xác minh, Zalo cho các chat id trong `.env` (`ZALO_CHAT_ID`).
 2. Tổ giám sát xem ảnh, clip: **Đúng** / **Báo nhầm** (bắt buộc lý do) / **Sửa người** (chọn đúng công nhân; giữ lại người AI đoán để thống kê sai số).
 3. Sự kiện **đúng** và đã có tên → lập **biên bản nhắc nhở** PDF (số biên bản, thời gian, địa điểm, người vi phạm, nội dung, ảnh, lần thứ mấy trong 30 ngày,
    mức xử lý, ý kiến người lao động, chữ ký người lập, người vi phạm, người chứng kiến).
@@ -196,10 +197,19 @@ Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền
 6. Ghi rõ trên biên bản và trong báo cáo: đây là **biên bản nhắc nhở**, không phải quyết định kỷ luật. Kỷ luật (Điều 124: khiển trách; kéo dài thời hạn nâng lương ≤ 6 tháng; cách chức; sa thải)
    phải theo trình tự Điều 122 (chứng minh lỗi, có tổ chức đại diện người lao động, lập biên bản họp), thời hiệu Điều 123. **Không phạt tiền, không trừ lương** (Điều 127).
 
+> **Quyết định của chủ dự án, 31/12/2026 (DA6).** Chỗ nào khác các ý trên thì theo ghi chú này; đầy đủ ở mục 13:
+> - **Đếm lần tái phạm theo biên bản đã chốt, không theo số vi phạm** (thay điểm 5): lần thứ = 1 + số biên bản đã chốt của người đó có thời điểm vi phạm
+>   trong `vi_pham.cua_so_ngay` ngày trước thời điểm vi phạm của biên bản này. Mức xử lý theo lần giữ như điểm 5.
+> - **Một biên bản gồm được nhiều vi phạm của cùng một người** (thay điểm 3). Xác minh được nhiều vi phạm một lần.
+> - **Giám sát an toàn ghi được vi phạm bằng tay** cho lỗi camera không thấy.
+> - `chua_cham_cong` không xác minh, không lập biên bản, không thông báo, không đếm.
+
 ### 6.9. Dữ liệu cá nhân
 - Dữ liệu sinh trắc học (vector, ảnh mặt) và dữ liệu sức khoẻ là **dữ liệu cá nhân nhạy cảm** (Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Nghị định 356/2025/NĐ-CP).
-  Chỉ vai trò có quyền mới xem; không đưa vào log, sự kiện WebSocket, tin Telegram, tài liệu, git.
-- Tin Telegram chỉ gồm: thời gian, camera, món thiếu, tên (nếu đã xác định), ảnh minh chứng, đường dẫn tới trang xác minh. Không gửi vector, không gửi dữ liệu sức khoẻ.
+  Chỉ vai trò có quyền mới xem; không đưa vào log, sự kiện WebSocket, tin Zalo, tài liệu, git.
+- Tin Zalo chỉ gồm: giờ, camera, lỗi vi phạm, tên (hoặc "Chưa rõ danh tính"), ảnh minh chứng đã làm mờ người khác, số vi phạm, đường dẫn tới trang xác minh
+  (khi có `vi_pham.zalo.dia_chi_web`). Không gửi vector, điểm so khớp, clip, số điện thoại, dữ liệu sức khoẻ.
+- Bật Zalo nghĩa là tên và ảnh vi phạm đi qua máy chủ của Zalo, ngoài máy của công trường. Mặc định tắt (`vi_pham.zalo.bat: false`); không muốn gửi ảnh thì đặt `kem_anh: false`.
 - Ảnh và clip vi phạm có thời hạn lưu `giam_sat.luu_anh_ngay`; ảnh trong biên bản đã lập thì giữ cùng biên bản.
 - Người đóng vai trong video thử nghiệm phải đồng ý bằng văn bản; xoá mẫu mặt của họ sau khi đánh giá xong.
 
@@ -212,7 +222,7 @@ Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi đ
 | `face_samples` | thêm `model_version`, `dim`, `spoof_score`, `do_net` | DA1 |
 | `mau_mat_vector` (chỉ MariaDB) | `sample_id` (PK, FK), `worker_id`, `vec VECTOR(512) NOT NULL`, `VECTOR INDEX (vec) DISTANCE=cosine` | DA1 |
 | `ppe_checks` | giá trị mới: `result = KHONG_KIEM_TRA`, `face_status = GIA_MAO`, `action_reason = gia_mao / khong_du_dieu_kien`; số liệu chống giả mạo ghi vào `detail` | DA1, DA3 |
-| `users` | `role` dùng 6 giá trị mục 5; thêm `team_id`, `telegram_chat_id`, `doi_mat_khau_luc` | DA2 |
+| `users` | `role` dùng 6 giá trị mục 5; thêm `team_id`, `telegram_chat_id` (DA6 đổi tên thành `zalo_chat_id`), `doi_mat_khau_luc` | DA2, DA6 |
 | `phep` | `trang_thai` thêm `cho_duyet`, `tu_choi`; thêm `nguoi_duyet`, `thoi_diem_duyet`, `ly_do_tu_choi` | DA2 |
 | `nhat_ky_he_thong` (mới) | nhật ký thao tác ngoài bảng công: tài khoản, hồ sơ, chứng chỉ, sức khoẻ, cấu hình, xác minh vi phạm, biên bản | DA2 |
 | `nha_thau` (mới) | tên, mã số thuế, loại `chinh` / `phu`, người liên hệ, điện thoại, đang hoạt động | DA3 |
@@ -231,6 +241,8 @@ Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi đ
 | `ngay_le` (mới) | ngày (duy nhất), tên | DA7 |
 | `dang_ky_tang_ca` (mới) | công nhân, ngày công, từ, đến (ngày-giờ), lý do, trạng thái duyệt, người đề nghị, người duyệt | DA7 |
 | `attendance` | thêm `phut_tang_ca`, `phut_lam_dem` | DA7 |
+
+Ba dòng `su_kien_vi_pham`, `bien_ban`, `thong_bao` còn theo thiết kế cũ. Thiết kế mới (mục 13, ngày 2026-12-31) sẽ ghi lại vào bảng này cùng migration `0006_xu_ly_vi_pham`.
 
 ## 8. Tham số cấu hình mới (`configs/settings.yaml`, giá trị ban đầu)
 
@@ -311,7 +323,13 @@ vi_pham:
   cua_so_ngay: 30
   dia_diem: "Phòng lab"
   don_vi: "Ban chỉ huy công trường"
-  telegram: {bat: false, chat_id_nhom: null, so_lan_thu: 5}   # TELEGRAM_BOT_TOKEN đặt trong .env
+  zalo:                            # 2026-12-31 (mục 13), thay telegram. ZALO_BOT_TOKEN, ZALO_CHAT_ID đặt trong .env
+    bat: false
+    so_lan_thu: 5
+    cho_anh_giay: 10               # chờ ảnh minh chứng bấy nhiêu giây rồi mới gửi; không có ảnh thì gửi chữ
+    gian_cach_chua_ro_phut: 5      # người chưa rõ tên, người lạ: mỗi camera tối đa một thông báo trong bấy nhiêu phút
+    kem_anh: true
+    dia_chi_web: null              # địa chỉ web mà điện thoại mở được; null thì tin không có đường dẫn
 ```
 
 ## 9. Giai đoạn
@@ -329,6 +347,8 @@ Làm lần lượt. **Hết mỗi giai đoạn: chạy toàn bộ test, báo cá
 | DA6 | Vi phạm, thông báo, xác minh, biên bản PDF, mức tái phạm | `PROMPT_DA6_VI_PHAM_BIEN_BAN.md` |
 | DA7 | Nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca | `PROMPT_DA7_CA_TANG_CA.md` |
 | DA8 | Đánh giá, tài liệu báo cáo, kịch bản demo | `PROMPT_DA8_DANH_GIA_TAI_LIEU.md` |
+
+Tình trạng ngày 31/12/2026: **DA0 đến DA5 đã đóng**, đang làm DA6.
 
 ## 10. Đánh giá (số liệu cho báo cáo)
 
@@ -365,7 +385,7 @@ Không bịa số. Mọi con số trong báo cáo phải có tệp kết quả g
 1. Đăng nhập **Nhân sự**: thêm công nhân, ghi nhận đồng ý, chụp 5 mẫu (một mẫu bị từ chối vì mờ hoặc vì giống người khác). Nhập thẻ an toàn nhóm 3 còn 10 ngày hết hạn.
 2. **Cổng**: người đó nhìn camera laptop → xanh trong khoảng 1 giây, có dòng nhắc "thẻ an toàn hết hạn sau 10 ngày". Người lạ → vàng. Giơ ảnh trên điện thoại → đỏ "không xác thực được khuôn mặt".
 3. Đổi `dieu_kien.che_do = chan`, một công nhân có thẻ đã hết hạn → đỏ, không ghi công.
-4. **Phòng lab**: hai người đã chấm công đi vào vùng webcam giám sát, tên hiện trên khung. Một người tháo mũ → sau khoảng 3 giây có cảnh báo trên web và Telegram.
+4. **Phòng lab**: hai người đã chấm công đi vào vùng webcam giám sát, tên hiện trên khung. Một người tháo mũ → sau khoảng 3 giây có cảnh báo trên web, và tin Zalo nếu có Internet.
 5. Đăng nhập **Giám sát an toàn**: xem ảnh, clip → Đúng → lập biên bản PDF (lần 2 trong 30 ngày → "báo tổ trưởng") → in.
 6. Đăng nhập **Tổ trưởng**: chỉ thấy tổ mình; đăng ký tăng ca vượt giới hạn tháng → ban chỉ huy không duyệt được, hệ thống nêu số giờ.
 7. Bảng công tháng có cột tăng ca, làm đêm; tổng quan có thẻ vi phạm hôm nay, chứng chỉ sắp hết hạn.
@@ -504,3 +524,26 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 - **YOLO `ppe_26s_sh17`, OpenVINO CPU:** trung vị 57,1 ms một mình, 69,6 ms khi cổng chạy cùng, dưới mốc tham khảo 100 ms. Iris Xe 28,1–30,5 ms, chỉ để tham khảo.
 - **Giới hạn:** phần mềm diệt virus RAV chiếm khoảng 12% cả máy trong lúc đo; cổng ở A, C, D dùng video luôn có người, nặng hơn thực tế.
 - Số gốc: `docs/bao_cao/ket_qua_goc/toc_do_giam_sat_20261229_2303.md`, `toc_do_yolo_20261229_235020.md`; `docs/bao_cao/do_truc_tiep/20261229_235651_do_truc_tiep.md`, `20261230_000135_do_truc_tiep.md`.
+
+**2026-12-31 (đóng DA5):**
+- **DA5 đã đóng.** Đã có: giám sát trong ứng dụng web, theo dõi từng người, danh tính bằng khuôn mặt, sự kiện thiếu mũ áo và người lạ, nhắc chưa chấm công, ảnh và clip minh chứng, trang Giám sát, trang Vi phạm.
+- **Thử thật lần hai, 00:31-00:41, camera Imou, cùng người lạ như buổi 30/12:** ở trong hình gần 7 phút, báo sau khoảng 11 giây, một sự kiện người lạ, không lần nào bị gắn tên. 338 lần so khớp, cao nhất 0,23 (ngưỡng 0,31). Chi tiết: `docs/GIAM_SAT_PHONG_LAB.md`.
+- **Còn mở, không chặn DA6:** thử thêm người lạ khác (`docs/VIEC_TREO.md` việc 22), vì cả hai buổi chỉ có một người.
+- **Chưa làm trong DA5:** trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho mục 10 ở DA8).
+
+**2026-12-31 (DA6, xử lý vi phạm; chỗ nào khác mục 6.8 và mục 7 thì theo khối này):**
+1. **AI chỉ phát hiện, con người xác minh** rồi mới lập biên bản.
+2. **Zalo Bot thay Telegram.** Web là kênh chính, Zalo là kênh phụ. Token và chat id chỉ nằm trong `.env`; tham số ở `vi_pham.zalo` (mục 8).
+3. **Ghi vi phạm bằng tay:** giám sát an toàn ghi được lỗi camera không thấy, ví dụ hút thuốc sai nơi quy định, không đeo dây an toàn khi làm trên cao, vào khu vực cấm, dùng máy khi chưa được phép, uống rượu bia trong giờ làm. Bắt buộc chọn công nhân; ghi xong là vi phạm đúng, không phải xác minh lại. Đi muộn, về sớm thuộc chấm công, không ghi ở đây.
+4. **Một biên bản gồm được nhiều vi phạm của cùng một người.** Xác minh được nhiều vi phạm một lần.
+5. **Cách đếm lần tái phạm mới**, thay mục 6.8 điểm 5: lần thứ = 1 + số biên bản đã chốt (`cho_ky`, `da_ky`) của người đó có thời điểm vi phạm trong `vi_pham.cua_so_ngay` ngày trước thời điểm vi phạm của biên bản này. Không đếm theo số vi phạm: 9 vi phạm trong một biên bản là một lần. Bản nháp, bản huỷ không tính. Lần 1 `nhac_nho`, lần 2 `bao_to_truong`, từ lần 3 `de_xuat_xu_ly`. Tính lại lúc chốt rồi giữ cố định.
+6. **`chua_cham_cong` chỉ là lời nhắc:** không xác minh, không lập biên bản, không thông báo, không đếm.
+7. **Không phạt tiền, không trừ lương, không tự kỷ luật.**
+8. **Người chưa rõ tên có thể sinh nhiều vi phạm liền nhau** (9 vi phạm trong 7 phút ngày 31/12/2026). Không sửa phần AI; xử lý bằng gộp thông báo (`gian_cach_chua_ro_phut`) và xác minh nhiều.
+9. **Ảnh trong biên bản** được chép sang `data/bien_ban` lúc lập biên bản. Việc tự xoá ảnh quá hạn trong `data/giam_sat` giữ nguyên.
+10. **Giới hạn của Zalo Bot** (trang https://bot.zaloplatforms.com/ và tài liệu `/docs/`, đọc ngày 31/12/2026):
+    - Gói Basic miễn phí: tối đa 3 bot, mỗi bot 50 người dùng, 3.000 tin mỗi tháng, 3 nhóm chat (Beta). Hết hạn mức thì Zalo báo lỗi 429. Mỗi người nhận tính một tin.
+    - Trang tài liệu về nhóm ghi "đang trong giai đoạn thử nghiệm nội bộ", nên trước mắt dùng chat riêng với bot. `scripts/thu_zalo.py` cho biết bot có vào nhóm được không.
+    - Bot đã đặt webhook thì `getUpdates` (dùng để lấy chat id) không chạy.
+
+Đủ 5 bước của DA6: `prompt_dai_tu/PROMPT_DA6_VI_PHAM_BIEN_BAN.md`.

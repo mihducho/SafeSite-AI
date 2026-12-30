@@ -316,23 +316,27 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - **Đã chạy đúng với camera Imou thật:** 21:18 ngày 29/12/2026, sự kiện số 3, CN008 thiếu mũ, tháo lại 1 lần, ghi đúng 1 lần lặp.
 - Test: `LapLaiTest`, `HaiMaMotSuKienTest` trong `tests/test_su_kien_giam_sat.py`.
 
-### 22. Giám sát: thử với người lạ thật rồi chốt các số tạm (DA5a bước 8, 30/12/2026)
+### 22. Giám sát: thử thêm người lạ khác rồi chốt các số tạm (DA5a bước 8; cập nhật 31/12/2026, không chặn DA6)
 
 - **Đã làm ở bước 8:** sự kiện người lạ; nhắc "Có mặt nhưng chưa chấm công" ở trang Việc cần xử lý; gắn tên khi 3 trong 5 lần so khớp gần nhất cùng chỉ một người.
   Quy tắc, căn cứ của từng số, hạn chế: `docs/GIAM_SAT_PHONG_LAB.md`.
 - **Đã thử lần đầu, 30/12/2026, 23:20-23:30:** camera Imou, một người lạ thật ở trong hình khoảng 90 giây. Báo người lạ sau khoảng 10,5 giây, không bị
   gắn nhầm tên; điểm so với các công nhân trung vị 0,16, cao nhất 0,22 (ngưỡng 0,31). Nhắc chưa chấm công ghi sau 30 giây kể từ lúc có tên.
 - **Lỗi thấy trong buổi thử, đã sửa 31/12/2026:** mặt người ngồi gần camera nằm ngoài vùng đầu, nên gắn tên chậm và ảnh vi phạm che sai mặt.
-- **Vì sao còn treo:** 90 giây chưa đủ để kết luận về gắn nhầm tên. Các số mới vẫn dựa trên buoi_B, 2 công nhân, người lạ giả lập bằng cách bỏ mẫu của
-  chính họ. Hệ số vùng đầu `vung_dau_theo_rong` = 0,7 cũng là số tạm.
-- **Cần thử với camera Imou, ít nhất 3 người chưa đăng ký, mỗi người ở trong hình 5–10 phút:**
+- **Đã thử lần hai, 31/12/2026, 00:31-00:41, sau khi sửa lỗi trên:** camera Imou, tắt cổng, cùng người lạ như lần đầu, ở trong hình gần 7 phút
+  (00:33:22-00:40:08), có đứng, có ngồi gần camera. Báo người lạ sau khoảng 11 giây, một sự kiện, nối lại 3 lần, không lần nào bị gắn tên. Đo lại 7 clip
+  chỉ có người đó, 338 lần so khớp: cao nhất 0,23 (ngưỡng 0,31). Ảnh che đúng mặt, nhắc chưa chấm công đúng.
+- **Vì sao còn treo:** cả hai buổi chỉ có một người lạ. Các số mới vẫn dựa trên buoi_B, 2 công nhân, người lạ giả lập bằng cách bỏ mẫu của
+  chính họ. Hệ số vùng đầu `vung_dau_theo_rong` = 0,7 cũng là số tạm. Phần này không chặn DA6.
+- **Cần thử với camera Imou, ít nhất 3 người chưa đăng ký (mới thử 1 người), mỗi người ở trong hình 5–10 phút:**
   - có bị báo là người lạ không, sau bao lâu;
   - có bị gắn nhầm tên công nhân không (chỗ cần xem nhất, khoá `so_khung_mat_xet`);
   - công nhân đã đăng ký đứng cùng có bị báo nhầm là người lạ không, nhất là lúc cúi đầu hoặc đứng xa;
   - công nhân ngồi gần camera có được gắn tên nhanh không, ảnh vi phạm có che đúng mặt người khác không.
 - **Làm cùng việc 4:** đổi ngưỡng nhận diện thì phải xem lại `nguoi_la_ty_le_dat_toi_da` và `so_khung_mat_xet`, vì hai số này dựa trên ngưỡng 0,31.
 - **Hạn chế đã biết:** một sự kiện người lạ có thể nối hai người khác nhau đến cách nhau dưới 60 giây; công nhân chưa đủ mẫu hoặc đã nghỉ việc hiện là người lạ;
-  một người chưa rõ danh tính quay lưng rồi được cấp mã mới thì thành thêm vi phạm (buổi thử: 90 giây ra 3 vi phạm, gồm 2 thiếu đồ và 1 người lạ).
+  một người chưa rõ danh tính quay lưng rồi được cấp mã mới thì thành thêm vi phạm (30/12: 90 giây ra 3 vi phạm, gồm 2 thiếu đồ và 1 người lạ;
+  31/12: 9 vi phạm thiếu đồ trong 7 phút). Không sửa phần giám sát; DA6 gộp thông báo và cho xác minh nhiều vi phạm một lần.
 - Test: `tests/test_su_kien_nguoi.py`, `tests/test_co_mat_chua_cham_cong.py`, `tests/test_vung_dau_giam_sat.py`, `frontend/tests/giam_sat.spec.js`.
 
 ### 23. Cổng: ngoài giờ cho vào, người ngồi trước webcam sinh một lượt kèm ảnh khoảng mỗi 4 giây (30/12/2026)

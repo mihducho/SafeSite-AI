@@ -5,6 +5,7 @@ Tra ve dict long nhau dung nhu trong file YAML; rieng cac duong dan
 an, de script chay o thu muc nao cung dung.
 """
 import copy
+import re
 from pathlib import Path
 
 import yaml
@@ -37,7 +38,7 @@ ITEM_KEYS = ["class_name", "region", "missing_code"]  # moi mon trong ppe.items
 
 # Tham so cua giai doan do an (DE_TAI_DO_AN.md muc 8). Thieu khoi / thieu khoa trong settings.yaml -> dung gia tri o day,
 # chon de GIU HANH VI CU: cong kiem tra bao ho (khuon_mat_bao_ho), SFace, so khop trong bo nho, tat chong gia mao,
-# giam sat, Telegram; dieu kien vao lam chi canh bao. Chuc nang moi (DA1-DA7) chi doc cac khoa nay.
+# giam sat, Zalo; dieu kien vao lam chi canh bao. Chuc nang moi (DA1-DA7) chi doc cac khoa nay.
 MAC_DINH_DO_AN = {
     "gate": {"che_do": "khuon_mat_bao_ho"},
     # ty_le_tim_mat: chi dung o luot cong chi_khuon_mat (che do cu khong doi)
@@ -75,7 +76,8 @@ MAC_DINH_DO_AN = {
                  "nguoi_la_dong_sau_giay": 20, "nguoi_la_noi_lai_giay": 60, "nguoi_la_moi_phut": 3,
                  "bat_chua_cham_cong": True, "chua_cham_cong_giay": 30, "vua_ra_phut": 10},
     "vi_pham": {"cua_so_ngay": 30, "dia_diem": "Phòng lab", "don_vi": "Ban chỉ huy công trường",
-                "telegram": {"bat": False, "chat_id_nhom": None, "so_lan_thu": 5}},
+                "zalo": {"bat": False, "so_lan_thu": 5, "cho_anh_giay": 10, "gian_cach_chua_ro_phut": 5, "kem_anh": True,
+                         "dia_chi_web": None}},
 }
 
 # Khoa nhan gia tri liet ke: sai -> ValueError neu ro khoa va cac gia tri hop le.
@@ -94,7 +96,9 @@ KHOA_DUNG_SAI = [("cong_nhanh", "dung_som"), ("chong_gia_mao", "bat"), ("face", 
                  ("dieu_kien", "bat_buoc_kham_suc_khoe"),
                  ("dieu_kien", "bat_buoc_hop_dong"), ("tang_ca", "cho_phep_300_gio"), ("giam_sat", "bat"),
                  ("giam_sat", "bat_nguoi_la"), ("giam_sat", "bat_chua_cham_cong"),
-                 ("vi_pham", "telegram", "bat")]
+                 ("vi_pham", "zalo", "bat"), ("vi_pham", "zalo", "kem_anh")]
+# vi_pham.zalo.dia_chi_web: duong dan trong tin Zalo mo bang dien thoai nen khong nhan localhost; khong nhan dia chi kem mat khau
+DIA_CHI_WEB = re.compile(r"https?://(?!localhost\b|127\.|0\.0\.0\.0)[a-z0-9.-]+(:\d{1,5})?(/[^\s?#]*)?", re.IGNORECASE)
 
 
 def _bo_sung_mac_dinh(settings: dict, mac_dinh: dict) -> None:
@@ -154,6 +158,17 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (can, xet)) or not 1 <= can <= xet:
         raise ValueError(f"Cấu hình sai ({path}): giam_sat.so_khung_mat_toi_thieu = {can!r}, giam_sat.so_khung_mat_xet = {xet!r}. "
                          "Giá trị hợp lệ: số nguyên từ 1, so_khung_mat_xet không nhỏ hơn so_khung_mat_toi_thieu")
+    zalo = settings["vi_pham"]["zalo"]
+    for khoa, kieu, thap, cao in (("so_lan_thu", int, 1, 20), ("cho_anh_giay", (int, float), 0, 120),
+                                  ("gian_cach_chua_ro_phut", (int, float), 0, 1440)):
+        v = zalo[khoa]
+        if isinstance(v, bool) or not isinstance(v, kieu) or not thap <= v <= cao:
+            raise ValueError(f"Cấu hình sai ({path}): vi_pham.zalo.{khoa} = {v!r}. Giá trị hợp lệ: "
+                             f"{'số nguyên' if kieu is int else 'số'} từ {thap} đến {cao}")
+    web = zalo["dia_chi_web"]
+    if web is not None and not (isinstance(web, str) and DIA_CHI_WEB.fullmatch(web)):
+        raise ValueError(f"Cấu hình sai ({path}): vi_pham.zalo.dia_chi_web = {web!r}. Giá trị hợp lệ: null, hoặc địa chỉ web mà "
+                         "điện thoại mở được, ví dụ http://192.168.1.10:8000 (không dùng localhost, 127.0.0.1)")
     if settings["chong_gia_mao"]["bat"] and not settings["chong_gia_mao"].get("model"):
         raise ValueError(f"Cấu hình sai ({path}): chong_gia_mao.bat = true nhưng chưa đặt chong_gia_mao.model "
                          "(tệp minifasnet_v2.onnx, tải bằng scripts\\download_face_models.py)")

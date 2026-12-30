@@ -15,13 +15,13 @@
 1. Chép `DE_TAI_DO_AN.md` vào gốc dự án `SafeSite-AI/`.
 2. Chép `ppe_monitor.py` (script cũ của bạn) vào `SafeSite-AI/_tham_khao/`, DA5 sẽ tham khảo.
 3. Chuẩn bị đồ: webcam USB + gậy hoặc chân đèn cao khoảng 2 m; 2–3 bộ mũ bảo hộ và áo phản quang; vài ảnh khuôn mặt in ra giấy (để thử chống giả mạo).
-4. Tài khoản Telegram (để tạo bot ở DA6). Không có cũng được: Telegram chỉ là kênh phụ.
+4. Tài khoản Zalo (để tạo Zalo Bot ở DA6). Không có cũng được: Zalo chỉ là kênh phụ.
 
 ## Cách giao việc cho trợ lý code
 
 - **Mỗi giai đoạn mở một phiên chat mới**, gõ: "Đọc `DE_TAI_DO_AN.md` rồi làm theo tệp `PROMPT_DAx_….md`" (chép prompt vào dự án), hoặc dán nguyên nội dung prompt.
 - Trợ lý sẽ **dừng ở cuối mỗi giai đoạn** để bạn duyệt. DA1 và DA7 có thêm một điểm dừng ở giữa.
-- Trợ lý sẽ nhờ bạn làm vài việc bằng tay: đứng trước camera để đo, cắm webcam, gán nhãn ảnh, chạy Colab, tạo bot Telegram. Làm theo hướng dẫn của nó.
+- Trợ lý sẽ nhờ bạn làm vài việc bằng tay: đứng trước camera để đo, cắm webcam, gán nhãn ảnh, chạy Colab, tạo Zalo Bot. Làm theo hướng dẫn của nó.
 
 ## Thứ tự
 
@@ -34,7 +34,7 @@
 | 5 | DA3 Hồ sơ, điều kiện | Nhập thử vài chứng chỉ, lần khám |
 | 6 | DA4 YOLO26 (bản 3) | Đưa 3 thư mục `ppe_s`, `ppe_26s`, `ppe_26s_sh17` vào `weights/`; 8 video phòng lab đã quay 28/12 (xong, không xét ánh sáng); gửi `PROMPT_DA4_DOI_TAP_LAB.md` cho trợ lý; gán nhãn tập `lab_test` khoảng 120 ảnh (Person gợi ý sẵn, mũ và áo vẽ tay) |
 | 7 | DA5 Giám sát lab | Quay một video thử 2–3 người theo kịch bản trợ lý đưa |
-| 8 | DA6 Vi phạm, biên bản | Tạo bot Telegram bằng BotFather, thêm vào nhóm; xem PDF biên bản mẫu |
+| 8 | DA6 Vi phạm, biên bản | Tạo Zalo Bot trong ứng dụng Zalo (tìm "Zalo Bot Manager"), nhắn cho bot một tin, điền `.env`, gửi thử bằng `scripts/thu_zalo.py`; xem PDF biên bản mẫu |
 | 9 | DA7 Ca, tăng ca | Duyệt kết quả so kịch bản chấm công cũ (phải giống hệt) |
 | 10 | DA8 Đánh giá, tài liệu, demo | Xin chữ ký đồng ý, quay các bộ dữ liệu, chạy thử demo hai lần |
 
