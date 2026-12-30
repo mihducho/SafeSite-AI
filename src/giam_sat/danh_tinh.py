@@ -16,11 +16,12 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from src.face.analyze import face_centers, head_box
+from src.face.analyze import face_centers
 from src.face.match import MatchResult, match
 from src.face.recognizers.factory import nguong_nhan_dang
 from src.giam_sat.nghi_ngo import NghiNgo
 from src.giam_sat.theo_doi import KetQuaKhung, Nguoi
+from src.giam_sat.vung_dau import vung_dau
 
 GAN, MAU_THUAN, NGHI_NGO, TRUNG, MAT_DAU = "gắn", "mâu thuẫn", "nghi ngờ", "trùng", "mất dấu"
 NOI_NGANG = 0.15      # noi vung cat: mat o sat mep box van con du anh quanh mat cho YuNet
@@ -101,7 +102,7 @@ class NhanTen:
 
     def mat_cua(self, khung: np.ndarray, n: Nguoi, kq: KetQuaKhung) -> np.ndarray | None:
         """Dong YuNet (toa do khung goc) cua khuon mat CHAC CHAN thuoc nguoi n; None neu khong co hoac khong phan biet duoc."""
-        dau = head_box(n.xyxy, self.ppe)
+        dau = self._vung_dau(n.xyxy)
         noi = NOI_NGANG * (dau[2] - dau[0])
         cao, rong = khung.shape[:2]
         x1, y1 = max(0, int(dau[0] - noi)), max(0, int(dau[1] - noi))
@@ -117,9 +118,12 @@ class NhanTen:
         if len(cua_minh) != 1:
             return None
         i = cua_minh[0]
-        if any(_trong(tam[i:i + 1], head_box(b, self.ppe))[0] for k, b in enumerate(kq.moi_nguoi) if k != n.vi_tri):
+        if any(_trong(tam[i:i + 1], self._vung_dau(b))[0] for k, b in enumerate(kq.moi_nguoi) if k != n.vi_tri):
             return None  # nam ca trong vung dau nguoi ben canh
         return dong[i] if dong[i, 2] >= self.gs["min_face_px"] else None
+
+    def _vung_dau(self, box) -> np.ndarray:
+        return vung_dau(box, self.ppe, self.gs["vung_dau_theo_rong"])
 
     def _mat_ro(self, dong: np.ndarray) -> bool:
         mat = float(np.hypot(dong[4] - dong[6], dong[5] - dong[7]))

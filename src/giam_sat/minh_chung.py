@@ -18,8 +18,10 @@ import cv2
 import numpy as np
 
 from src.checkpoint.ghi_video import mo_ghi
-from src.face.analyze import face_centers, head_box
+from src.config import MAC_DINH_DO_AN
+from src.face.analyze import face_centers
 from src.giam_sat.ve import TEN_MON, dan, o_chu
+from src.giam_sat.vung_dau import vung_dau
 from src.utils.visualize import RED
 
 RONG_TOI_DA = 1280
@@ -88,11 +90,12 @@ def _noi(r) -> tuple:
     return r[0] - dx, r[1] - dy, r[0] + r[2] + dx, r[1] + r[3] + dy
 
 
-def lam_mo_nguoi_khac(khung: np.ndarray, moi_nguoi: np.ndarray, vi_tri: int, tim_mat, ppe: dict) -> np.ndarray:
+def lam_mo_nguoi_khac(khung: np.ndarray, moi_nguoi: np.ndarray, vi_tri: int, tim_mat, ppe: dict,
+                      dau_theo_rong: float = MAC_DINH_DO_AN["giam_sat"]["vung_dau_theo_rong"]) -> np.ndarray:
     """Ban sao cua khung, mat moi nguoi tru moi_nguoi[vi_tri] bi lam mo. Khong thay mat cua ai thi mo ca vung dau nguoi do.
     Ca mat khong nam trong box nguoi nao cung bi mo."""
     anh = khung.copy()
-    dau = [head_box(b, ppe) for b in moi_nguoi]
+    dau = [vung_dau(b, ppe, dau_theo_rong) for b in moi_nguoi]
     cua_minh = dau[vi_tri]
     dong = [np.asarray(tim_mat.detect(khung, RONG_TOI_DA).rows, np.float32).reshape(-1, 15)]
     for d in dau:  # mat nho: tim lai tren vung dau
@@ -187,7 +190,7 @@ class MinhChung:
     def __init__(self, thu_muc: Path, settings: dict, tim_mat, dat_ten=ten_tep, cho_phep: bool = False):
         gs = settings["giam_sat"]
         self.thu_muc, self.ppe, self.tim_mat, self.dat_ten, self.cho_phep = thu_muc, settings["ppe"], tim_mat, dat_ten, cho_phep
-        self.fps, self.sau = gs["fps"], gs["clip_sau_giay"]
+        self.fps, self.sau, self.dau_theo_rong = gs["fps"], gs["clip_sau_giay"], gs["vung_dau_theo_rong"]
         self.bo_dem = BoDem(gs["clip_truoc_giay"], gs["bo_dem_mb"])
         self._cho: dict[int, tuple[float, list]] = {}  # clip chua du doan sau: so -> (het luc, khung)
         self._ten: dict[int, str] = {}      # so -> dat_ten(so)
@@ -334,7 +337,7 @@ class MinhChung:
                 del self._dang_cho[so]
 
     def _ghi_anh(self, so, khung, moi_nguoi, vi_tri, ten, mon, thoi_gian) -> KetQuaGhi:
-        mo = lam_mo_nguoi_khac(khung, moi_nguoi, vi_tri, self.tim_mat, self.ppe)
+        mo = lam_mo_nguoi_khac(khung, moi_nguoi, vi_tri, self.tim_mat, self.ppe, self.dau_theo_rong)
         self._goc[so] = (cv2.imencode(".jpg", mo, [cv2.IMWRITE_JPEG_QUALITY, 95])[1], moi_nguoi[vi_tri], mon, thoi_gian)
         while len(self._goc) > GIU_ANH_GOC:
             self._goc.popitem(last=False)

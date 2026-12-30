@@ -52,6 +52,7 @@ Tỷ lệ nằm giữa hai ngưỡng thì giữ trạng thái cũ, để không 
 
 `src/giam_sat` không đọc CSDL. Chương trình gọi đọc mẫu của công nhân **đang làm, đã đồng ý, đủ mẫu**, rồi truyền vào hàm so khớp. Ngưỡng và khoảng cách với người thứ hai dùng đúng của cổng.
 
+- **Vùng đầu** (`src/giam_sat/vung_dau.py`): phần trên của box người, tới 35% chiều cao như ở cổng, nhưng dài ít nhất 0,7 lần chiều rộng box (`vung_dau_theo_rong`), vì người ngồi gần camera có box gần vuông và mặt nằm dưới mốc 35%. Dùng để tìm mặt và để làm mờ ảnh; cách xét mũ, áo không dùng vùng này.
 - **Chọn mặt:** cắt vùng đầu của box người trên khung gốc, tìm mặt bằng YuNet. Chỉ dùng khi có đúng một mặt nằm trong vùng đầu của người đó, không nằm trong vùng đầu người khác, rộng từ `min_face_px`.
 - **Gắn:** trong 5 lần so khớp gần nhất của mã đó (`so_khung_mat_xet`) có ít nhất 3 lần cùng chỉ một người (`so_khung_mat_toi_thieu`). Lần không khớp ai cũng chiếm một chỗ trong 5 lần. Một lần chỉ người khác thì đếm lại từ người mới. Áp dụng cho mọi mã chưa có tên, kể cả mã đã kết luận là người lạ.
 - **Kiểm tra lại:** người đã có tên được xem lại mỗi `kiem_tra_lai_giay`; một lần tốt chỉ người khác là bỏ tên ngay.
@@ -60,11 +61,11 @@ Tỷ lệ nằm giữa hai ngưỡng thì giữ trạng thái cũ, để không 
 
 **Vì sao là 3 trong 5** (chủ dự án quyết định 30/12/2026; trước đó là 3 lần, không giới hạn bao lâu). Người lạ thỉnh thoảng bị khớp nhầm một công nhân. Cộng dồn không giới hạn thì đứng càng lâu càng dễ bị gắn nhầm tên. Căn cứ, đo trên buoi_B, người lạ giả lập bằng cách bỏ mẫu của chính họ:
 
-- 4/387 lần quan sát người lạ khớp nhầm một công nhân khác, các lần đó hay đi liền nhau.
-- Mô phỏng người lạ đứng 15 phút: bị gắn nhầm tên trong khoảng 85% số lần với quy tắc cũ, còn khoảng 2% với 3 trong 5.
-- Công nhân thật: 307/307 điểm bắt đầu vẫn gắn đúng tên, thời gian chờ được gắn tên (trung vị, p95) không đổi.
-- Số 5 là **số tạm**: mới có 2 công nhân, chưa có người lạ thật.
-- Tệp đo: `runs/giam_sat/do_3_trong_5/` (không vào git; đứng trong thư mục đó chạy `python -I ten3.py`). Phép đo dùng cả video 02 (`den_du_dong_nguoi_02.mp4`), nên **video 02 không còn là dữ liệu kiểm tra độc lập cho quy tắc này**. Phải thử với người lạ thật mới kết luận được.
+- 4/387 lần quan sát người lạ khớp nhầm một công nhân khác, các lần đó hay đi liền nhau. 3 trong 4 lần nằm ở video 02.
+- Mô phỏng người lạ đứng 15 phút: bị gắn nhầm tên trong khoảng 85% số lần với quy tắc cũ, còn khoảng 2% với 3 trong 5. Đứng lâu hơn thì tỉ lệ này tăng: 30 phút là 5%, 60 phút là 10%.
+- Công nhân thật: 307/307 điểm bắt đầu vẫn gắn đúng tên, thời gian chờ được gắn tên (trung vị, p95) không đổi. Lần chờ lâu nhất tăng từ 5,4 lên 9,0 giây.
+- Số 5 là **số tạm**: mới có 2 công nhân; người lạ thật mới có một người, khoảng 90 giây (mục "Thử thật 30/12/2026").
+- Tệp đo: `runs/giam_sat/do_3_trong_5/` (không vào git; đứng trong thư mục đó chạy `python -I ten3.py`). Phép đo dùng cả video 02 (`den_du_dong_nguoi_02.mp4`), nên **video 02 không còn là dữ liệu kiểm tra độc lập cho quy tắc này**. Phải thử thêm với người lạ thật mới kết luận được.
 
 Lý do trong `doi_danh_tinh.csv`: `gắn`; `mâu thuẫn` (mặt chỉ người khác); `nghi ngờ` (hai người lại gần nhau); `trùng` (hai mã cùng một tên: cả hai về chưa rõ); `mất dấu` (mã biến mất quá `mat_dau_giay`).
 
@@ -284,6 +285,7 @@ Tham số của bước 3 (giá trị tạm, chỉ dùng khi nhận tên; ngư�
 | `cho_nguoi_lai_giay` | 6,0 | Chờ người biến mất quay lại |
 | `mat_dau_giay` | 1,0 | Mất mã lâu hơn thì bắt đầu lại từ chưa rõ |
 | `so_khung_mat_xet` | 5 | Thêm ở bước 8: gắn tên khi `so_khung_mat_toi_thieu` (3) lần khớp cùng một người trong bấy nhiêu lần so khớp gần nhất. Không được nhỏ hơn `so_khung_mat_toi_thieu` |
+| `vung_dau_theo_rong` | 0,7 | Thêm sau buổi thử thật 30/12/2026: vùng đầu dài ít nhất bấy nhiêu lần chiều rộng box. Nhận số lớn hơn 0, không quá 1 |
 
 Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `chong_lap_phut` (5), `clip_truoc_giay` (5), `clip_sau_giay` (5):
 
@@ -294,7 +296,7 @@ Tham số của bước 4 (giá trị tạm). Dùng thêm các khoá có sẵn `
 | `gioi_han_chua_ro_moi_phut` | 5 | Số sự kiện `chua_ro` tối đa mỗi phút, cả camera |
 | `bo_dem_mb` | 32 | Bộ nhớ tối đa của bộ đệm khung |
 
-Tham số của bước 8 (giá trị tạm, **chưa thử với người lạ thật**; không đổi ngưỡng nhận mặt):
+Tham số của bước 8 (giá trị tạm, **mới thử với một người lạ thật, khoảng 90 giây**; không đổi ngưỡng nhận mặt):
 
 | Khoá | Tạm | Ý nghĩa |
 |---|---|---|
@@ -349,7 +351,7 @@ Chạy `thao_mu_01.mp4` (buoi_A) để tìm lỗi chương trình: khi 3 ngườ
 - **Một sự kiện người lạ có thể nối hai người khác nhau** nếu người sau đến cách người trước dưới 60 giây.
 - **Tắt đột ngột:** giờ kết thúc là lần cuối đã lưu vào CSDL, có thể sớm hơn thật.
 - **Mất kết nối CSDL lâu:** lần không khớp ai không chiếm chỗ trong 5 lần (không biết là người lạ hay chưa đọc được mẫu), nên các lần khớp nhầm rải rác lại có thể cộng dồn. Lúc này cũng không kết luận thêm người lạ mới.
-- **Chưa thử với người lạ thật.** Mới giả lập trên buoi_B, hai công nhân.
+- **Mới thử với một người lạ thật, khoảng 90 giây** (mục "Thử thật 30/12/2026"). Phần còn lại là giả lập trên buoi_B, hai công nhân.
 
 ## Chạy thử buoi_B 28/12/2026
 
@@ -498,7 +500,40 @@ Chủ dự án tự đo bằng `do_toc_do_giam_sat.py --chinh-thuc`, lúc không
 - Lần đầu cho đúng hai sự kiện như trước bước 8: cùng danh sách, thời gian, ảnh, clip. Quy tắc 3 trong 5 không làm đổi kết quả nào ở cả bốn lần.
 - Ở hai lần bỏ mẫu, sau đoạn hai người đi chéo ở cuối video, sự kiện người lạ đóng ở giây 117,4 rồi nối lại khoảng 1 giây sau, vẫn là một sự kiện.
 - Không lần nào công nhân còn mẫu bị báo là người lạ.
+- **Tối 30/12/2026 CN007 chuyển nghỉ việc nên mẫu khuôn mặt đã bị xoá.** Từ đó chạy không thêm tham số cho đúng kết quả của dòng `--bo-mau CN007`, còn lệnh có mã `CN007` thì báo lỗi.
+
+## Thử thật 30/12/2026, 23:20-23:30
+
+Ứng dụng web, camera Imou. Có CN008 và một người không có trong danh sách nhận diện; người này ở trong hình khoảng 90 giây.
+
+- **Nhắc chưa chấm công:** ghi sau 30 giây kể từ lúc CN008 có tên.
+- **Người lạ:** báo sau khoảng 10,5 giây, không bị gắn nhầm tên. Điểm so với các công nhân: trung vị 0,16, cao nhất 0,19 (24 lần quan sát, ngưỡng 0,31). Đo lại trên mọi khung thấy mặt của 3 clip (109 lần, một phần trùng giờ nhau): trung vị 0,16, cao nhất 0,22.
+- **Chưa đủ để kết luận về gắn nhầm tên.** Phải thử lại với người lạ ở trong hình 5–10 phút.
+- **Hạn chế:** một người chưa rõ danh tính quay lưng rồi được cấp mã mới, nên 90 giây sinh ra 3 vi phạm (2 thiếu đồ, 1 người lạ).
+
+**Lỗi tìm thấy: mặt người ngồi gần camera nằm ngoài vùng đầu.** Lúc đó giám sát dùng vùng đầu của cổng, chỉ tới 35% chiều cao box. Người ngồi gần camera có box cao gần bằng rộng, tâm mặt ở 37–46% chiều cao. Hậu quả (tên ảnh, clip bắt đầu bằng giờ ghi nhận):
+
+- CN008 mất khoảng 20 giây mới được gắn tên.
+- Ảnh `232015`, CN008 thiếu đồ: làm mờ chính mặt người vi phạm.
+- Ảnh `233023`, người lạ thiếu đồ: không che mặt người ngồi, dù người này không phải người vi phạm.
+
+**Đã sửa 31/12/2026:** giám sát có vùng đầu riêng (mục "Danh tính bằng khuôn mặt"). Box cao từ 2 lần rộng trở lên không đổi. Cổng và cách xét mũ, áo không đổi.
+
+Chạy `xem_giam_sat.py --nhan-ten --su-kien` trên 4 clip của buổi thử và video 01 của buoi_B, trước và sau khi sửa:
+
+| | Trước | Sau |
+|---|---|---|
+| Clip `232015`: tâm mặt CN008 nằm trong vùng đầu | 0/50 khung | 50/50 khung |
+| Clip `232015`: gắn tên CN008 | Không được, cả 10 giây | Ở giây 0,6 |
+| Clip `232015`: mặt CN008 trên ảnh vi phạm | Bị mờ | Rõ |
+| Clip `233023`: mặt người ngồi trên ảnh vi phạm | Lộ | Bị che hết |
+| Clip `232902`, `232906` và video 01: sự kiện, ảnh, clip | | Giống hệt trước khi sửa |
+
+- Ở clip `232015` CN008 cúi mặt nên chỉ 20/50 khung khớp, không khung nào khớp người khác. Bắt đầu từ khung nào trong 6,8 giây đầu thì cũng có tên sau tối đa 2,4 giây.
+- Số 0,7 chọn từ chính các clip này, nên là **số tạm** và bảng trên không phải đánh giá độc lập.
+- **Đổi lại:** vùng đầu của người ngồi dài hơn, nên hai người ngồi sát nhau thì mặt một người dễ nằm trong vùng đầu của cả hai. Khi đó mặt này không được dùng để gắn tên và bị làm mờ trên ảnh.
+- Ảnh đã lưu trước khi sửa vẫn giữ nguyên, không tự làm lại.
 
 ## Chưa làm
 
-Thử với người lạ thật; xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát. Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử lại với người lạ thật, 5–10 phút (việc 22 trong `VIEC_TREO.md`); xác minh vi phạm, biên bản, Telegram; trang cấu hình camera giám sát. Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

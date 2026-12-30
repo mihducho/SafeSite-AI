@@ -194,6 +194,8 @@ giam_sat:
   ty_le_thieu_bat: 0.7
   ty_le_thieu_tat: 0.4
   min_face_px: 36             # hieu chinh theo webcam giam sat
+  vung_dau_theo_rong: 0.7     # vung tim mat va lam mo dai it nhat bay nhieu lan chieu rong box nguoi (nguoi ngoi gan camera co box
+                              # gan vuong). TAM, tu clip 30/12/2026. Khong dung cho cong va cach xet mu, ao
   so_khung_mat_toi_thieu: 3   # gan ten khi khop cung mot cong nhan it nhat bay nhieu lan ...
   so_khung_mat_xet: 5         # ... trong bay nhieu lan so khop gan nhat cua nguoi do. TAM, gia lap nguoi la tren buoi_B
   iou_cat_nhau: 0.3
@@ -222,7 +224,7 @@ giam_sat:
   dong_sau_giay: 10.0         # khong con thay thieu ma cung khong thay du (mat dau, chua ro) qua bay nhieu giay thi dong su kien
   gioi_han_chua_ro_moi_phut: 5   # ca camera: so su kien chua ro danh tinh toi da moi phut; phan vuot duoc dem va bao ra
   bo_dem_mb: 32               # bo nho toi da cua bo dem khung truoc su kien
-  # DA5a buoc 8: nguoi la (khuon mat ro nhung khong khop cong nhan nao). Gia tri TAM, chua thu voi nguoi la that
+  # DA5a buoc 8: nguoi la (khuon mat ro nhung khong khop cong nhan nao). Gia tri TAM, moi thu voi 1 nguoi la that khoang 90 giay
   bat_nguoi_la: true
   nguoi_la_cua_so_giay: 15    # chi nhin lai bay nhieu giay gan nhat
   nguoi_la_toi_thieu_giay: 10   # lan thay mat ro dau va cuoi trong cua so cach nhau it nhat bay nhieu giay

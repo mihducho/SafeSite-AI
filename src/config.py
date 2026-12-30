@@ -62,7 +62,8 @@ MAC_DINH_DO_AN = {
     "lam_dem": {"tu": "22:00", "den": "06:00"},
     "giam_sat": {"bat": False, "nguon": "1", "model": "weights/ppe_26s_sh17/weights/best.pt", "backend": "openvino",
                  "imgsz": 640, "conf": 0.35, "conf_theo_lop": {}, "fps": 5, "tracker": "bytetrack.yaml", "cua_so_giay": 3.0, "ty_le_thieu_bat": 0.7,
-                 "ty_le_thieu_tat": 0.4, "min_face_px": 36, "so_khung_mat_toi_thieu": 3, "so_khung_mat_xet": 5, "iou_cat_nhau": 0.3,
+                 "ty_le_thieu_tat": 0.4, "min_face_px": 36, "vung_dau_theo_rong": 0.7, "so_khung_mat_toi_thieu": 3, "so_khung_mat_xet": 5,
+                 "iou_cat_nhau": 0.3,
                  "chong_lap_phut": 5, "clip_truoc_giay": 5, "clip_sau_giay": 5, "luu_anh_ngay": 90, "so_nguoi_toi_da": 5,
                  "vung": None, "cao_nguoi_toi_thieu": 0.2, "mep_khung": 0.005, "cao_rong_thay_than": 1.5,
                  "so_khung_hop_le_toi_thieu": 8, "phu_cua_so": 0.8, "xoa_ma_sau_giay": 10,
@@ -145,6 +146,10 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
                                              for v in theo_lop.values()):
         raise ValueError(f"Cấu hình sai ({path}): giam_sat.conf_theo_lop = {theo_lop!r}. Giá trị hợp lệ: "
                          "{tên lớp: số trong khoảng (0; 1)}, ví dụ {Hardhat: 0.30}, hoặc {} (dùng chung giam_sat.conf)")
+    theo_rong = settings["giam_sat"]["vung_dau_theo_rong"]
+    if isinstance(theo_rong, bool) or not isinstance(theo_rong, (int, float)) or not 0 < theo_rong <= 1:
+        raise ValueError(f"Cấu hình sai ({path}): giam_sat.vung_dau_theo_rong = {theo_rong!r}. Giá trị hợp lệ: số trong khoảng "
+                         "(0; 1], ví dụ 0.7 (vùng đầu dài ít nhất 0.7 lần chiều rộng khung người)")
     can, xet = (settings["giam_sat"][k] for k in ("so_khung_mat_toi_thieu", "so_khung_mat_xet"))
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (can, xet)) or not 1 <= can <= xet:
         raise ValueError(f"Cấu hình sai ({path}): giam_sat.so_khung_mat_toi_thieu = {can!r}, giam_sat.so_khung_mat_xet = {xet!r}. "
