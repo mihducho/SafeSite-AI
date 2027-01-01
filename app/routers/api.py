@@ -970,21 +970,21 @@ class TaiKhoanIn(BaseModel):
     full_name: str = Field(min_length=1, max_length=100)
     vai_tro: VAI_TRO_IN
     team_id: int | None = Field(None, description="Bắt buộc với tổ trưởng")
-    telegram_chat_id: str | None = Field(None, max_length=50)
+    zalo_chat_id: str | None = Field(None, max_length=50)
 
 
 class TaiKhoanPatch(BaseModel):
     full_name: str | None = Field(None, min_length=1, max_length=100)
     vai_tro: VAI_TRO_IN | None = None
     team_id: int | None = None
-    telegram_chat_id: str | None = Field(None, max_length=50)
+    zalo_chat_id: str | None = Field(None, max_length=50)
 
 
 def tai_khoan_json(u: User, tz) -> dict:
     """KHONG tra mat khau / bam mat khau."""
     vt = vai_tro(u)
     return {"id": u.id, "username": u.username, "full_name": u.full_name, "vai_tro": vt, "ten_vai_tro": ten_vai_tro(vt),
-            "team_id": u.team_id, "ten_to": u.team.name if u.team else None, "telegram_chat_id": u.telegram_chat_id,
+            "team_id": u.team_id, "ten_to": u.team.name if u.team else None, "zalo_chat_id": u.zalo_chat_id,
             "hoat_dong": bool(u.is_active), "phai_doi_mat_khau": bool(u.phai_doi_mat_khau),
             "doi_mat_khau_luc": _iso(u.doi_mat_khau_luc, tz)}
 
@@ -1000,7 +1000,7 @@ def create_account(body: TaiKhoanIn, request: Request, db: Session = Depends(get
                    user: User = Depends(yeu_cau(TAI_KHOAN))):
     """Tạo tài khoản với mật khẩu tạm ngẫu nhiên (trả về MỘT lần ở mat_khau_tam); người dùng phải đổi khi đăng nhập."""
     u, mk = tai_khoan.tao_tai_khoan(db, user, body.username, body.full_name, body.vai_tro, body.team_id,
-                                    body.telegram_chat_id)
+                                    body.zalo_chat_id)
     return {"tai_khoan": tai_khoan_json(u, _tz(request)), "mat_khau_tam": mk}
 
 

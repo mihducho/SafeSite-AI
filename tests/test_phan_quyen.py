@@ -408,7 +408,7 @@ class TaiKhoanTest(PhanQuyenCase):
                 self.assertEqual(r.status_code, 400, r.text)
                 self.assertIn(cau, r.json()["detail"])
         r = self.client.post("/api/tai-khoan", json={"username": "tt2", "full_name": "Tổ trưởng 2", "vai_tro": TT,
-                                                     "team_id": self.t2, "telegram_chat_id": "123456"})
+                                                     "team_id": self.t2, "zalo_chat_id": "123456"})
         self.assertEqual(r.status_code, 201, r.text)
         tk = r.json()["tai_khoan"]
         self.assertEqual((tk["vai_tro"], tk["ten_to"], tk["phai_doi_mat_khau"]), (TT, "Tổ cốt thép", True))

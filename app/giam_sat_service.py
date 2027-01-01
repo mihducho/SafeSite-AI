@@ -398,7 +398,7 @@ class GiamSatService:
 
     def _tao_xu_ly(self, st: dict) -> None:
         self._noi_luu = nl = NoiLuuViPham(self._hang, self.camera_id, self.tz, self._so_khop.id_cua_ma,
-                                          lambda: utcnow() - timedelta(seconds=time.monotonic() - self._t0), self._khi_tep)
+                                          lambda: utcnow() - timedelta(seconds=time.monotonic() - self._t0), self._khi_tep, self.thu_muc)
         self._co_mat = CoMat(self.db, self._so_khop, st["giam_sat"]["vua_ra_phut"])
         self._xu_ly = XuLySuKien(st, MinhChung(self.thu_muc, st, self._mo_hinh.tim_mat_anh, nl.dat_ten, cho_phep=True), nl, self._co_mat)
 

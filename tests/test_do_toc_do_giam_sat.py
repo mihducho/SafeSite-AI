@@ -302,6 +302,7 @@ class TienTrinhTest(unittest.TestCase):
             chau = psutil.Process(int(p.cho("SAN_SANG", 30)))
         chau.wait(10)
         self.assertFalse(chau.is_running())
+        p.p.wait(10)  # may ban: Windows bao tien trinh tat tre vai mili giay
         self.assertIsNotNone(p.p.poll())
 
     def test_loi_khoi_dong_bao_ngay(self):

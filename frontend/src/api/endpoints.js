@@ -139,17 +139,25 @@ export const capNhatCauHinhCong = (body) => client.patch('/cong', body).then(dat
 export const layTrangThaiCong = () => client.get('/cong/trang-thai').then(data)
 export const khoiDongLaiCong = () => client.post('/cong/khoi-dong-lai').then(data)
 
-// ─── GIÁM SÁT PHÒNG LAB, VI PHẠM (DA5, chỉ đọc) ───────────────────────────────
+// ─── GIÁM SÁT PHÒNG LAB, VI PHẠM (DA5, DA6) ───────────────────────────────────
 /** -> { trang_thai: tat | dang_khoi_dong | dang_chay | loi, mat_camera, van_de: [mã], khung_giay, so_nguoi, ... } */
 export const layTrangThaiGiamSat = () => client.get('/giam-sat/trang-thai').then(data)
-/** params: { ngay, loai, trang_thai, cong_nhan_id, danh_tinh, mon, trang, so_dong } -> { tong, trang, so_trang, ds } (tổ trưởng: tổ mình) */
+/** params: { ngay, loai, trang_thai, cong_nhan_id, danh_tinh, mon, trang, so_dong } -> { tong (gồm so_bao_nham), so_bao_nham, trang, so_trang, ds }
+ *  (tổ trưởng: tổ mình). ds[i].hanh_dong: người đang xem làm được gì với vi phạm này */
 export const layDanhSachViPham = (params = {}) => client.get('/vi-pham', { params }).then(data)
 /** Như ds[i], thêm { mon: { <món>: { bat_dau_luc, ket_thuc_luc } }, lap_lai: [{ luc, mon }] } */
 export const layChiTietViPham = (id) => client.get(`/vi-pham/${id}`).then(data)
+/** -> { so }: số vi phạm chờ xác minh của mọi ngày */
+export const laySoChoXacMinh = () => client.get('/vi-pham/cho-xac-minh').then(data)
+/** { ids: [tối đa 50], hanh_dong: dung | bao_nham | sua_nguoi | mo_lai, worker_id?, ly_do?, dang_thay? } -> { so }. Làm được tất cả hoặc không
+ *  làm gì. dang_thay: trạng thái đang hiện trên màn hình; người khác vừa xử lý trước thì lỗi 409 */
+export const xacMinhViPham = (body) => client.post('/vi-pham/xac-minh', body).then(data)
+/** FormData { loai, worker_id, luc: "2026-12-31T09:15" (giờ Việt Nam), mo_ta?, anh? } -> vi phạm vừa ghi */
+export const ghiViPham = (formData) => client.post('/vi-pham/ghi-tay', formData).then(data)
 
 // ─── TÀI KHOẢN, NHẬT KÝ HỆ THỐNG (chỉ quản trị) ───────────────────────────────
 export const layDanhSachTaiKhoan = () => client.get('/tai-khoan').then(data)
-/** { username, full_name, vai_tro, team_id?, telegram_chat_id? } -> { tai_khoan, mat_khau_tam } (mật khẩu tạm 1 lần) */
+/** { username, full_name, vai_tro, team_id?, zalo_chat_id? } -> { tai_khoan, mat_khau_tam } (mật khẩu tạm 1 lần) */
 export const taoTaiKhoan = (body) => client.post('/tai-khoan', body).then(data)
 export const suaTaiKhoan = (id, body) => client.patch(`/tai-khoan/${id}`, body).then(data)
 export const khoaTaiKhoan = (id) => client.post(`/tai-khoan/${id}/khoa`).then(data)

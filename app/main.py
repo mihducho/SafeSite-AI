@@ -45,6 +45,7 @@ from app.services.ho_so import HoSoError
 from app.services.tai_khoan import TaiKhoanError
 from app.services.nhan_dien import NhanDien
 from app.services.vi_pham import don_minh_chung, dong_su_kien_do_dang
+from app.services.xu_ly_vi_pham import VuaDoiError, XuLyViPhamError
 from src.config import project_path
 
 log = logging.getLogger("uvicorn.error")  # in cung cho voi thong bao cua uvicorn
@@ -210,8 +211,12 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _bad_request(request: Request, exc: Exception):
         return JSONResponse({"detail": str(exc)}, status_code=400)
 
-    for exc_type in (DangKyMatError, ChamCongError, CongNhanError, TaiKhoanError, HoSoError):
+    for exc_type in (DangKyMatError, ChamCongError, CongNhanError, TaiKhoanError, HoSoError, XuLyViPhamError):
         app.add_exception_handler(exc_type, _bad_request)
+
+    @app.exception_handler(VuaDoiError)
+    async def _vua_doi(request: Request, exc: VuaDoiError):
+        return JSONResponse({"detail": str(exc)}, status_code=409)
 
     @app.exception_handler(IntegrityError)
     async def _conflict(request: Request, exc: IntegrityError):

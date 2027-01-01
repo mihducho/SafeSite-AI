@@ -149,7 +149,8 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5px; }
 .form-control-sm, .form-select-sm { min-height: 30px; padding-top: 4px; padding-bottom: 4px; font-size: 12.5px; }
 .form-text { color: var(--text-2); font-size: 12px; }
 .form-check-input { border-radius: 3px !important; border-color: #D4D4D8; box-shadow: none !important; }
-.form-check-input:checked { background-color: var(--primary); border-color: var(--primary); }
+.form-check-input:checked,
+.form-check-input[type="checkbox"]:indeterminate { background-color: var(--primary); border-color: var(--primary); }
 .form-check-input:focus { border-color: var(--primary); }
 .form-check-label { color: var(--text); font-size: 13.5px; }
 .input-icon { position: relative; }
@@ -490,6 +491,9 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
 .modal-body { padding: 16px; }
 .modal-footer { border-top: 1px solid var(--border); padding: 12px 16px; gap: 8px; }
 .modal-footer > * { margin: 0; }
+/* hộp thoại mở từ trong một hộp thoại khác: nền tối che luôn hộp bên dưới */
+.modal ~ .modal-backdrop { z-index: 1056; }
+.modal ~ .modal { z-index: 1057; }
 
 /* ─── Legend Pills ────────────────────────────────────────────────────────── */
 .legend { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1016,6 +1020,19 @@ button.seg-thumb:hover { border-color: var(--text); }
 .vp-item__chu { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vp-loc .form-control, .vp-loc .form-select { width: 155px; }
 .vp-loc .form-control { width: 145px; }
+/* DA6: chọn nhiều vi phạm để xác minh */
+.vp-chon { display: flex; align-items: center; gap: 12px; min-width: 44px; min-height: 40px; padding: 0 13px; flex-shrink: 0; cursor: pointer; font-size: 13px; }
+span.vp-chon { cursor: inherit; }
+.vp-chon .form-check-input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; cursor: pointer; }
+.sg-table .vp-o-chon { width: 1%; padding: 0; }
+.vp-dong { display: flex; align-items: stretch; border-bottom: 1px solid var(--line-subtle); }
+.vp-dong:last-child { border-bottom: none; }
+.vp-dong > .vp-item { flex: 1; min-width: 0; padding-left: 0; border-bottom: none; }
+.vp-thanh {
+  position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px;
+  background: #FFFFFF; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius);
+}
+.vp-thanh__nut { display: flex; gap: 8px; margin-left: auto; }
 .vp-detail { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
 .vp-media { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .vp-media > a, .vp-media > .note { width: 100%; }

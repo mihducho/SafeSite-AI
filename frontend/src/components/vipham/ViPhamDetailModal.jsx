@@ -4,9 +4,13 @@ import { Modal } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
 import { ImageOff, Info, SearchX } from 'lucide-react'
 import { layChiTietViPham } from '../../api/endpoints.js'
-import { gio, khoangThoiGian, ngay, thuNgay } from '../../lib/format.js'
-import { CHUA_RO, DO_BAO_HO, DO_BAO_HO_TEN, KHONG_CO_ANH, KHONG_CO_CLIP, VI_SAO_KET_THUC, XAC_MINH, moTaViPham } from '../../lib/labels.js'
+import { gio, khoangThoiGian, ngay, ngayGio, thuNgay } from '../../lib/format.js'
+import {
+  CHUA_RO, DO_BAO_HO, DO_BAO_HO_TEN, KHONG_CO_ANH, KHONG_CO_CLIP, VI_SAO_KET_THUC, XAC_MINH, laGhiTay, moTaViPham,
+} from '../../lib/labels.js'
 import { EmptyState, Pill, Segmented, Skeleton, StatusBadge } from '../common/ui.jsx'
+import { gioViPham } from './ViPhamChung.jsx'
+import { useXacMinh } from './XacMinh.jsx'
 
 /** Gỡ khỏi trang phải bỏ src rồi load(): nếu không, trình duyệt vẫn tải tiếp clip sau khi đã đóng chi tiết. */
 function Clip({ src, onError }) {
@@ -38,6 +42,9 @@ function AnhVaClip({ e }) {
           : <a href={e.anh} target="_blank" rel="noreferrer" title="Mở ảnh gốc ở tab mới"><img className="vp-media__chinh" src={e.anh} alt="Ảnh minh chứng" onError={hong} /></a>}
       {!e.clip && <div className="note neutral"><Info size={16} />{KHONG_CO_CLIP[e.ly_do_khong_clip]}</div>}
       {!e.anh && e.clip && <div className="note neutral"><Info size={16} />{KHONG_CO_ANH[e.ly_do_khong_anh]}</div>}
+      {e.anh && e.da_sua_nguoi && (
+        <div className="note neutral"><Info size={16} />Người vi phạm đã được sửa khi xác minh, tên in trên ảnh là kết quả cũ của camera.</div>
+      )}
     </div>
   )
 }
@@ -70,14 +77,25 @@ function MonVaLapLai({ e }) {
   )
 }
 
+const NguoiVaLuc = ({ ai, luc }) => <>{ai}<div className="small muted num">{ngayGio(luc)}</div></>
+
 function ThongTin({ e }) {
   const dong = [
     ['Trạng thái', <StatusBadge map={XAC_MINH} value={e.trang_thai} />],
-    ['Bắt đầu', gio(e.bat_dau_luc, true)],
-    ['Kết thúc', e.dang_mo ? <Pill tone="bad">Đang diễn ra</Pill> : gio(e.ket_thuc_luc, true)],
-    ['Kéo dài', e.dang_mo ? '' : khoangThoiGian(e.bat_dau_luc, e.ket_thuc_luc)],
-    ['Vì sao kết thúc', e.dang_mo ? '' : VI_SAO_KET_THUC[e.ly_do_dong]],
-    ['Camera', e.camera.ten],
+    // ghi bằng tay là đúng ngay, nên chỉ hiện dòng này khi có người xử lý lại sau đó
+    ['Người xác minh', e.xac_minh_luc && e.xac_minh_luc !== e.ghi_luc && <NguoiVaLuc ai={e.nguoi_xac_minh} luc={e.xac_minh_luc} />],
+    [e.trang_thai === 'bao_nham' ? 'Lý do báo nhầm' : 'Lý do mở lại', e.ly_do_xac_minh],
+    ...(laGhiTay(e) ? [
+      ['Lúc vi phạm', gioViPham(e)],
+      ['Mô tả', e.mo_ta],
+      ['Người ghi', <NguoiVaLuc ai={e.nguoi_ghi} luc={e.ghi_luc} />],
+    ] : [
+      ['Bắt đầu', gio(e.bat_dau_luc, true)],
+      ['Kết thúc', e.dang_mo ? <Pill tone="bad">Đang diễn ra</Pill> : gio(e.ket_thuc_luc, true)],
+      ['Kéo dài', e.dang_mo ? '' : khoangThoiGian(e.bat_dau_luc, e.ket_thuc_luc)],
+      ['Vì sao kết thúc', e.dang_mo ? '' : VI_SAO_KET_THUC[e.ly_do_dong]],
+      ['Camera', e.camera?.ten],
+    ]),
   ].filter(([, v]) => v)
   return (
     <div style={{ minWidth: 0 }}>
@@ -86,8 +104,11 @@ function ThongTin({ e }) {
           {e.cong_nhan ? <Link to={`/cong-nhan/${e.cong_nhan.id}`}>{e.cong_nhan.ten}</Link> : CHUA_RO}
         </div>
         <div className="muted num mono-meta">{[e.cong_nhan?.ma, thuNgay(e.bat_dau_luc)].filter(Boolean).join(' · ')}</div>
-        <div className="text-bad mt-1" style={{ fontWeight: 600 }}>{moTaViPham(e.loai, e.mon_thieu)}</div>
+        <div className="text-bad mt-1" style={{ fontWeight: 600 }}>{moTaViPham(e.loai, e.mon_thieu, e.loai_ghi_tay)}</div>
       </div>
+      {!e.cong_nhan && e.hanh_dong?.includes('sua_nguoi') && (
+        <div className="note info mb-3"><Info size={16} />Biết là ai thì bấm Sửa người để chọn đúng công nhân.</div>
+      )}
       {e.loai === 'nguoi_la' && e.ly_do_dong !== 'nhan_ra_cong_nhan' && (
         <div className="note neutral mb-3"><Info size={16} />Không có trong danh sách nhận diện. Có thể là công nhân chưa đăng ký khuôn mặt.</div>
       )}
@@ -98,17 +119,18 @@ function ThongTin({ e }) {
   )
 }
 
-/** Chi tiết một vi phạm: ảnh, clip, thời gian từng món, các lần lặp. Chỉ xem (xác minh Đúng / Báo nhầm làm ở DA6). */
+/** Chi tiết một vi phạm: ảnh, clip, thời gian từng món, các lần lặp; nút xác minh với người xác minh được. */
 export default function ViPhamDetailModal({ id, onHide }) {
   const { data: e, error } = useQuery({
     queryKey: ['vi-pham', 'chi-tiet', id], queryFn: () => layChiTietViPham(id), enabled: !!id,
     staleTime: 0, refetchInterval: 60_000, retry: false, meta: { silent: true },
   })
+  const xacMinh = useXacMinh()
   const khongCo = error?.response?.status === 404 || error?.response?.status === 422
-  return (
+  return (<>
     <Modal show={!!id} onHide={onHide} size="xl" centered scrollable>
       <Modal.Header closeButton>
-        <Modal.Title>{e && !error ? `Vi phạm lúc ${gio(e.bat_dau_luc, true)}, ${ngay(e.bat_dau_luc)}` : 'Vi phạm'}</Modal.Title>
+        <Modal.Title>{e && !error ? `Vi phạm lúc ${gioViPham(e)}, ${ngay(e.bat_dau_luc)}` : 'Vi phạm'}</Modal.Title>
       </Modal.Header>
       <Modal.Body>
         {error ? <EmptyState icon={SearchX} title={khongCo ? 'Không tìm thấy vi phạm này' : 'Không mở được vi phạm này'}
@@ -116,6 +138,8 @@ export default function ViPhamDetailModal({ id, onHide }) {
           : !e ? <div className="vp-detail"><Skeleton height={320} /><div><Skeleton height={20} /><Skeleton height={20} style={{ marginTop: 14 }} /></div></div>
             : <div className="vp-detail" key={e.id}><AnhVaClip e={e} /><ThongTin e={e} /></div>}
       </Modal.Body>
+      {!error && e?.hanh_dong?.length > 0 && <Modal.Footer>{xacMinh.nut([e])}</Modal.Footer>}
     </Modal>
-  )
+    {xacMinh.hop}
+  </>)
 }

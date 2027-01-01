@@ -81,6 +81,7 @@ async function giaApi(page, { soTrang = 1, cho = null, ds = DS } = {}) {
   const hoi = []
   await page.route((u) => /^\/api\/vi-pham(\/|$)/.test(u.pathname), async (route) => {
     const u = new URL(route.request().url())
+    if (u.pathname === '/api/vi-pham/cho-xac-minh') return route.fulfill({ json: { so: 0 } })   // DA6: số chờ trên menu, không phải câu hỏi danh sách
     const [, id, tep] = u.pathname.match(/^\/api\/vi-pham(?:\/(\d+))?(?:\/(anh|clip))?$/)
     if (tep === 'anh') return route.fulfill({ contentType: 'image/png', body: PNG })
     if (tep === 'clip') return undefined   // không trả lời: clip mãi ở trạng thái đang tải
@@ -177,6 +178,7 @@ test('Chi tiết: mở thẳng bằng địa chỉ, lý do không có ảnh hay 
   await expect(hop).toContainText('Thiếu mũ bảo hộ, áo phản quang')
   await expect(hop).toContainText(/Áo phản quang\s*08:00:30\s*08:02:04/)       // thời gian từng món
   await expect(hop).toContainText(/08:03:10 lại thiếu mũ bảo hộ/)               // các lần lặp
+  // dữ liệu giả không có hanh_dong (người xem không xử lý được) nên không có nút nào; các nút xác minh: xu_ly_vi_pham.spec.js
   await expect(hop.getByRole('button', { name: /Đúng|Báo nhầm/ })).toHaveCount(0)   // DA5 chỉ xem
   await sach(page, 'chi tiết 904')
   await hop.getByRole('button', { name: 'Clip' }).click()
@@ -207,7 +209,7 @@ test('Người lạ: lọc theo loại, bảng, chi tiết', async ({ page }) =>
   await expect(dong.nth(3)).toContainText('Thiếu đồ bảo hộ')
   await sach(page, 'bảng có người lạ')
   const loc = page.getByLabel('Loại vi phạm')
-  await expect(loc.locator('option')).toHaveText(['Mọi loại vi phạm', 'Thiếu đồ bảo hộ', 'Người lạ'])
+  await expect(loc.locator('option')).toHaveText(['Mọi loại vi phạm', 'Thiếu đồ bảo hộ', 'Người lạ', 'Ghi bằng tay'])
   for (const [ten, ma] of [['Người lạ', 'nguoi_la'], ['Thiếu đồ bảo hộ', 'thieu_bao_ho']]) {
     await loc.selectOption({ label: ten })
     await expect(page).toHaveURL(new RegExp(`[?&]loai=${ma}$`))

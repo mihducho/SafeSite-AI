@@ -83,7 +83,7 @@ function ViPhamHomNay({ onOpen }) {
     queryKey: ['vi-pham', query], queryFn: () => layDanhSachViPham(query), staleTime: 0, refetchInterval: 60_000,
   })
   return (
-    <Card flush title="Vi phạm hôm nay" sub={data ? String(data.tong) : ''} end={<Link to="/vi-pham" className="btn btn-text btn-sm">Xem tất cả</Link>}>
+    <Card flush title="Vi phạm hôm nay" sub={data ? String(data.tong - (data.so_bao_nham ?? 0)) : ''} end={<Link to="/vi-pham" className="btn btn-text btn-sm">Xem tất cả</Link>}>
       {isLoading ? <div className="sg-card__body"><Skeleton height={54} /><Skeleton height={54} style={{ marginTop: 12 }} /></div>
         : !data?.ds.length ? <EmptyState icon={ShieldCheck} title="Hôm nay chưa có vi phạm nào" text="Vi phạm mới sẽ tự hiện ở đây." />
           : <div className="vp-list"><DanhSachGon ds={data.ds} onOpen={(e) => onOpen(e.id)} /></div>}

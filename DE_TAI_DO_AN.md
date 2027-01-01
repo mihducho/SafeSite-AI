@@ -233,16 +233,14 @@ Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi đ
 | `hop_dong` (mới) | số, loại `xac_dinh_thoi_han` / `khong_xac_dinh_thoi_han`, ngày bắt đầu, ngày kết thúc | DA3 |
 | `cap_phat_bao_ho` (mới, nếu kịp) | món, cỡ, số lượng, ngày cấp, hạn thay, đã ký nhận | DA3 |
 | `camera_giam_sat` (mới) | tên, nguồn, xoay, vùng (tỷ lệ 0–1), đồ bắt buộc, bật | DA5 |
-| `su_kien_vi_pham` (mới) | camera, loại (`thieu_bao_ho` / `chua_cham_cong` / `nguoi_la`), công nhân (có thể rỗng), danh tính (`da_xac_dinh` / `chua_ro`), điểm, người AI đoán, món thiếu, bắt đầu, kết thúc, ảnh, clip, trạng thái (`cho_xac_minh` / `dung` / `bao_nham`), người và lúc xác minh, chi tiết JSON | DA5, DA6 |
-| `bien_ban` (mới) | số (duy nhất), sự kiện (duy nhất), công nhân, lần thứ, mức xử lý, nội dung, ý kiến người lao động, người lập, người chứng kiến, trạng thái (`nhap` / `cho_ky` / `da_ky` / `huy`), tệp PDF, tệp đã ký | DA6 |
-| `thong_bao` (mới) | kênh, người nhận, nội dung, sự kiện, trạng thái gửi, số lần thử, lỗi | DA6 |
+| `su_kien_vi_pham` (mới) | camera (rỗng khi ghi bằng tay), loại (`thieu_bao_ho` / `nguoi_la` / `chua_cham_cong` / `ghi_tay`), công nhân (có thể rỗng), danh tính (`da_xac_dinh` / `chua_ro`), điểm, người AI đoán, món thiếu, bắt đầu, kết thúc, ảnh, clip, trạng thái (`cho_xac_minh` / `dung` / `bao_nham`), người và lúc xác minh, chi tiết JSON. DA6 thêm: `loai_ghi_tay`, `mo_ta`, `nguoi_ghi`, `ly_do_xac_minh`, `bien_ban_id` | DA5, DA6 |
+| `bien_ban` (mới) | số (duy nhất, rỗng khi còn nháp), công nhân (xoá công nhân thì về rỗng), thời điểm vi phạm, lần thứ, mức xử lý, nội dung, ý kiến người lao động, người chứng kiến, trạng thái (`nhap` / `cho_ky` / `da_ky` / `huy`), lý do huỷ, người lập, lúc tạo, lúc chốt, lúc ký, `thong_tin` (JSON chụp mã, tên, tổ, nhà thầu, danh sách vi phạm lúc chốt), ảnh, tệp PDF, bản đã ký. Một biên bản gồm nhiều vi phạm qua `su_kien_vi_pham.bien_ban_id` | DA6 |
+| `thong_bao` (mới) | kênh (`web` / `zalo`), người nhận (`user_id` hoặc `chat_id`), loại, tiêu đề, nội dung, đường dẫn, sự kiện và biên bản (xoá theo), trạng thái, số lần thử, lúc thử lại, lỗi cuối, lúc tạo, lúc xong | DA6 |
 | `shifts` | thêm `dang_dung`; dùng thật `is_overnight` | DA7 |
 | `phan_ca` (mới) | công nhân, ngày, ca; duy nhất (công nhân, ngày) | DA7 |
 | `ngay_le` (mới) | ngày (duy nhất), tên | DA7 |
 | `dang_ky_tang_ca` (mới) | công nhân, ngày công, từ, đến (ngày-giờ), lý do, trạng thái duyệt, người đề nghị, người duyệt | DA7 |
 | `attendance` | thêm `phut_tang_ca`, `phut_lam_dem` | DA7 |
-
-Ba dòng `su_kien_vi_pham`, `bien_ban`, `thong_bao` còn theo thiết kế cũ. Thiết kế mới (mục 13, ngày 2026-12-31) sẽ ghi lại vào bảng này cùng migration `0006_xu_ly_vi_pham`.
 
 ## 8. Tham số cấu hình mới (`configs/settings.yaml`, giá trị ban đầu)
 
@@ -545,5 +543,6 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
     - Gói Basic miễn phí: tối đa 3 bot, mỗi bot 50 người dùng, 3.000 tin mỗi tháng, 3 nhóm chat (Beta). Hết hạn mức thì Zalo báo lỗi 429. Mỗi người nhận tính một tin.
     - Trang tài liệu về nhóm ghi "đang trong giai đoạn thử nghiệm nội bộ", nên trước mắt dùng chat riêng với bot. `scripts/thu_zalo.py` cho biết bot có vào nhóm được không.
     - Bot đã đặt webhook thì `getUpdates` (dùng để lấy chat id) không chạy.
+11. **Một migration cho cả DA6, `0006_xu_ly_vi_pham`** (cấu trúc ở mục 7). Đã duyệt đổi tên cột `users.telegram_chat_id` thành `zalo_chat_id` (CSDL thật chưa có giá trị nào) và cho `su_kien_vi_pham.camera_id` được rỗng. Hạ cấp bị từ chối khi đã có vi phạm ghi bằng tay hoặc biên bản.
 
 Đủ 5 bước của DA6: `prompt_dai_tu/PROMPT_DA6_VI_PHAM_BIEN_BAN.md`.

@@ -13,6 +13,7 @@ import { dangXuatMoiTab } from '../../lib/phien.js'
 import { Q, QUYEN_TRANG, coQuyen } from '../../lib/quyen.js'
 import DoiMatKhauModal from '../common/DoiMatKhauModal.jsx'
 import ThongBaoViPham from '../vipham/ThongBaoViPham.jsx'
+import { useSoChoXacMinh } from '../../hooks/useSoChoXacMinh.js'
 import { useWebConfig } from '../../hooks/useWebConfig.js'
 import { useGateStatus, useWsState } from '../../lib/events.js'
 import { dongHo } from '../../lib/format.js'
@@ -27,7 +28,7 @@ const NAV = [
   ] },
   { group: 'An toàn', items: [
     { to: '/giam-sat', icon: Cctv, label: 'Giám sát' },
-    { to: '/vi-pham', icon: TriangleAlert, label: 'Vi phạm' },
+    { to: '/vi-pham', icon: TriangleAlert, label: 'Vi phạm', badge: 'viPham' },
   ] },
   { group: 'Quản lý', items: [
     { to: '/cong-nhan', icon: Users, label: 'Công nhân' },
@@ -114,7 +115,7 @@ export default function DashboardLayout() {
   // chỉ gọi khi có quyền xem trang đó (backend lọc mục theo quyền và tổ)
   const { data: viec } = useQuery({ queryKey: ['viec-can-xu-ly'], queryFn: layViecCanXuLy, refetchInterval: 60_000,
     enabled: coQuyen(user, ...QUYEN_TRANG['/viec-can-xu-ly']), meta: { silent: true } })
-  const badges = { viec: viec?.tong ?? 0 }
+  const badges = { viec: [viec?.tong ?? 0, 'việc'], viPham: [useSoChoXacMinh(), 'vi phạm chờ xác minh'] }
 
   useEffect(() => { setMobileOpen(false) }, [location.pathname])   // đổi trang trên màn hình hẹp -> đóng menu
   useEffect(() => { document.title = `${title} · SafeGate` }, [title])
@@ -143,13 +144,16 @@ export default function DashboardLayout() {
           {nav.map(({ group, items }) => (
             <div key={group}>
               <div className="sidebar__group">{group}</div>
-              {items.map(({ to, icon: Icon, label, end, badge }) => (
-                <NavLink key={to} to={to} end={end} className="sidebar__link" title={collapsed ? label : undefined}>
-                  <Icon size={16} strokeWidth={1.5} />
-                  <span className="sidebar__label">{label}</span>
-                  {badge && badges[badge] > 0 && <span className="sidebar__badge num" title={`${badges[badge]} việc`}>{badges[badge]}</span>}
-                </NavLink>
-              ))}
+              {items.map(({ to, icon: Icon, label, end, badge }) => {
+                const [so, chu] = badges[badge] ?? [0]
+                return (
+                  <NavLink key={to} to={to} end={end} className="sidebar__link" title={collapsed ? label : undefined}>
+                    <Icon size={16} strokeWidth={1.5} />
+                    <span className="sidebar__label">{label}</span>
+                    {so > 0 && <span className="sidebar__badge num" title={`${so} ${chu}`}>{so}</span>}
+                  </NavLink>
+                )
+              })}
             </div>
           ))}
         </nav>

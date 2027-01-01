@@ -86,6 +86,7 @@ Báo cáo kèm một PDF mẫu với người giả.
 4d. Zalo chạy luồng riêng, đọc hàng chờ trong CSDL, không làm chậm giám sát, cổng, web. Chờ cho_anh_giay giây để có ảnh rồi mới gửi; không có ảnh thì gửi chữ. Nội dung lấy từ CSDL lúc gửi. Mất mạng thì thử lại với khoảng chờ tăng dần. Tin chờ quá 24 giờ thì bỏ, ghi lỗi. Tắt cờ zalo.bat thì không tạo tin Zalo nào.
 4e. Tin Zalo chỉ có: giờ, camera, lỗi vi phạm, tên hoặc "Chưa rõ danh tính", ảnh đã làm mờ người khác, số vi phạm; có đường dẫn khi đặt dia_chi_web. Không gửi clip, điểm, số điện thoại, dữ liệu sức khoẻ.
 4f. Test: đúng người nhận; gộp người chưa rõ; mất mạng, hết hạn mức, ảnh lỗi; khởi động lại gửi tiếp; log không có token; sự kiện bị gộp trước khi gửi.
+4g. (Bổ sung ngày 31/12/2026, lúc duyệt bước 1.) Thêm hai biến tuỳ chọn vào .env, giống GIAM_SAT_ENABLED: ZALO_ENABLED (1 = bật, 0 = tắt, không đặt = theo vi_pham.zalo.bat) và ZALO_DIA_CHI_WEB (không đặt = theo vi_pham.zalo.dia_chi_web). settings.yaml vẫn để bat: false. .env.example có hai dòng này, để trống. Có test. Đến bước 4 mới viết code.
 
 === BƯỚC 5: HOÀN THIỆN VÀ ĐÓNG DA6 ===
 - Chi tiết công nhân: tab Vi phạm (số biên bản trong 30 ngày, danh sách vi phạm và biên bản).

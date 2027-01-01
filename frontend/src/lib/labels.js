@@ -204,9 +204,21 @@ export const THU_TUAN = [
 export const CHUA_RO = 'Chưa rõ danh tính'
 export const DANH_TINH = { da_xac_dinh: 'Đã rõ danh tính', chua_ro: CHUA_RO }
 
-export const LOAI_VI_PHAM = { thieu_bao_ho: 'Thiếu đồ bảo hộ', nguoi_la: 'Người lạ' }
+export const LOAI_VI_PHAM = { thieu_bao_ho: 'Thiếu đồ bảo hộ', nguoi_la: 'Người lạ', ghi_tay: 'Ghi bằng tay' }   // hai loại đầu do camera phát hiện
 
-/** Trạng thái xác minh vi phạm (DA5 chỉ hiển thị, DA6 mới có nút) */
+/** Vi phạm ghi bằng tay, camera không thấy (giống app/services/xu_ly_vi_pham.py LOAI_GHI_TAY, có test so hai nơi) */
+export const LOAI_GHI_TAY = {
+  hut_thuoc: 'Hút thuốc sai nơi quy định',
+  khong_day_an_toan: 'Không đeo dây an toàn khi làm trên cao',
+  vao_khu_vuc_cam: 'Vào khu vực cấm hoặc nguy hiểm',
+  dung_may_sai: 'Dùng máy, thiết bị khi chưa được phép hoặc sai cách',
+  ruou_bia: 'Uống rượu bia trong giờ làm',
+  thieu_do_khac: 'Thiếu đồ bảo hộ khác (giày, găng tay, kính)',
+  khac: 'Vi phạm khác',
+}
+export const laGhiTay = (e) => e.loai === 'ghi_tay'
+
+/** Trạng thái xác minh vi phạm */
 export const XAC_MINH = {
   cho_xac_minh: ['Chờ xác minh', 'warn'],
   dung: ['Đúng vi phạm', 'bad'],
@@ -224,6 +236,7 @@ export const VI_SAO_KET_THUC = {
   dung_chuong_trinh: 'Giám sát được tắt',
   mat_hinh: 'Mất hình từ camera',
   tat_dot_ngot: 'Hệ thống bị tắt đột ngột',
+  da_gop: 'Đã gộp vào vi phạm khác của cùng người',
 }
 
 /** Vì sao không có ảnh, clip (ly_do_khong_anh, ly_do_khong_clip) */
@@ -231,16 +244,19 @@ export const KHONG_CO_ANH = {
   dang_ghi: 'Ảnh đang được ghi, thường xong sau vài giây.',
   da_xoa: 'Ảnh đã được xoá vì quá thời hạn lưu.',
   khong_ghi_duoc: 'Không ghi được ảnh của vi phạm này.',
+  khong_kem: 'Người ghi không kèm ảnh.',
 }
 export const KHONG_CO_CLIP = {
   dang_ghi: 'Clip đang được ghi, thường xong sau khoảng 10 giây.',
   da_xoa: 'Clip đã được xoá vì quá thời hạn lưu.',
   khong_ghi_duoc: 'Không ghi được clip của vi phạm này.',
   khong_duoc_xem: 'Tổ trưởng chỉ xem được ảnh, vì clip không làm mờ mặt người khác.',
+  khong_kem: 'Vi phạm ghi bằng tay nên không có clip.',
 }
 
-/** Một câu cho mọi loại vi phạm: "Thiếu mũ bảo hộ, áo phản quang"; loại không có món nào thì là tên loại: "Người lạ" */
-export const moTaViPham = (loai, monThieu) => (monThieu.length ? `Thiếu ${monThieu.map((k) => DO_BAO_HO[k] ?? k).join(', ')}` : LOAI_VI_PHAM[loai])
+/** Một câu cho mọi loại vi phạm: "Thiếu mũ bảo hộ, áo phản quang"; loại không có món nào thì là tên loại: "Người lạ", "Hút thuốc sai nơi quy định" */
+export const moTaViPham = (loai, monThieu, loaiGhiTay) => (
+  monThieu.length ? `Thiếu ${monThieu.map((k) => DO_BAO_HO[k] ?? k).join(', ')}` : LOAI_GHI_TAY[loaiGhiTay] ?? LOAI_VI_PHAM[loai])
 
 /** Tình trạng giám sát phòng lab (API hoặc sự kiện giam_sat_trang_thai) + tình trạng WebSocket -> [câu, tông] */
 export function trangThaiGiamSat(st, ws) {

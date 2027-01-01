@@ -13,7 +13,7 @@ import { VAI_TRO } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
 import { selectUser } from '../store/authSlice.js'
 
-const EMPTY = { username: '', full_name: '', vai_tro: 'nhan_su', team_id: '', telegram_chat_id: '' }
+const EMPTY = { username: '', full_name: '', vai_tro: 'nhan_su', team_id: '', zalo_chat_id: '' }
 
 /** Thêm / sửa tài khoản. initial = null: thêm; { id, ... }: sửa (không đổi tên đăng nhập). */
 function TaiKhoanModal({ initial, teams, onClose, onCreated }) {
@@ -21,7 +21,7 @@ function TaiKhoanModal({ initial, teams, onClose, onCreated }) {
   const isEdit = !!initial?.id
   const [form, setForm] = useState(() => (isEdit ? {
     username: initial.username, full_name: initial.full_name ?? '', vai_tro: initial.vai_tro,
-    team_id: initial.team_id ? String(initial.team_id) : '', telegram_chat_id: initial.telegram_chat_id ?? '',
+    team_id: initial.team_id ? String(initial.team_id) : '', zalo_chat_id: initial.zalo_chat_id ?? '',
   } : EMPTY))
   const [error, setError] = useState('')
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setError('') }
@@ -50,7 +50,7 @@ function TaiKhoanModal({ initial, teams, onClose, onCreated }) {
     if (laToTruong && !form.team_id) { setError('Tài khoản tổ trưởng phải gắn với một tổ.'); return }
     const body = {
       full_name: form.full_name.trim(), vai_tro: form.vai_tro, team_id: laToTruong ? Number(form.team_id) : null,
-      telegram_chat_id: form.telegram_chat_id.trim() || null,
+      zalo_chat_id: form.zalo_chat_id.trim() || null,
     }
     if (!isEdit) body.username = form.username.trim()
     save.mutate(body)
@@ -88,9 +88,9 @@ function TaiKhoanModal({ initial, teams, onClose, onCreated }) {
               </Form.Select>
             </Form.Group>
             <Form.Group className="col-12">
-              <Form.Label htmlFor="tk-tg">Telegram chat id (không bắt buộc)</Form.Label>
-              <Form.Control id="tk-tg" value={form.telegram_chat_id} onChange={set('telegram_chat_id')} maxLength={50}
-                inputMode="numeric" placeholder="Dùng để gửi cảnh báo sau này" />
+              <Form.Label htmlFor="tk-zalo">Zalo chat id (không bắt buộc)</Form.Label>
+              <Form.Control id="tk-zalo" value={form.zalo_chat_id} onChange={set('zalo_chat_id')} maxLength={50} autoComplete="off"
+                placeholder="Dùng để gửi thông báo sau này" />
             </Form.Group>
           </div>
           {!isEdit && (

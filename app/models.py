@@ -20,6 +20,9 @@ DA3 muc 5 (migration 0004b_cap_phat_bao_ho): cap_phat_bao_ho.
 
 DA5 (migration 0005_giam_sat): camera_giam_sat, su_kien_vi_pham. Anh, clip luu o paths.giam_sat (data/giam_sat, khong dua
 vao git), cot anh / clip la duong dan tuong doi.
+
+DA6 (migration 0006_xu_ly_vi_pham): bien_ban, thong_bao; su_kien_vi_pham them cot cho xac minh va ghi bang tay;
+users.telegram_chat_id doi ten thanh zalo_chat_id.
 """
 import re
 from datetime import date, datetime, time
@@ -37,8 +40,8 @@ NGHI_VIEC = "nghi_viec"
 
 class User(Base):
     """Tai khoan dang nhap. role: 1 trong 6 vai tro cua app/quyen.py (DA2); gia tri cu "admin" = quan_tri.
-    DA2 (0003_phan_quyen): team_id (to cua to truong; quyen to truong chi dua vao cot nay), telegram_chat_id (DA6),
-    doi_mat_khau_luc (lan gan nhat TU doi mat khau), phai_doi_mat_khau (mat khau do quan tri dat: tao tai khoan / dat
+    DA2 (0003_phan_quyen): team_id (to cua to truong; quyen to truong chi dua vao cot nay), zalo_chat_id (truoc DA6 ten la
+    telegram_chat_id), doi_mat_khau_luc (lan gan nhat TU doi mat khau), phai_doi_mat_khau (mat khau do quan tri dat: tao tai khoan / dat
     lai -> phai doi truoc khi dung tiep)."""
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -48,7 +51,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20))  # quan_tri / ban_chi_huy / giam_sat_an_toan / to_truong / nhan_su / bao_ve
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", name="fk_users_team_id"))
-    telegram_chat_id: Mapped[str | None] = mapped_column(String(50))
+    zalo_chat_id: Mapped[str | None] = mapped_column(String(50))
     doi_mat_khau_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
     phai_doi_mat_khau: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -399,15 +402,47 @@ class CameraGiamSat(Base):
         return nguon
 
 
+class BienBan(Base):
+    """DA6 buoc 3: bien ban nhac nho cho MOT nguoi, gom nhieu vi pham (su_kien_vi_pham.bien_ban_id). nhap: so, lan_thu, muc_xu_ly va
+    thong_tin con NULL; luc chot thi dat mot lan roi giu co dinh. Ban huy giu lai so, khong dung so do cho ban khac."""
+    __tablename__ = "bien_ban"
+    __table_args__ = (UniqueConstraint("so", name="uq_bien_ban_so"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    so: Mapped[str | None] = mapped_column(String(20))           # BB-2026-0001
+    worker_id: Mapped[int | None] = mapped_column(ForeignKey("workers.id", ondelete="SET NULL", name="fk_bien_ban_worker_id"),
+                                                  index=True)
+    vi_pham_luc: Mapped[datetime] = mapped_column(UTCDateTime)   # de dem lan tai pham trong vi_pham.cua_so_ngay ngay
+    lan_thu: Mapped[int | None] = mapped_column(Integer)
+    muc_xu_ly: Mapped[str | None] = mapped_column(String(20))    # nhac_nho / bao_to_truong / de_xuat_xu_ly
+    noi_dung: Mapped[str | None] = mapped_column(Text)
+    y_kien_nguoi_lao_dong: Mapped[str | None] = mapped_column(Text)
+    nguoi_chung_kien: Mapped[str | None] = mapped_column(String(200))
+    trang_thai: Mapped[str] = mapped_column(String(10), default="nhap", index=True)  # nhap / cho_ky / da_ky / huy
+    ly_do_huy: Mapped[str | None] = mapped_column(Text)
+    nguoi_lap: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_bien_ban_nguoi_lap"))
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    chot_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    ky_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    thong_tin: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))  # ma, ten, to, nha thau, cac vi pham luc chot
+    anh: Mapped[list] = mapped_column(JSON, default=list)        # anh chep sang thu muc bien ban, moi vi pham mot anh
+    pdf: Mapped[str | None] = mapped_column(String(255))
+    ban_ky: Mapped[str | None] = mapped_column(String(255))
+
+
 class SuKienViPham(Base):
     """DA5: 1 su kien vi pham (DE_TAI_DO_AN.md muc 6.7, 7). khoa: sinh luc mo su kien, de ghi lai sau loi CSDL khong tao trung.
-    nguoi_xac_minh, xac_minh_luc: DA6 dung. Xoa cong nhan: su kien con, worker_id va nguoi_ai_doan ve NULL."""
+    Xoa cong nhan: su kien con, worker_id va nguoi_ai_doan ve NULL.
+    DA6: nguoi xac minh (app/services/xu_ly_vi_pham.py). Khi trang_thai khac cho_xac_minh, giam sat khong ghi de worker_id, danh_tinh, diem,
+    nguoi_ai_doan va khong xoa dong (app/services/vi_pham.py). loai = ghi_tay: nguoi ghi, khong co camera."""
     __tablename__ = "su_kien_vi_pham"
     __table_args__ = (UniqueConstraint("khoa", name="uq_su_kien_vi_pham_khoa"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     khoa: Mapped[str] = mapped_column(String(32))
-    camera_id: Mapped[int] = mapped_column(ForeignKey("camera_giam_sat.id", name="fk_su_kien_vi_pham_camera_id"))
-    loai: Mapped[str] = mapped_column(String(20))       # thieu_bao_ho / nguoi_la; chua_cham_cong: loi nhac, KHONG phai vi pham
+    camera_id: Mapped[int | None] = mapped_column(ForeignKey("camera_giam_sat.id", name="fk_su_kien_vi_pham_camera_id"))
+    loai: Mapped[str] = mapped_column(String(20))       # thieu_bao_ho / nguoi_la / ghi_tay; chua_cham_cong: loi nhac, KHONG phai vi pham
+    loai_ghi_tay: Mapped[str | None] = mapped_column(String(20))  # xu_ly_vi_pham.LOAI_GHI_TAY
+    mo_ta: Mapped[str | None] = mapped_column(Text)
+    nguoi_ghi: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_su_kien_vi_pham_nguoi_ghi"))
     worker_id: Mapped[int | None] = mapped_column(ForeignKey("workers.id", ondelete="SET NULL",
                                                              name="fk_su_kien_vi_pham_worker_id"), index=True)
     danh_tinh: Mapped[str] = mapped_column(String(15))  # da_xac_dinh / chua_ro
@@ -422,12 +457,41 @@ class SuKienViPham(Base):
     trang_thai: Mapped[str] = mapped_column(String(20), default="cho_xac_minh", index=True)  # cho_xac_minh / dung / bao_nham
     nguoi_xac_minh: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_su_kien_vi_pham_nguoi_xac_minh"))
     xac_minh_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    ly_do_xac_minh: Mapped[str | None] = mapped_column(Text)  # ly do bao nham; dang cho_xac_minh ma co: ly do quan tri mo lai
+    bien_ban_id: Mapped[int | None] = mapped_column(ForeignKey("bien_ban.id", name="fk_su_kien_vi_pham_bien_ban_id"))
     chi_tiet: Mapped[dict] = mapped_column(JSON)
     tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
-    camera: Mapped[CameraGiamSat] = relationship()
+    camera: Mapped[CameraGiamSat | None] = relationship()
     worker: Mapped["Worker | None"] = relationship(foreign_keys=[worker_id])
     ai_doan: Mapped["Worker | None"] = relationship(foreign_keys=[nguoi_ai_doan])
+    nguoi_ghi_user: Mapped[User | None] = relationship(foreign_keys=[nguoi_ghi])
+    nguoi_xac_minh_user: Mapped[User | None] = relationship(foreign_keys=[nguoi_xac_minh])
+    bien_ban: Mapped[BienBan | None] = relationship()
+
+
+class ThongBao(Base):
+    """DA6 buoc 4: mot thong bao cho MOT nguoi nhan. kenh web: user_id, chua_doc / da_doc. kenh zalo: chat_id, la hang cho gui: cho_gui /
+    da_gui / loi. Xoa vi pham (su kien bi gop) thi thong bao cua no mat theo."""
+    __tablename__ = "thong_bao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kenh: Mapped[str] = mapped_column(String(5))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_thong_bao_user_id"), index=True)
+    chat_id: Mapped[str | None] = mapped_column(String(50))
+    loai: Mapped[str] = mapped_column(String(30))
+    tieu_de: Mapped[str] = mapped_column(String(200))
+    noi_dung: Mapped[str | None] = mapped_column(Text)
+    duong_dan: Mapped[str | None] = mapped_column(String(255))
+    su_kien_id: Mapped[int | None] = mapped_column(ForeignKey("su_kien_vi_pham.id", ondelete="CASCADE",
+                                                              name="fk_thong_bao_su_kien_id"))
+    bien_ban_id: Mapped[int | None] = mapped_column(ForeignKey("bien_ban.id", ondelete="CASCADE",
+                                                               name="fk_thong_bao_bien_ban_id"))
+    trang_thai: Mapped[str] = mapped_column(String(10), index=True)
+    so_lan_thu: Mapped[int] = mapped_column(Integer, default=0)
+    thu_lai_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    loi_cuoi: Mapped[str | None] = mapped_column(Text)
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    xong_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 # --- Bang chi co tren MariaDB (DA1, DE_TAI_DO_AN.md muc 7): vector mau de tim bang VECTOR INDEX ---

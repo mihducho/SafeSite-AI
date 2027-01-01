@@ -24,7 +24,7 @@ MAT_KHAU_TOI_THIEU = 8
 MAT_KHAU_TOI_DA = 128
 _KY_TU_MAT_KHAU = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # bo 0 O o 1 l I de doc / go khong nham
 _TEN_DANG_NHAP = re.compile(r"[A-Za-z0-9._-]{3,50}")
-_TELEGRAM = re.compile(r"-?\d{1,20}")
+_ZALO = re.compile(r"[A-Za-z0-9]{1,50}")
 
 # hanh dong (nhat_ky_he_thong.hanh_dong)
 TAO_TAI_KHOAN, SUA_TAI_KHOAN, DOI_VAI_TRO = "tao_tai_khoan", "sua_tai_khoan", "doi_vai_tro"
@@ -43,11 +43,14 @@ TEN_HANH_DONG = {
     "tai_tep_scan": "Tải tệp scan", "sua_ho_so_cong_nhan": "Sửa hồ sơ an toàn công nhân",
     # DA3 muc 5 (app/services/bao_ho.py)
     "them_cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "sua_cap_phat_bao_ho": "Sửa lần cấp phát đồ bảo hộ",
+    # DA6 (app/services/xu_ly_vi_pham.py)
+    "vi_pham_dung": "Xác nhận vi phạm đúng", "vi_pham_bao_nham": "Đánh dấu vi phạm báo nhầm", "vi_pham_sua_nguoi": "Sửa người vi phạm",
+    "vi_pham_mo_lai": "Mở lại vi phạm", "vi_pham_ghi_tay": "Ghi vi phạm bằng tay",
 }
 TEN_DOI_TUONG = {"users": "Tài khoản", "gates": "Cổng", "shifts": "Ca làm",
                  "nha_thau": "Nhà thầu", "loai_chung_chi": "Danh mục chứng chỉ", "chung_chi": "Chứng chỉ",
                  "kham_suc_khoe": "Khám sức khoẻ", "hop_dong": "Hợp đồng", "workers": "Công nhân",
-                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ"}
+                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "su_kien_vi_pham": "Vi phạm"}
 
 
 class TaiKhoanError(ValueError):
@@ -103,12 +106,12 @@ def _to_cho_vai_tro(db: Session, vt: str, team_id: int | None) -> int | None:
     return team_id
 
 
-def _telegram(chat_id: str | None) -> str | None:
+def _zalo(chat_id: str | None) -> str | None:
     chat_id = (chat_id or "").strip()
     if not chat_id:
         return None
-    if not _TELEGRAM.fullmatch(chat_id):
-        raise TaiKhoanError("Telegram chat id phải là một số (nhóm có dấu trừ ở đầu)")
+    if not _ZALO.fullmatch(chat_id):
+        raise TaiKhoanError("Zalo chat id chỉ gồm chữ không dấu và số, tối đa 50 ký tự")
     return chat_id
 
 
@@ -129,7 +132,7 @@ def _ten_hien_thi(u: User) -> str:
 
 # --- thao tac cua quan tri ---
 def tao_tai_khoan(db: Session, nguoi_lam: User, username: str, full_name: str, vt: str, team_id: int | None = None,
-                  telegram_chat_id: str | None = None, now: datetime | None = None) -> tuple[User, str]:
+                  zalo_chat_id: str | None = None, now: datetime | None = None) -> tuple[User, str]:
     """Tra ve (tai khoan, mat khau tam). Mat khau tam chi tra ve o day, khong luu ban ro."""
     username, full_name, now = (username or "").strip(), (full_name or "").strip(), now or utcnow()
     if not _TEN_DANG_NHAP.fullmatch(username):
@@ -141,7 +144,7 @@ def tao_tai_khoan(db: Session, nguoi_lam: User, username: str, full_name: str, v
     vt = _vai_tro_hop_le(vt)
     mk = mat_khau_tam()
     u = User(username=username, password_hash=hash_password(mk), full_name=full_name, role=vt, is_active=True,
-             team_id=_to_cho_vai_tro(db, vt, team_id), telegram_chat_id=_telegram(telegram_chat_id),
+             team_id=_to_cho_vai_tro(db, vt, team_id), zalo_chat_id=_zalo(zalo_chat_id),
              phai_doi_mat_khau=True)
     db.add(u)
     db.flush()
@@ -152,7 +155,8 @@ def tao_tai_khoan(db: Session, nguoi_lam: User, username: str, full_name: str, v
 
 
 def sua_tai_khoan(db: Session, nguoi_lam: User, u: User, data: dict, now: datetime | None = None) -> User:
-    """data: full_name, vai_tro, team_id, telegram_chat_id (chi cac khoa gui len). Doi vai tro ghi rieng doi_vai_tro."""
+    """data: full_name, vai_tro, team_id, zalo_chat_id (chi cac khoa gui len). Doi vai tro ghi rieng doi_vai_tro.
+    Nhat ky chi ghi co hay khong co Zalo chat id, khong ghi gia tri."""
     now = now or utcnow()
     vt_cu, vt_moi = vai_tro(u), _vai_tro_hop_le(data["vai_tro"]) if data.get("vai_tro") is not None else vai_tro(u)
     if "full_name" in data:
@@ -163,18 +167,19 @@ def sua_tai_khoan(db: Session, nguoi_lam: User, u: User, data: dict, now: dateti
         raise TaiKhoanError("Không hạ vai trò được: đây là tài khoản quản trị cuối cùng còn hoạt động")
     team_id = data.get("team_id", u.team_id) if vt_moi == TO_TRUONG else None
     team_id = _to_cho_vai_tro(db, vt_moi, team_id)
-    cu = {"full_name": u.full_name, "team": _ten_to(db, u.team_id), "telegram": u.telegram_chat_id}
+    zalo = _zalo(data["zalo_chat_id"]) if "zalo_chat_id" in data else u.zalo_chat_id
+    cu = {"full_name": u.full_name, "team": _ten_to(db, u.team_id), "zalo": "đã có" if u.zalo_chat_id else None}
     moi = {"full_name": (data["full_name"] or "").strip() if "full_name" in data else u.full_name,
            "team": _ten_to(db, team_id),
-           "telegram": _telegram(data["telegram_chat_id"]) if "telegram_chat_id" in data else u.telegram_chat_id}
+           "zalo": None if zalo is None else "đã có" if u.zalo_chat_id in (None, zalo) else "đổi sang mã khác"}
     if vt_moi != vt_cu:
         ghi_nhat_ky_he_thong(db, nguoi_lam, DOI_VAI_TRO, "users", u.id, cu=f"{u.username}: {ten_vai_tro(vt_cu)}",
                              moi=f"{u.username}: {ten_vai_tro(vt_moi)}", now=now)
-    c, m = mo_ta_thay_doi(cu, moi, {"full_name": "Họ tên", "team": "Tổ", "telegram": "Telegram chat id"})
+    c, m = mo_ta_thay_doi(cu, moi, {"full_name": "Họ tên", "team": "Tổ", "zalo": "Zalo chat id"})
     if c is not None:
         ghi_nhat_ky_he_thong(db, nguoi_lam, SUA_TAI_KHOAN, "users", u.id, cu=f"{u.username}: {c}", moi=f"{u.username}: {m}",
                              now=now)
-    u.full_name, u.role, u.team_id, u.telegram_chat_id = moi["full_name"], vt_moi, team_id, moi["telegram"]
+    u.full_name, u.role, u.team_id, u.zalo_chat_id = moi["full_name"], vt_moi, team_id, zalo
     db.commit()
     return u
 

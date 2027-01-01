@@ -1,13 +1,14 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm; vi phạm mới chỉ để xem, chưa xác minh được (DA6).
+DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay.
 
-Ba loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
+Bốn loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
 
 | `loai` | Là gì | Hiện ở đâu | Ảnh, clip, thông báo nổi |
 |---|---|---|---|
 | `thieu_bao_ho` | Vi phạm: thiếu mũ, áo | Trang Giám sát, Vi phạm, Tổng quan | Có |
 | `nguoi_la` | Vi phạm: khuôn mặt không khớp công nhân nào | Như trên | Có |
+| `ghi_tay` | Vi phạm do người ghi, camera không thấy (DA6) | Như trên | Ảnh nếu người ghi kèm; không có clip, không có thông báo nổi |
 | `chua_cham_cong` | **Không phải vi phạm**, chỉ là lời nhắc: công nhân có mặt mà chưa có giờ vào | Chỉ trang Việc cần xử lý | Không |
 
 ## Luồng xử lý
@@ -204,7 +205,7 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 - Lưu lúc mở, khi đổi danh tính hoặc món, và lúc đóng. Mỗi sự kiện có `khoa` ngẫu nhiên, nên ghi lại sau lỗi không tạo dòng trùng.
 - Thứ tự: lưu dòng sự kiện, ghi tệp qua tệp tạm, rồi mới lưu đường dẫn. `anh`, `clip` là đường dẫn tương đối, để trống khi tệp chưa ghi xong.
 - Tệp: `data/giam_sat/<YYYY-MM-DD>/<HHMMSS>_<12 ký tự đầu của khoa>.jpg` hoặc `.mp4`, không đưa lên git.
-- Sự kiện bị gộp: xoá dòng và tệp của sự kiện sau, ghi vào `chi_tiet.da_gop` của sự kiện được giữ.
+- Sự kiện bị gộp: xoá dòng và tệp của sự kiện sau, ghi vào `chi_tiet.da_gop` của sự kiện được giữ. Đã có người xác minh thì không xoá (mục "Xác minh và ghi vi phạm bằng tay").
 - `chi_tiet.moc_luc` là giờ thực của giây 0, dùng để đổi các mốc giây trong `chi_tiet` ra giờ.
 
 **Trang Giám sát (`/giam-sat`)**
@@ -219,14 +220,15 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 - Người lạ có ghi chú "Không có trong danh sách nhận diện. Có thể là công nhân chưa đăng ký khuôn mặt." Kết thúc vì `nhan_ra_cong_nhan` thì thay bằng "Nhận ra là công nhân đã đăng ký".
 - Vi phạm được nối lại khi trang đang mở: vẫn là một dòng, trở về "Đang diễn ra".
 - Không có ảnh hoặc clip thì trang nêu lý do: đã xoá theo thời hạn, đang ghi (sự kiện mới lưu dưới 2 phút), không ghi được, hoặc tổ trưởng không được xem clip.
-- "Chờ xác minh" chỉ để xem. Xác minh Đúng / Báo nhầm làm ở DA6.
+- Dòng đầu trang nói rõ có bao nhiêu báo nhầm trong danh sách, vì thẻ ở Tổng quan không đếm báo nhầm.
 
-**Thẻ "Vi phạm hôm nay" ở Tổng quan.** Số vi phạm bắt đầu trong hôm nay, gồm thiếu đồ và người lạ, không gồm chưa chấm công. Tự cập nhật khi có vi phạm mới, bấm vào mở trang Vi phạm. Chỉ hiện với người xem được vi phạm; tổ trưởng chỉ đếm tổ mình.
+**Thẻ "Vi phạm hôm nay" ở Tổng quan.** Số vi phạm bắt đầu trong hôm nay, gồm thiếu đồ, người lạ và ghi bằng tay; không gồm báo nhầm và chưa chấm công. Tự cập nhật khi có vi phạm mới, bấm vào mở trang Vi phạm. Chỉ hiện với người xem được vi phạm; tổ trưởng chỉ đếm tổ mình.
 
 **Thông báo tức thời.** Tin `vi_pham` gửi qua WebSocket sau khi đã lưu CSDL, nên bấm vào là xem được ngay:
 
 - Gửi khi mở, đổi danh tính, đóng, mở lại, thêm món, lặp, có ảnh, có clip, gộp. Nội dung chỉ có số vi phạm, loại vi phạm, loại thay đổi, mã và tên công nhân, món thiếu, giờ bắt đầu và kết thúc.
 - Tổ trưởng chỉ nhận tin của tổ mình, không nhận tin chưa rõ danh tính và người lạ.
+- Xác minh hoặc ghi bằng tay: tin `xac_minh`, `ghi_tay` chỉ có số vi phạm, để các trang đang mở tự làm mới.
 - Các trang quản lý hiện thông báo nổi, mỗi vi phạm một lần trong mỗi tab. Màn hình cổng không hiện, vì nhiều người nhìn thấy màn hình đó.
 - Tin gửi lỗi thì sự kiện vẫn được lưu và giám sát vẫn chạy.
 
@@ -257,6 +259,38 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 | Quản trị, ban chỉ huy, giám sát an toàn | Có | Có | Có |
 | Tổ trưởng | Không | Chỉ công nhân tổ mình, không có sự kiện chưa rõ danh tính và người lạ | Không, vì clip không làm mờ mặt |
 | Nhân sự, bảo vệ | Không | Không | Không |
+
+## Xác minh và ghi vi phạm bằng tay (`app/services/xu_ly_vi_pham.py`)
+
+DA6 bước 2, 31/12/2026. Cần quyền `vi_pham.xac_minh` (quản trị, giám sát an toàn). Mỗi thao tác trên một vi phạm ghi một dòng nhật ký hệ thống.
+
+| Thao tác | Từ trạng thái | Thành | Điều kiện |
+|---|---|---|---|
+| Đúng | Chờ xác minh | Đúng vi phạm | |
+| Báo nhầm | Chờ xác minh, Đúng vi phạm | Báo nhầm | Bắt buộc lý do |
+| Sửa người | Chờ xác minh, Đúng vi phạm | Đúng vi phạm, tính cho công nhân được chọn | Chỉ vi phạm thiếu đồ; giữ `nguoi_ai_doan` để đếm số lần nhận nhầm |
+| Mở lại | Đúng vi phạm, Báo nhầm | Chờ xác minh, tên về lại như camera nhận | Chỉ quản trị, bắt buộc lý do |
+
+- **Nhiều vi phạm một lần:** tối đa 50, làm được tất cả hoặc không làm gì. Trang Vi phạm chỉ cho chọn vi phạm đang chờ có trên trang đang xem.
+- **Hai người cùng xử lý:** người sau thấy câu báo ai đã xử lý, lúc nào, thành gì. Không ghi đè.
+- **Vi phạm nằm trong biên bản chưa huỷ:** không đổi được gì.
+- **Nút "Chờ xác minh (N)" và số trên menu** đếm mọi ngày, chỉ hiện với người xác minh được.
+
+**Đã xác minh thì giám sát không đổi lại** (`app/services/vi_pham.py`). Camera vẫn đang theo dõi người đó, nên sau khi xác minh vẫn có thể có thay đổi:
+
+- Người vi phạm, danh tính, điểm, người AI đoán: giữ nguyên. Giờ kết thúc, món thiếu, ảnh, clip: vẫn cập nhật.
+- Sự kiện bị gộp vào sự kiện khác của cùng người: dòng đã xác minh ở lại và được đóng ("Đã gộp vào vi phạm khác của cùng người"), kèm một bản giữ của ảnh và clip. Sự kiện kia vẫn là một dòng riêng, chờ xác minh như thường.
+
+**Ghi bằng tay** cho lỗi camera không thấy, ghi xong là đúng vi phạm:
+
+- Bảy loại, bắt buộc chọn công nhân. Chọn "Vi phạm khác" thì bắt buộc mô tả. Thời điểm không ở tương lai và trong `luu_anh_ngay` ngày gần đây.
+- Ảnh JPG hoặc PNG, không bắt buộc. Ảnh được lưu lại thành JPG, cạnh dài tối đa 1920, nên vị trí chụp và tên máy trong tệp gốc không còn. Ảnh để chung chỗ với ảnh của camera, hết hạn cũng bị xoá.
+- Bấm hai lần thì chỉ ghi một vi phạm.
+
+**Hạn chế:**
+
+- Tên in trên ảnh là tên camera nhận lúc chụp. Sửa người không viết lại tên đó; trang có ghi chú.
+- Vi phạm đã xác minh mà bị gộp trước khi ghi xong clip thì không có clip.
 
 ## Tham số (`configs/settings.yaml`, khối `giam_sat`)
 
@@ -548,4 +582,4 @@ Sau buổi này chủ dự án đóng DA5. Phần "thử thêm người khác" v
 
 ## Chưa làm
 
-Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); xác minh vi phạm, ghi vi phạm bằng tay, biên bản, thông báo Zalo (DA6); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); biên bản, thông báo trên web và Zalo (DA6 bước 3, 4); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

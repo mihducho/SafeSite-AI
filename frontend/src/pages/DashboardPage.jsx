@@ -86,7 +86,7 @@ function GateCard({ last, xemLuot = true }) {
 }
 
 /**
- * DA5: số vi phạm bắt đầu trong hôm nay (backend: tổ trưởng chỉ đếm tổ mình; không gồm có mặt nhưng chưa chấm công).
+ * DA5: số vi phạm bắt đầu trong hôm nay, không tính báo nhầm (backend: tổ trưởng chỉ đếm tổ mình; không gồm có mặt nhưng chưa chấm công).
  * Có tin vi phạm thì components/vipham/ThongBaoViPham.jsx làm mới mọi truy vấn ['vi-pham', ...], kể cả số này.
  */
 function ViPhamCard() {
@@ -96,10 +96,11 @@ function ViPhamCard() {
   const { data, isLoading } = useQuery({
     queryKey: ['vi-pham', query], queryFn: () => layDanhSachViPham(query), staleTime: 0, refetchInterval: 60_000,
   })
+  const so = data && data.tong - (data.so_bao_nham ?? 0)
   return (
     <Link to="/vi-pham" className="stat-link" aria-label="Mở trang Vi phạm">
-      <StatCard icon={TriangleAlert} tone={data?.tong ? 'bad' : 'ok'} label="Vi phạm hôm nay" value={data?.tong} loading={isLoading}
-        sub={data ? (!data.tong ? 'chưa có vi phạm nào' : laToTruong ? 'của công nhân trong tổ' : 'thiếu mũ, áo hoặc người lạ') : ''} />
+      <StatCard icon={TriangleAlert} tone={so ? 'bad' : 'ok'} label="Vi phạm hôm nay" value={so} loading={isLoading}
+        sub={data ? (!so ? 'chưa có vi phạm nào' : laToTruong ? 'của công nhân trong tổ' : 'thiếu mũ, áo hoặc người lạ, lỗi khác') : ''} />
     </Link>
   )
 }

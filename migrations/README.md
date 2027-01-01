@@ -22,6 +22,10 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
   - `0005_giam_sat` (DA5): bảng `camera_giam_sat` (cột cấu hình NULL = theo `.env` / `settings.yaml`) và `su_kien_vi_pham`
     (chỉ mục `bat_dau_luc`, `worker_id`, `trang_thai`; xoá công nhân thì sự kiện còn, `worker_id` về NULL). Không đụng bảng cũ,
     không chuyển dữ liệu. `downgrade` xoá hai bảng (sự kiện vi phạm mất: sao lưu trước), tệp trong `data/giam_sat/` còn nguyên.
+  - `0006_xu_ly_vi_pham` (DA6): bảng `bien_ban`, `thong_bao`; `su_kien_vi_pham` thêm `loai_ghi_tay`, `mo_ta`, `nguoi_ghi`,
+    `ly_do_xac_minh`, `bien_ban_id` và cho `camera_id` rỗng; `users.telegram_chat_id` đổi tên thành `zalo_chat_id`, giá trị giữ
+    nguyên. `downgrade` từ chối khi còn vi phạm ghi bằng tay hoặc biên bản, vì bản cũ không chứa được: khi đó quay lại bằng bản
+    sao lưu. Hạ cấp được thì vi phạm và kết quả xác minh còn, lý do xác minh mất.
 - Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".
@@ -103,4 +107,15 @@ không ghi trong `alembic.ini`.
 **Vì sao phải sao lưu:** MariaDB tự lưu (commit) từng lệnh đổi cấu trúc (`CREATE`, `ALTER`, `DROP`), không gói
 được cả migration vào một giao dịch. Migration hỏng giữa chừng sẽ để CSDL ở trạng thái nửa cũ nửa mới. Khi đó lấy
 lại từ bản sao lưu. `scripts\khoi_phuc_csdl.py` cố ý **không** cho ghi đè `safegate`; khôi phục CSDL thật phải làm
-tay bằng `mariadb.exe` sau khi đã kiểm tra bản sao lưu trên `test_khoi_phuc`.
+tay bằng `mariadb.exe` sau khi đã kiểm tra bản sao lưu trên `test_khoi_phuc`:
+
+```powershell
+# Tắt ứng dụng web trước. Lệnh thứ hai XOÁ CSDL thật rồi tạo lại trống: chỉ chạy khi chắc chắn có tệp sao lưu dùng được.
+$m = "C:\Program Files\MariaDB 12.2\bin\mariadb.exe"
+& $m -h 127.0.0.1 -P 3307 -u safegate -p -e "DROP DATABASE safegate; CREATE DATABASE safegate CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+& $m -h 127.0.0.1 -P 3307 -u safegate -p --default-character-set=utf8mb4 safegate -e "source backups/<tệp>.sql"
+.venv\Scripts\alembic.exe current          # phải ra đúng phiên bản lúc sao lưu
+```
+
+Đường dẫn sau `source` dùng dấu `/`. Phải xoá rồi tạo lại CSDL: nạp đè thì các bảng mới của migration hỏng vẫn còn, lần nâng cấp sau báo
+bảng đã tồn tại.
