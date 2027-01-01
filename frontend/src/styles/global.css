@@ -203,7 +203,7 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5px; }
 }
 .topbar__title { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .topbar__title b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topbar__crumb { font-size: 11.5px; color: var(--text-2); white-space: nowrap; }
+.topbar__crumb { font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar__right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .topbar__clock { font-size: 12px; color: var(--text-2); font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -230,6 +230,33 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5px; }
 .user-btn__text { flex-direction: column; align-items: flex-start; line-height: 1.2; text-align: left; }
 .user-btn__role { font-size: 11.5px; font-weight: 400; color: var(--text-2); }
 .user-btn__role:empty { display: none; }
+
+/* DA6: chuông thông báo */
+.chuong-nut {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+  background: none; border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--text-2);
+}
+.chuong-nut:hover, .show > .chuong-nut { background: var(--surface-soft); border-color: var(--border); color: var(--text); }
+.chuong-nut__so {
+  position: absolute; top: -3px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; line-height: 1; background: var(--bad-dot); color: #FFFFFF;
+}
+.dropdown-menu.chuong { width: 380px; padding: 0; }
+.chuong__dau { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--border); }
+.chuong__ds { max-height: min(480px, calc(100vh - var(--topbar-h) - 64px)); overflow-y: auto; }
+.dropdown-item.chuong__dong {
+  align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 0; border-bottom: 1px solid var(--line-subtle); white-space: normal;
+}
+.chuong__dong:last-child { border-bottom: none; }
+.chuong__dong > svg { margin-top: 3px; }
+.chuong__chu { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.chuong__ten { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13.5px; }
+.chuong__nd { font-size: 12.5px; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.chuong__luc { font-size: 12px; color: var(--text-2); }
+/* chưa đọc: chữ đậm và chấm xanh ở mép phải */
+.chuong__dong.moi .chuong__ten { font-weight: 600; }
+.chuong__dong.moi::after { content: ''; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--info-dot); flex-shrink: 0; }
+.chuong__them { width: 100%; min-height: 40px; }
 
 .content { padding: 16px 20px; flex: 1; }
 .page { max-width: 1680px; margin: 0 auto; }
@@ -908,6 +935,11 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
   .content { padding: 14px; }
   .topbar { padding: 0 14px; }
   .topbar__clock { display: none; }
+}
+@media (max-width: 575px) {
+  .topbar__right { gap: 8px; }
+  .user-btn > svg { display: none; }   /* nhường chỗ cho tên trang */
+  .dropdown-menu.chuong { position: fixed !important; inset: calc(var(--topbar-h) + 4px) 8px auto 8px !important; transform: none !important; width: auto; }
 }
 
 /* ─── Chấm công v2: phiên vào – ra, dòng mở rộng, modal ngày công, phép ─── */

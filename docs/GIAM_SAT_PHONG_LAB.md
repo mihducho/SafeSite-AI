@@ -1,14 +1,14 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay; từ bước 3 (02/01/2027) lập được biên bản nhắc nhở.
+DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay; từ bước 3 (02/01/2027) lập được biên bản nhắc nhở; từ bước 4 (02/01/2027) có chuông thông báo trên web và tin Zalo (mặc định tắt).
 
 Bốn loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
 
-| `loai` | Là gì | Hiện ở đâu | Ảnh, clip, thông báo nổi |
+| `loai` | Là gì | Hiện ở đâu | Ảnh, clip, thông báo |
 |---|---|---|---|
 | `thieu_bao_ho` | Vi phạm: thiếu mũ, áo | Trang Giám sát, Vi phạm, Tổng quan | Có |
 | `nguoi_la` | Vi phạm: khuôn mặt không khớp công nhân nào | Như trên | Có |
-| `ghi_tay` | Vi phạm do người ghi, camera không thấy (DA6) | Như trên | Ảnh nếu người ghi kèm; không có clip, không có thông báo nổi |
+| `ghi_tay` | Vi phạm do người ghi, camera không thấy (DA6) | Như trên | Ảnh nếu người ghi kèm; không có clip, không có thông báo |
 | `chua_cham_cong` | **Không phải vi phạm**, chỉ là lời nhắc: công nhân có mặt mà chưa có giờ vào | Chỉ trang Việc cần xử lý | Không |
 
 ## Luồng xử lý
@@ -224,11 +224,11 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 
 **Thẻ "Vi phạm hôm nay" ở Tổng quan.** Số vi phạm bắt đầu trong hôm nay, gồm thiếu đồ, người lạ và ghi bằng tay; không gồm báo nhầm và chưa chấm công. Tự cập nhật khi có vi phạm mới, bấm vào mở trang Vi phạm. Chỉ hiện với người xem được vi phạm; tổ trưởng chỉ đếm tổ mình.
 
-**Thông báo tức thời.** Tin `vi_pham` gửi qua WebSocket sau khi đã lưu CSDL, nên bấm vào là xem được ngay:
+**Thông báo tức thời.** Tin `vi_pham` gửi qua WebSocket sau khi đã lưu CSDL, nên bấm vào là xem được ngay. Chuông thông báo cũng tải lại khi có tin này (mục "Thông báo"):
 
 - Gửi khi mở, đổi danh tính, đóng, mở lại, thêm món, lặp, có ảnh, có clip, gộp. Nội dung chỉ có số vi phạm, loại vi phạm, loại thay đổi, mã và tên công nhân, món thiếu, giờ bắt đầu và kết thúc.
 - Tổ trưởng chỉ nhận tin của tổ mình, không nhận tin chưa rõ danh tính và người lạ.
-- Xác minh hoặc ghi bằng tay: tin `xac_minh`, `ghi_tay` chỉ có số vi phạm, để các trang đang mở tự làm mới.
+- Xác minh, ghi bằng tay, lập hay đổi biên bản: tin `xac_minh`, `ghi_tay`, `bien_ban` chỉ có số vi phạm, để các trang đang mở tự làm mới.
 - Các trang quản lý hiện thông báo nổi, mỗi vi phạm một lần trong mỗi tab. Màn hình cổng không hiện, vì nhiều người nhìn thấy màn hình đó.
 - Tin gửi lỗi thì sự kiện vẫn được lưu và giám sát vẫn chạy.
 
@@ -251,6 +251,7 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 - Xoá ảnh, clip của sự kiện bắt đầu quá `luu_anh_ngay` (90 ngày). Dòng sự kiện vẫn còn, đường dẫn về trống.
 - Xoá tệp minh chứng không còn sự kiện nào trỏ tới trong các thư mục ngày đã quá hạn, và tệp tạm ghi dở.
 - Chỉ xoá tệp nằm trong `data/giam_sat/`.
+- Xoá thông báo cũ hơn `luu_anh_ngay` ngày, cả trên web lẫn hàng chờ Zalo.
 
 **Ai xem được** (API: `docs/bao_cao/03_API_VA_GIAO_DIEN.md`, mục "Giám sát, vi phạm")
 
@@ -306,19 +307,72 @@ DA6 bước 3, 02/01/2027. Một biên bản gồm các vi phạm Đúng của *
 
 - **Đưa vào được:** vi phạm Đúng, đã rõ là ai, chưa nằm trong biên bản chưa huỷ; tối đa 50 một biên bản. Kiểm tra lại các điều này lúc chốt. Còn vi phạm đang diễn ra thì chưa cho chốt.
 - **Lần thứ** = 1 + số biên bản đã chốt của người đó có thời điểm vi phạm trong `vi_pham.cua_so_ngay` (30) ngày trước thời điểm vi phạm của biên bản này, tính cả hai đầu. Thời điểm vi phạm của biên bản là lúc bắt đầu của vi phạm mới nhất trong đó. Chín vi phạm trong một biên bản vẫn là một lần; bản nháp, bản huỷ không tính. Bản nháp tính lại mỗi lần xem, chốt rồi thì giữ cố định. Lập biên bản cho vi phạm cũ hơn một biên bản đã chốt thì biên bản đã chốt đó không được đếm.
-- **Mức xử lý:** lần 1 nhắc nhở; lần 2 báo tổ trưởng; từ lần 3 báo ban chỉ huy và đề xuất xử lý theo nội quy lao động. Đây là chữ in trong biên bản, ứng dụng chưa tự gửi tin cho ai.
+- **Mức xử lý:** lần 1 nhắc nhở; lần 2 báo tổ trưởng; từ lần 3 báo ban chỉ huy và đề xuất xử lý theo nội quy lao động. Đây là chữ in trong biên bản. Từ lần 2, lúc chốt ứng dụng báo luôn cho những người đó (mục "Thông báo").
 - **Số** `BB-<năm>-<4 chữ số>`, năm theo giờ Việt Nam, số sau bằng số lớn nhất của năm cộng 1, kể cả số đã huỷ. Khoá dòng, cấp số, lưu PDF nằm trong một giao dịch: ghi tệp lỗi thì bản nháp còn nguyên và chưa mất số. Hai người chốt cùng lúc thì mỗi người một số.
 - **Giữ như lúc chốt:** tên, tổ, nhà thầu, danh sách vi phạm được lưu lại trong biên bản; sau đó đổi tên hay chuyển tổ thì biên bản và PDF không đổi.
 - **Hai người cùng mở:** mỗi thao tác gửi kèm dấu của bản đang xem. Người khác vừa đổi thì báo để xem lại, không ghi đè.
 - **Ảnh:** chép sang thư mục biên bản nên vẫn còn khi ảnh gốc hết hạn. Ảnh đã xoá trước khi lập thì in "Không còn ảnh". Vi phạm đã sửa người: giữ nguyên ảnh, dưới ảnh in camera ban đầu nhận là ai, ai xác định lại, lúc nào.
 - **Tệp:** `data/bien_ban/<id biên bản>/` (`paths.bien_ban`), không đưa lên git. **`scripts/sao_luu_csdl.py` chỉ sao lưu CSDL, nên khi sao lưu phải chép thêm thư mục này.**
 - **PDF:** `reportlab` 4.5.1, font Be Vietnam Pro trong `assets/fonts/` (giấy phép OFL). Chữ được chuẩn hoá NFC trước khi in. Tên đơn vị và địa điểm: `vi_pham.don_vi`, `vi_pham.dia_diem`.
+- **Chủ dự án đã thử trên dữ liệu thật** (sau commit `f11d4dc`, 02/01/2027): lập, chốt, huỷ, lập lại, tải bản ký đều đúng.
 
 **Hạn chế:**
 
 - Font không có biểu tượng cảm xúc và ký hiệu "№": gõ vào thì bản in ra ô trống.
 - Tải nhầm bản đã ký thì không đổi lại được trong ứng dụng. Trước khi lưu, trang có hỏi lại kèm ảnh xem trước (tệp PDF thì chỉ hiện tên tệp).
 - Điện thoại không xem được PDF ngay trong trang, phải bấm mở riêng.
+
+## Thông báo: chuông trên web và Zalo (`app/services/thong_bao.py`, `app/zalo_service.py`)
+
+DA6 bước 4, 02/01/2027. Web là kênh chính. Zalo là kênh phụ, mặc định tắt. Mỗi dòng bảng `thong_bao` là một thông báo cho một người nhận.
+
+| Việc | Ai thấy trên chuông | Ai nhận tin Zalo (khi bật) |
+|---|---|---|
+| Camera phát hiện thiếu đồ bảo hộ, người lạ | Quản trị, giám sát an toàn | Các chat id trong `ZALO_CHAT_ID` |
+| Chốt biên bản lần 2 | Tổ trưởng của người đó | Tổ trưởng đó, nếu tài khoản có Zalo chat id |
+| Chốt biên bản từ lần 3 | Tổ trưởng của người đó và ban chỉ huy | Những người đó, nếu tài khoản có Zalo chat id |
+
+- **Không báo:** vi phạm ghi bằng tay, lời nhắc chưa chấm công, biên bản lần 1, vi phạm có từ trước bước này. Tài khoản bị khoá không nhận. Không có ai để báo thì vi phạm vẫn được lưu, biên bản vẫn chốt được.
+- **Mỗi vi phạm báo tối đa một lần cho mỗi người.** Nhiều người chung một chat id thì mỗi việc chỉ có một tin.
+- **Người chưa rõ tên và người lạ:** mỗi camera tối đa một thông báo trong `vi_pham.zalo.gian_cach_chua_ro_phut` (5) phút, tính từ thông báo trước, chung cho hai loại và cho cả web lẫn Zalo. Tính từ CSDL nên khởi động lại vẫn đúng. Vi phạm chưa được báo vì vậy, sau đó có tên thì báo một lần.
+- **Vi phạm bị gộp:** thông báo chuyển sang vi phạm được giữ. Vi phạm được giữ đã báo rồi thì bỏ thông báo thừa.
+- **Lưu cùng giao dịch với vi phạm** (`HangChoGhi._ghi`) nên ghi lại sau khi mất kết nối không tạo trùng. Lỗi ở phần thông báo không làm mất vi phạm; mất kết nối đúng lúc đó 3 lần liền thì lưu vi phạm không kèm thông báo. Thông báo biên bản lưu cùng giao dịch chốt.
+- **Chữ của vi phạm lấy từ CSDL lúc xem, lúc gửi**, nên theo tên hiện tại. Chữ của biên bản giữ như lúc chốt; huỷ sau khi đã báo thì chuông ghi thêm "Đã huỷ".
+
+**Chuông** chỉ hiện với quản trị, ban chỉ huy, giám sát an toàn, tổ trưởng; không hiện ở Màn hình cổng. Mỗi người chỉ xem và đánh dấu được thông báo của mình; tổ trưởng chỉ thấy thông báo về công nhân đang ở tổ mình. Mất WebSocket thì tự hỏi lại mỗi phút. Thông báo nổi vẫn như cũ.
+
+**Tin Zalo**
+
+- Vi phạm: số vi phạm, lỗi, tên hoặc "Chưa rõ danh tính", camera, giờ, ảnh đã làm mờ người khác. Biên bản: số, mã và tên, tổ, lần thứ, mức xử lý; không kèm ảnh, PDF. Cả hai có đường dẫn khi đặt địa chỉ web.
+- Một luồng riêng đọc hàng chờ trong CSDL, không giữ kết nối CSDL lúc chờ mạng, nên không làm chậm giám sát, cổng, web. Chờ `cho_anh_giay` (10) giây cho có ảnh; không có ảnh hoặc Zalo không nhận ảnh thì gửi chữ.
+- Ngay trước khi gửi, đọc lại CSDL: vi phạm đã Báo nhầm hoặc đã đóng vì gộp, biên bản đã huỷ thì bỏ tin.
+
+| Chưa gửi được vì | Làm gì |
+|---|---|
+| Mất mạng, máy chủ Zalo lỗi | Gửi lại sau 1, 5, 30, rồi 120 phút, tối đa `so_lan_thu` (5) lần |
+| Token sai, chat id sai, hết hạn mức tháng, Zalo từ chối nội dung | Không gửi lại |
+| Tin đã chờ quá 24 giờ | Không gửi nữa |
+
+**Bật Zalo:** đặt trong `.env` rồi khởi động lại ứng dụng, không sửa `settings.yaml`.
+
+| Biến | Ý nghĩa |
+|---|---|
+| `ZALO_ENABLED` | `1` bật, `0` tắt. Không đặt: theo `vi_pham.zalo.bat` (tắt) |
+| `ZALO_BOT_TOKEN` | Token của bot |
+| `ZALO_CHAT_ID` | Nơi nhận tin vi phạm, nhiều chat id thì cách nhau dấu phẩy. Lấy bằng `scripts\thu_zalo.py --lay-chat-id` |
+| `ZALO_DIA_CHI_WEB` | Tuỳ chọn: địa chỉ web mà điện thoại mở được, ví dụ `http://192.168.1.10:8000`. Không đặt: tin không có đường dẫn |
+
+- Tin biên bản gửi tới Zalo chat id điền ở trang Tài khoản của tổ trưởng, ban chỉ huy.
+- Lúc khởi động, log có một dòng cho biết Zalo đang bật hay tắt, và thiếu gì. Bật mà thiếu token thì web vẫn chạy, không tạo tin Zalo nào.
+- `.\web` chỉ nhận kết nối từ chính máy này. Muốn điện thoại cùng Wi-Fi mở được đường dẫn thì chạy `.\web --host 0.0.0.0` và cho phép Python qua tường lửa Windows (mạng riêng).
+
+**Xem tin chưa gửi được:** cột `trang_thai` của bảng `thong_bao`, dòng `kenh = 'zalo'`: `cho_gui`, `da_gui`, `loi` (lý do ở `loi_cuoi`), `bo` (không cần gửi nữa). `loi_cuoi` và log không có token, chat id.
+
+**Hạn chế:**
+
+- Mất mạng đúng lúc chờ Zalo trả lời, hoặc tắt máy giữa lúc gửi, thì một tin có thể tới hai lần.
+- Gói Zalo miễn phí có 3.000 tin mỗi tháng, mỗi người nhận tính một tin (`DE_TAI_DO_AN.md` mục 13). Hết hạn mức thì các tin sau bị lỗi, chuông trên web vẫn đủ.
+- Vi phạm đã xác minh Đúng trước khi kịp gửi thì tin Zalo vẫn được gửi.
 
 ## Tham số (`configs/settings.yaml`, khối `giam_sat`)
 
@@ -610,4 +664,4 @@ Sau buổi này chủ dự án đóng DA5. Phần "thử thêm người khác" v
 
 ## Chưa làm
 
-Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); thông báo trên web và Zalo (DA6 bước 4); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

@@ -13,6 +13,8 @@
   GIAM_SAT_ENABLED (tuy chon) 1 = chay giam sat trong ung dung web, 0 = tat; khong dat = theo giam_sat.bat
   ZALO_BOT_TOKEN   (tuy chon) token cua Zalo Bot, kenh phu bao vi pham (DA6). Khong in ra, khong ghi log
   ZALO_CHAT_ID     (tuy chon) chat id nhan tin Zalo, mot hoac nhieu, cach nhau dau phay. Khong in ra, khong ghi log
+  ZALO_ENABLED     (tuy chon) 1 = ung dung web gui tin Zalo, 0 = tat; khong dat = theo vi_pham.zalo.bat
+  ZALO_DIA_CHI_WEB (tuy chon) dia chi web ma dien thoai mo duoc, de tin Zalo co duong dan; khong dat = theo vi_pham.zalo.dia_chi_web
 """
 import secrets
 from dataclasses import dataclass, field
@@ -41,6 +43,8 @@ class AppConfig:
     secret_from_env: bool = True  # False: SECRET_KEY ngau nhien moi lan chay (khoi dong lai thi phai dang nhap lai)
     zalo_bot_token: str | None = field(default=None, repr=False)
     zalo_chat_id: tuple[str, ...] = field(default=(), repr=False)
+    zalo_enabled: bool | None = None      # None: theo vi_pham.zalo.bat trong settings.yaml
+    zalo_dia_chi_web: str | None = None   # None: theo vi_pham.zalo.dia_chi_web
 
 
 def normalize_database_url(url: str) -> str:
@@ -62,12 +66,17 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+def _bat_tat(env: Config, ten: str) -> bool | None:
+    """None = khong dat hoac de trong."""
+    v = env(ten, default="").strip().lower()
+    return v in ("1", "true", "yes", "on") if v else None
+
+
 def load_app_config(env_file: str | Path = ENV_FILE, settings_path: str | Path = DEFAULT_SETTINGS) -> AppConfig:
     env_file = Path(env_file)
     env = Config(env_file if env_file.exists() else None)
     secret = env("SECRET_KEY", default="")
     gate_source = env("GATE_SOURCE", default="").strip()
-    giam_sat = env("GIAM_SAT_ENABLED", default="").strip().lower()
     return AppConfig(
         settings=load_settings(settings_path),
         database_url=normalize_database_url(env("DATABASE_URL", default=DEFAULT_DATABASE_URL)),
@@ -78,10 +87,12 @@ def load_app_config(env_file: str | Path = ENV_FILE, settings_path: str | Path =
         gate_source=gate_source or None,
         gate_enabled=env("GATE_ENABLED", cast=str, default="1").strip().lower() not in ("0", "false", "no", "off"),
         giam_sat_source=env("GIAM_SAT_SOURCE", default="").strip() or None,
-        giam_sat_enabled=giam_sat in ("1", "true", "yes", "on") if giam_sat else None,
+        giam_sat_enabled=_bat_tat(env, "GIAM_SAT_ENABLED"),
         secret_from_env=bool(secret),
         zalo_bot_token=env("ZALO_BOT_TOKEN", default="").strip() or None,
         zalo_chat_id=tuple(dict.fromkeys(filter(None, map(str.strip, env("ZALO_CHAT_ID", default="").split(","))))),
+        zalo_enabled=_bat_tat(env, "ZALO_ENABLED"),
+        zalo_dia_chi_web=env("ZALO_DIA_CHI_WEB", default="").strip() or None,
     )
 
 

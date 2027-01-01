@@ -244,12 +244,12 @@ vi_pham:
   dia_diem: "Phòng lab"
   don_vi: "Ban chỉ huy công trường"
   # DA6: bao vi pham qua Zalo Bot, kenh phu (web la kenh chinh). ZALO_BOT_TOKEN, ZALO_CHAT_ID chi dat trong .env.
-  # Tham so cho DA6 buoc 4; ung dung chua gui tin nao, thu bang scripts\thu_zalo.py
+  # Trong .env con co ZALO_ENABLED va ZALO_DIA_CHI_WEB, dat thi dung thay cho bat va dia_chi_web duoi day. Thu gui: scripts\thu_zalo.py
   zalo:
     bat: false
     so_lan_thu: 5               # mat mang hoac may chu Zalo loi: thu toi da bay nhieu lan (1-20)
     cho_anh_giay: 10            # cho anh minh chung bay nhieu giay roi moi gui, khong co anh thi gui chu (0-120)
-    gian_cach_chua_ro_phut: 5   # nguoi chua ro ten, nguoi la: moi camera toi da mot thong bao trong bay nhieu phut (0-1440)
+    gian_cach_chua_ro_phut: 5   # nguoi chua ro ten, nguoi la: moi camera toi da mot thong bao trong bay nhieu phut, ca web va Zalo (0-1440)
     kem_anh: true
     dia_chi_web: null           # dia chi web ma dien thoai mo duoc, vd http://192.168.1.10:8000; null = tin khong co duong dan
 

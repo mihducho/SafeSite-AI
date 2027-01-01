@@ -171,6 +171,13 @@ export const chotBienBan = (id, phienBan) => client.post(`/bien-ban/${id}/chot`,
 export const taiBanKy = (id, formData) => client.post(`/bien-ban/${id}/ban-ky`, formData).then(data)
 export const huyBienBan = (id, phienBan, lyDo) => client.post(`/bien-ban/${id}/huy`, { phien_ban: phienBan, ly_do: lyDo }).then(data)
 
+// ─── THÔNG BÁO CỦA NGƯỜI ĐANG ĐĂNG NHẬP (DA6) ─────────────────────────────────
+/** soDong thông báo mới nhất -> { chua_doc, tong, ds: [{ id, loai: vi_pham | bien_ban, tieu_de, noi_dung, duong_dan, luc, da_doc, da_huy }] } */
+export const layThongBao = (soDong) => client.get('/thong-bao', { params: { so_dong: soDong } }).then(data)
+export const docThongBao = (id) => client.post(`/thong-bao/${id}/da-doc`).then(data)
+/** denId: thông báo mới nhất đang hiện. Thông báo đến sau đó vẫn là chưa đọc */
+export const docHetThongBao = (denId) => client.post('/thong-bao/da-doc-het', { den_id: denId }).then(data)
+
 // ─── TÀI KHOẢN, NHẬT KÝ HỆ THỐNG (chỉ quản trị) ───────────────────────────────
 export const layDanhSachTaiKhoan = () => client.get('/tai-khoan').then(data)
 /** { username, full_name, vai_tro, team_id?, zalo_chat_id? } -> { tai_khoan, mat_khau_tam } (mật khẩu tạm 1 lần) */

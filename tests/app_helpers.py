@@ -5,6 +5,9 @@ khong can mo hinh.
 Mac dinh CSDL SQLite trong bo nho. Chay toan bo test tren MySQL / MariaDB / PostgreSQL: dat bien moi truong
 TEST_DATABASE_URL tro toi 1 CSDL RIENG cho test (moi test XOA SACH cac bang), ten CSDL phai co chu "test", vd
   TEST_DATABASE_URL=mysql+pymysql://safegate:mat_khau@127.0.0.1:3307/safegate_test?charset=utf8mb4
+
+Test khong bao gio gui tin Zalo that, ke ca khi .env cua may co token va ZALO_ENABLED=1: tep nay tat Zalo bang bien moi truong (ghi de .env) va
+chan moi ket noi mang cua httpx. Test nao tao ung dung web deu import tep nay truoc.
 """
 import copy
 import os
@@ -16,10 +19,19 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 import cv2
+import httpx
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def _chan_mang(self, yeu_cau):
+    raise AssertionError("test goi mang that qua httpx")
+
+
+os.environ.update(ZALO_ENABLED="0", ZALO_BOT_TOKEN="", ZALO_CHAT_ID="", ZALO_DIA_CHI_WEB="")
+httpx.HTTPTransport.handle_request = _chan_mang  # TestClient khong dung lop nay
 
 from sqlalchemy import select
 from sqlalchemy.engine import make_url

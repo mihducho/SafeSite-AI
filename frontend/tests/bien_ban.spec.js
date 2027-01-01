@@ -281,6 +281,25 @@ test('Huỷ: bản nháp có sẵn thì mở để thêm, huỷ bắt buộc lý
   expect(errors, errors.join('\n')).toEqual([])
 })
 
+test('Huỷ bản nháp mà trang tải lại chậm: chữ trong hộp giữ nguyên tới lúc đóng', async ({ page }) => {
+  await dangNhap(page, 'giamsat')
+  const [w] = await congNhan(page)
+  await boNhapCu(page, w)
+  const d = await lapNhap(page, await ghi(page, w, 1, 4))
+  await page.goto(`/vi-pham/bien-ban/${d.id}`)
+  await nut(page, 'Huỷ bản nháp').click()
+  await hop(page).locator('textarea').fill('Chọn nhầm vi phạm')
+  let tha
+  const choTha = new Promise((r) => { tha = r })
+  await page.route(`**/api/bien-ban/${d.id}`, async (r) => { await choTha; await r.continue() })   // giữ lần tải lại sau khi huỷ
+  await hop(page).getByRole('button', { name: 'Huỷ bản nháp' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Đã huỷ')
+  await expect(hop(page)).toContainText(/Huỷ bản nháp này\?\s*Các vi phạm trong này lập được biên bản khác\./)
+  await sach(page, 'hộp đang chờ đóng')
+  tha()
+  await expect(page.locator('.modal')).toHaveCount(0)
+})
+
 test('Hai người cùng mở một bản nháp: phần đang gõ không mất, không ghi đè, người kia chốt thì hết sửa', async ({ page, browser }) => {
   await dangNhap(page, 'giamsat')
   const [w] = await congNhan(page)

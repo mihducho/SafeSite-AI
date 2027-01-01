@@ -474,16 +474,16 @@ class SuKienViPham(Base):
 
 
 class ThongBao(Base):
-    """DA6 buoc 4: mot thong bao cho MOT nguoi nhan. kenh web: user_id, chua_doc / da_doc. kenh zalo: chat_id, la hang cho gui: cho_gui /
-    da_gui / loi. Xoa vi pham (su kien bi gop) thi thong bao cua no mat theo."""
+    """DA6 buoc 4 (app/services/thong_bao.py): mot thong bao cho MOT nguoi nhan. kenh web: user_id, chua_doc / da_doc. kenh zalo: chat_id, la
+    hang cho gui: cho_gui / da_gui / loi. Ca hai kenh: bo = khong hien, khong gui nua."""
     __tablename__ = "thong_bao"
     id: Mapped[int] = mapped_column(primary_key=True)
     kenh: Mapped[str] = mapped_column(String(5))
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_thong_bao_user_id"), index=True)
     chat_id: Mapped[str | None] = mapped_column(String(50))
-    loai: Mapped[str] = mapped_column(String(30))
+    loai: Mapped[str] = mapped_column(String(30))  # vi_pham / chua_ro (luc bao chua ro ten) / bien_ban
     tieu_de: Mapped[str] = mapped_column(String(200))
-    noi_dung: Mapped[str | None] = mapped_column(Text)
+    noi_dung: Mapped[str | None] = mapped_column(Text)  # vi pham: NULL, chu lay tu su kien luc doc
     duong_dan: Mapped[str | None] = mapped_column(String(255))
     su_kien_id: Mapped[int | None] = mapped_column(ForeignKey("su_kien_vi_pham.id", ondelete="CASCADE",
                                                               name="fk_thong_bao_su_kien_id"))
@@ -491,10 +491,13 @@ class ThongBao(Base):
                                                                name="fk_thong_bao_bien_ban_id"))
     trang_thai: Mapped[str] = mapped_column(String(10), index=True)
     so_lan_thu: Mapped[int] = mapped_column(Integer, default=0)
-    thu_lai_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    thu_lai_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # zalo: tu luc nay moi gui
     loi_cuoi: Mapped[str | None] = mapped_column(Text)
     tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    xong_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    xong_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)  # da doc, da gui, hoac thoi khong gui nua
+
+    su_kien: Mapped[SuKienViPham | None] = relationship()
+    bien_ban: Mapped[BienBan | None] = relationship()
 
 
 # --- Bang chi co tren MariaDB (DA1, DE_TAI_DO_AN.md muc 7): vector mau de tim bang VECTOR INDEX ---

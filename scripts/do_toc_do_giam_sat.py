@@ -366,6 +366,7 @@ def cau_hinh_tam(tam: Path, nguon_cong: str, nguon_giam_sat: str):
     cfg.database_url, cfg.secret_key = "sqlite:///" + (tam / TEN_CSDL).as_posix(), secrets.token_urlsafe(32)
     cfg.settings["paths"].update({k: tam / k for k in ("check_images", "face_samples", "giam_sat", "ho_so")})
     cfg.gate_source, cfg.giam_sat_source, cfg.gate_enabled, cfg.giam_sat_enabled = nguon_cong, nguon_giam_sat, True, True
+    cfg.zalo_enabled = False  # vi pham trong video do khong duoc gui toi Zalo that
     return cfg
 
 

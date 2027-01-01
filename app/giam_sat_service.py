@@ -203,10 +203,10 @@ class CoMat:
 
 class GiamSatService:
     def __init__(self, cfg: AppConfig, db: Database, nhan_dien: NhanDien, thu_muc: str | Path, cong=None, models_factory=None,
-                 reader_factory=None, events=None):
-        """cong: GateService (chi doc trang thai va nguon hinh). events: Broadcaster nhan thong bao vi pham."""
+                 reader_factory=None, events=None, thong_bao=None):
+        """cong: GateService (chi doc trang thai va nguon hinh). events: Broadcaster nhan tin "vi_pham". thong_bao: thong_bao.BaoViPham."""
         self.cfg, self.settings, self.db, self.nhan_dien, self.thu_muc, self.cong = cfg, cfg.settings, db, nhan_dien, Path(thu_muc), cong
-        self.events = events
+        self.events, self.thong_bao = events, thong_bao
         self._models_factory = models_factory or nap_mo_hinh
         self._reader_factory = reader_factory or (lambda nguon, cam_cfg: CameraReader(nguon, cam_cfg))
         self.tz = mui_gio(self.settings["attendance"])
@@ -307,7 +307,7 @@ class GiamSatService:
     def _chay(self) -> None:
         self._t0 = time.monotonic()
         self._so_khop = SoKhop(self.db, self.nhan_dien)
-        self._hang = HangChoGhi(self.db, self._da_luu, khi_doi=self._bao_vi_pham).start()
+        self._hang = HangChoGhi(self.db, self._da_luu, khi_doi=self._bao_vi_pham, thong_bao=self.thong_bao).start()
         self._cho_cong()
         try:
             while not self._dung.is_set():

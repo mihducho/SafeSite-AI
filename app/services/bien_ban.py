@@ -8,6 +8,8 @@
 Lan thu = 1 + so bien ban da chot (cho_ky, da_ky) cua nguoi do co vi_pham_luc trong cua_so_ngay ngay truoc vi_pham_luc cua bien ban nay, tinh ca
 hai dau. vi_pham_luc = luc bat dau cua vi pham moi nhat trong bien ban. Ban nhap tinh lai moi lan xem, luc chot thi giu co dinh.
 
+Chot lan 2 tro di thi bao to truong, ban chi huy (thong_bao.bao_bien_ban), trong cung giao dich.
+
 Khoa dong theo thu tu bien ban, vi pham (theo id), cong nhan. xac_minh va luong ghi cua giam sat cung khoa vi pham truoc, cong nhan sau.
 Lenh dau tien cua giao dich luon la lenh khoa (xem xu_ly_vi_pham.xac_minh). Tep ghi truoc roi moi commit, moi tep mot ten moi: ghi PDF loi thi
 ban nhap con nguyen va chua mat so nao.
@@ -35,6 +37,7 @@ from app.services.bien_ban_pdf import ve
 from app.services.cham_cong import khoang_ngay
 from app.services.ho_so import kiem_tra_tep
 from app.services.tai_khoan import ghi_nhat_ky_he_thong
+from app.services.thong_bao import bao_bien_ban
 from app.services.vi_pham import tep_trong
 from app.services.xu_ly_vi_pham import (DUNG, GHI_TAY, TOI_DA_MOT_LAN, VuaDoiError, XuLyViPhamError, ai_nhan_ra, da_sua_nguoi, ten_nguoi_dung,
                                         trong_bien_ban)
@@ -66,6 +69,7 @@ class CaiDat:
     thu_muc: Path       # paths.bien_ban
     thu_muc_anh: Path   # paths.giam_sat
     tz: tzinfo
+    zalo: bool = False  # Zalo dang bat: chot thi tao ca tin Zalo
 
 
 # ---------- lan thu ----------
@@ -397,6 +401,7 @@ def chot(db: Session, user: User, bien_ban_id: int, dang_thay: str, cd: CaiDat, 
             log.exception("Bien ban %d: khong tao duoc PDF", b.id)
             raise XuLyViPhamError("Chưa tạo được tệp PDF nên chưa chốt, chưa cấp số. Bản nháp vẫn còn nguyên, hãy thử lại.") from e
         _nhat_ky(db, user, "chot", b, now, f"{b.so}: {_nguoi(tt)}, vi phạm {_so(ds)}, lần thứ {b.lan_thu}, {MUC_XU_LY[b.muc_xu_ly]}", "Bản nháp")
+        bao_bien_ban(db, b, tt, MUC_XU_LY[b.muc_xu_ly], cd.zalo, now)
         db.commit()
     return b
 

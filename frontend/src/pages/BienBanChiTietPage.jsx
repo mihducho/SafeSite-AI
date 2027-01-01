@@ -233,9 +233,9 @@ function ChiTiet({ id }) {
           message={<>{hoi.url && <img className="bb-xem-truoc" src={hoi.url} alt="Bản đã ký vừa chọn" />}<span className="vp-chu">Tệp: {hoi.tep.name}</span>
             <br />Hãy chắc là đúng tệp và đủ chữ ký. Lưu xong thì không đổi tệp, không huỷ biên bản được nữa.</>} />
       )}
-      {hoi === 'huy' && (
-        <ReasonModal title={nhap ? 'Huỷ bản nháp này?' : `Huỷ biên bản ${b.so}?`} message={`${nhap ? '' : `Số ${b.so} không dùng lại. `}Các vi phạm trong này lập được biên bản khác.`}
-          placeholder="vd Chọn nhầm vi phạm" variant="danger" confirmLabel={nhap ? 'Huỷ bản nháp' : 'Huỷ biên bản'} cancelLabel="Đóng" onClose={() => setHoi(null)}
+      {hoi === 'huy' && (   // chữ theo số biên bản, không theo trạng thái: huỷ xong, hộp còn mở chờ tải lại thì chữ không đổi
+        <ReasonModal title={b.so ? `Huỷ biên bản ${b.so}?` : 'Huỷ bản nháp này?'} message={`${b.so ? `Số ${b.so} không dùng lại. ` : ''}Các vi phạm trong này lập được biên bản khác.`}
+          placeholder="vd Chọn nhầm vi phạm" variant="danger" confirmLabel={b.so ? 'Huỷ biên bản' : 'Huỷ bản nháp'} cancelLabel="Đóng" onClose={() => setHoi(null)}
           onConfirm={(lyDo) => gui.mutateAsync({ viec: () => huyBienBan(id, b.phien_ban, lyDo), xong: () => (nhap ? 'Đã huỷ bản nháp' : 'Đã huỷ biên bản') })} />
       )}
     </div>

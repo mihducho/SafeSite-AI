@@ -10,7 +10,7 @@ dang mo (app/ket_noi.py) -> tac vu nen danh dau "thieu gio ra"
 (luc khoi dong roi moi attendance.quet_thieu_gio_ra_phut phut). Tat ung dung: dung vong lap cong va camera.
 create_app(start_gate=False): khong bat cong (test, hoac GATE_ENABLED=0 trong .env).
 Giam sat phong lab (app/giam_sat_service.py) mac dinh tat. Du giam sat bat hay tat, luc khoi dong va moi ngay mot lan ung dung xoa anh, clip vi
-pham qua giam_sat.luu_anh_ngay ngay.
+pham va thong bao qua giam_sat.luu_anh_ngay ngay. Gui tin Zalo (app/zalo_service.py) cung mac dinh tat.
 """
 import asyncio
 import logging
@@ -37,7 +37,7 @@ from app.giam_sat_service import GiamSatService
 from app.ket_noi import SoKetNoi
 from app.models import User
 from app.phien_ban_csdl import kiem_tra_phien_ban
-from app.routers import api, bien_ban, frontend, giam_sat, ho_so, pages, stream, ws
+from app.routers import api, bien_ban, frontend, giam_sat, ho_so, pages, stream, thong_bao, ws
 from app.services.bien_ban import CaiDat as CaiDatBienBan
 from app.services.cham_cong import ChamCongError, danh_dau_thieu_gio_ra, mui_gio, ngay_cong
 from app.services.cong_nhan import CongNhanError
@@ -45,8 +45,10 @@ from app.services.dang_ky_mat import DangKyMat, DangKyMatError
 from app.services.ho_so import HoSoError
 from app.services.tai_khoan import TaiKhoanError
 from app.services.nhan_dien import NhanDien
+from app.services.thong_bao import BaoViPham, don_thong_bao
 from app.services.vi_pham import don_minh_chung, dong_su_kien_do_dang
 from app.services.xu_ly_vi_pham import VuaDoiError, XuLyViPhamError
+from app.zalo_service import ZaloService
 from src.config import project_path
 
 log = logging.getLogger("uvicorn.error")  # in cung cho voi thong bao cua uvicorn
@@ -92,8 +94,8 @@ def install_exit_hook(loop: asyncio.AbstractEventLoop, on_exit):
 
 
 def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, face_models=None, gate_models=None,
-               reader_factory=None, start_giam_sat: bool | None = None, giam_sat_models=None, giam_sat_reader=None) -> FastAPI:
-    """face_models / gate_models / reader_factory / giam_sat_*: thay mo hinh va camera bang bo gia khi test."""
+               reader_factory=None, start_giam_sat: bool | None = None, giam_sat_models=None, giam_sat_reader=None, zalo_transport=None) -> FastAPI:
+    """face_models / gate_models / reader_factory / giam_sat_* / zalo_transport: thay mo hinh, camera, mang bang bo gia khi test."""
     cfg = cfg or load_app_config()
     settings = cfg.settings
     db = Database(cfg.database_url)
@@ -104,7 +106,9 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     gate = GateService(cfg, db, nhan_dien, events, settings["paths"]["check_images"], gate_models, reader_factory)
     run_gate = cfg.gate_enabled if start_gate is None else start_gate
     thu_muc_giam_sat = Path(settings["paths"].get("giam_sat") or project_path("data/giam_sat"))
-    dich_vu_giam_sat = GiamSatService(cfg, db, nhan_dien, thu_muc_giam_sat, gate, giam_sat_models, giam_sat_reader, events)
+    zalo, st_zalo = ZaloService(cfg, db, thu_muc_giam_sat, zalo_transport), settings["vi_pham"]["zalo"]
+    dich_vu_giam_sat = GiamSatService(cfg, db, nhan_dien, thu_muc_giam_sat, gate, giam_sat_models, giam_sat_reader, events,
+                                      BaoViPham(st_zalo["gian_cach_chua_ro_phut"], zalo.chat_id_vi_pham, st_zalo["cho_anh_giay"]))
     ket_noi = SoKetNoi(db)
     run_giam_sat = dich_vu_giam_sat.bat if start_giam_sat is None else start_giam_sat
 
@@ -130,14 +134,19 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
         return ngay_cong(utcnow(), mui_gio(settings["attendance"]))
 
     async def don_vi_pham(tam_truoc=None):
-        """Xoa anh, clip vi pham qua han luu va tep tam ghi do (docs/GIAM_SAT_PHONG_LAB.md)."""
+        """Xoa anh, clip vi pham qua han luu, tep tam ghi do va thong bao cu (docs/GIAM_SAT_PHONG_LAB.md)."""
+        luu_ngay = settings["giam_sat"]["luu_anh_ngay"]
         try:
-            dem = await run_in_threadpool(don_minh_chung, db, thu_muc_giam_sat, settings["giam_sat"]["luu_anh_ngay"],
-                                          mui_gio(settings["attendance"]), None, tam_truoc)
+            dem = await run_in_threadpool(don_minh_chung, db, thu_muc_giam_sat, luu_ngay, mui_gio(settings["attendance"]), None, tam_truoc)
             if any(dem.values()):
                 log.info("SafeGate: don minh chung vi pham: %s", dem)
         except Exception:
             log.exception("SafeGate: loi khi don minh chung vi pham")
+        try:
+            if n := await run_in_threadpool(don_thong_bao, db, luu_ngay):
+                log.info("SafeGate: xoa %d thong bao cu", n)
+        except Exception:
+            log.exception("SafeGate: loi khi xoa thong bao cu")
 
     async def don_hang_ngay(ngay):
         while True:
@@ -172,6 +181,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
         if n:
             log.warning("SafeGate: dong %d su kien vi pham con mo do lan truoc tat dot ngot", n)
         await don_vi_pham(utcnow())
+        await run_in_threadpool(zalo.start)
         if run_gate:
             gate.start()
         if run_giam_sat:
@@ -181,6 +191,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
 
         def on_exit():  # Ctrl+C: dung cong + camera ngay, ket thuc luong hinh va WebSocket de uvicorn tat duoc
             app.state.shutting_down.set()
+            zalo.stop(0)
             threading.Thread(target=gate.stop, name="gate-stop", daemon=True).start()
             threading.Thread(target=dich_vu_giam_sat.stop, name="giam-sat-stop", daemon=True).start()
         restore = install_exit_hook(asyncio.get_running_loop(), on_exit)
@@ -192,6 +203,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
                 v.cancel()
             await run_in_threadpool(gate.stop)
             await run_in_threadpool(dich_vu_giam_sat.stop)
+            await run_in_threadpool(zalo.stop)
 
     app = FastAPI(title="SafeGate API", version="F2", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None,
                   description="Chấm công bằng khuôn mặt + kiểm tra bảo hộ tại cổng. Đăng nhập ở /login trước khi thử.")
@@ -204,7 +216,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     app.state.bien_ban = CaiDatBienBan(don_vi=settings["vi_pham"]["don_vi"], dia_diem=settings["vi_pham"]["dia_diem"],
                                        cua_so_ngay=settings["vi_pham"]["cua_so_ngay"], luu_anh_ngay=settings["giam_sat"]["luu_anh_ngay"],
                                        thu_muc=Path(settings["paths"].get("bien_ban") or project_path("data/bien_ban")),
-                                       thu_muc_anh=thu_muc_giam_sat, tz=mui_gio(settings["attendance"]))
+                                       thu_muc_anh=thu_muc_giam_sat, tz=mui_gio(settings["attendance"]), zalo=zalo.bat)
     app.state.shutting_down = asyncio.Event()  # dat khi Ctrl+C: luong hinh, WebSocket tu ket thuc
 
     @app.exception_handler(LoginRequired)
@@ -227,8 +239,8 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _conflict(request: Request, exc: IntegrityError):
         return JSONResponse({"detail": "Dữ liệu bị trùng hoặc tham chiếu không hợp lệ"}, status_code=409)
 
-    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, bien_ban.router, ws.router, stream.router,
-              stream.giam_sat_router):
+    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, bien_ban.router, thong_bao.router, ws.router,
+              stream.router, stream.giam_sat_router):
         app.include_router(r)
     # Bootstrap, CSS, JavaScript cua giao dien cu: phuc vu tu may (khong CDN), khong can dang nhap (trang /cu/login dung)
     app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")

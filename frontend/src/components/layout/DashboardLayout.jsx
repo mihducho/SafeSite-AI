@@ -12,6 +12,7 @@ import { layViecCanXuLy } from '../../api/endpoints.js'
 import { dangXuatMoiTab } from '../../lib/phien.js'
 import { Q, QUYEN_TRANG, coQuyen } from '../../lib/quyen.js'
 import DoiMatKhauModal from '../common/DoiMatKhauModal.jsx'
+import ChuongThongBao from '../vipham/ChuongThongBao.jsx'
 import ThongBaoViPham from '../vipham/ThongBaoViPham.jsx'
 import { useSoChoXacMinh } from '../../hooks/useSoChoXacMinh.js'
 import { useWebConfig } from '../../hooks/useWebConfig.js'
@@ -179,6 +180,7 @@ export default function DashboardLayout() {
           <div className="topbar__right">
             <GatePill />
             <TopClock />
+            {coQuyen(user, Q.VI_PHAM_XEM) && <ChuongThongBao />}
             <Dropdown align="end">
               <Dropdown.Toggle as={UserToggle} user={user} />
               <Dropdown.Menu>
