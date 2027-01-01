@@ -158,6 +158,13 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
     if any(isinstance(v, bool) or not isinstance(v, int) for v in (can, xet)) or not 1 <= can <= xet:
         raise ValueError(f"Cấu hình sai ({path}): giam_sat.so_khung_mat_toi_thieu = {can!r}, giam_sat.so_khung_mat_xet = {xet!r}. "
                          "Giá trị hợp lệ: số nguyên từ 1, so_khung_mat_xet không nhỏ hơn so_khung_mat_toi_thieu")
+    so_ngay = settings["vi_pham"]["cua_so_ngay"]
+    if isinstance(so_ngay, bool) or not isinstance(so_ngay, int) or not 1 <= so_ngay <= 3650:
+        raise ValueError(f"Cấu hình sai ({path}): vi_pham.cua_so_ngay = {so_ngay!r}. Giá trị hợp lệ: số nguyên từ 1 đến 3650")
+    for khoa in ("don_vi", "dia_diem"):  # in tren bien ban
+        v = settings["vi_pham"][khoa]
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError(f"Cấu hình sai ({path}): vi_pham.{khoa} = {v!r}. Giá trị hợp lệ: một dòng chữ, được in trên biên bản")
     zalo = settings["vi_pham"]["zalo"]
     for khoa, kieu, thap, cao in (("so_lan_thu", int, 1, 20), ("cho_anh_giay", (int, float), 0, 120),
                                   ("gian_cach_chua_ro_phut", (int, float), 0, 1440)):

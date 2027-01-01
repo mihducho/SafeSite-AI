@@ -24,7 +24,8 @@ from app.quyen import GIAM_SAT_XEM, VI_PHAM_XAC_MINH, VI_PHAM_XEM, la_quan_tri, 
 from app.routers.api import _iso, _state, _tz
 from app.services import cham_cong, xu_ly_vi_pham
 from app.services.vi_pham import CHO_XAC_MINH, TAT_DOT_NGOT, tep_trong
-from app.services.xu_ly_vi_pham import BAO_NHAM, GHI_TAY, LOAI_GHI_TAY, MO_LAI, TOI_DA_MOT_LAN, da_sua_nguoi, hanh_dong_duoc, ten_nguoi_dung
+from app.services.xu_ly_vi_pham import (BAO_NHAM, GHI_TAY, LOAI_GHI_TAY, MO_LAI, TOI_DA_MOT_LAN, da_sua_nguoi, hanh_dong_duoc, ten_nguoi_dung,
+                                        trong_bien_ban)
 from src.giam_sat.su_kien import CHUA_CHAM_CONG
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
@@ -78,6 +79,7 @@ def su_kien_json(e: SuKienViPham, tz, user: User, luu_ngay: int) -> dict:
             "loai_ghi_tay": e.loai_ghi_tay, "mo_ta": e.mo_ta, "nguoi_ghi": ten_nguoi_dung(e.nguoi_ghi_user),
             "ghi_luc": _iso(e.tao_luc, tz) if e.loai == GHI_TAY else None, "nguoi_xac_minh": ten_nguoi_dung(e.nguoi_xac_minh_user),
             "xac_minh_luc": _iso(e.xac_minh_luc, tz), "ly_do_xac_minh": e.ly_do_xac_minh, "da_sua_nguoi": da_sua_nguoi(e),
+            "bien_ban": {"id": e.bien_ban.id, "so": e.bien_ban.so, "trang_thai": e.bien_ban.trang_thai} if trong_bien_ban(e) else None,
             "hanh_dong": hanh_dong_duoc(e, user)}
 
 

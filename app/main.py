@@ -37,7 +37,8 @@ from app.giam_sat_service import GiamSatService
 from app.ket_noi import SoKetNoi
 from app.models import User
 from app.phien_ban_csdl import kiem_tra_phien_ban
-from app.routers import api, frontend, giam_sat, ho_so, pages, stream, ws
+from app.routers import api, bien_ban, frontend, giam_sat, ho_so, pages, stream, ws
+from app.services.bien_ban import CaiDat as CaiDatBienBan
 from app.services.cham_cong import ChamCongError, danh_dau_thieu_gio_ra, mui_gio, ngay_cong
 from app.services.cong_nhan import CongNhanError
 from app.services.dang_ky_mat import DangKyMat, DangKyMatError
@@ -200,6 +201,10 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     app.state.nhan_dien, app.state.dang_ky, app.state.events, app.state.gate = nhan_dien, dang_ky, events, gate
     app.state.image_dir = settings["paths"]["check_images"]
     app.state.giam_sat, app.state.thu_muc_giam_sat, app.state.ket_noi = dich_vu_giam_sat, thu_muc_giam_sat, ket_noi
+    app.state.bien_ban = CaiDatBienBan(don_vi=settings["vi_pham"]["don_vi"], dia_diem=settings["vi_pham"]["dia_diem"],
+                                       cua_so_ngay=settings["vi_pham"]["cua_so_ngay"], luu_anh_ngay=settings["giam_sat"]["luu_anh_ngay"],
+                                       thu_muc=Path(settings["paths"].get("bien_ban") or project_path("data/bien_ban")),
+                                       thu_muc_anh=thu_muc_giam_sat, tz=mui_gio(settings["attendance"]))
     app.state.shutting_down = asyncio.Event()  # dat khi Ctrl+C: luong hinh, WebSocket tu ket thuc
 
     @app.exception_handler(LoginRequired)
@@ -222,7 +227,7 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _conflict(request: Request, exc: IntegrityError):
         return JSONResponse({"detail": "Dữ liệu bị trùng hoặc tham chiếu không hợp lệ"}, status_code=409)
 
-    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, ws.router, stream.router,
+    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, bien_ban.router, ws.router, stream.router,
               stream.giam_sat_router):
         app.include_router(r)
     # Bootstrap, CSS, JavaScript cua giao dien cu: phuc vu tu may (khong CDN), khong can dang nhap (trang /cu/login dung)

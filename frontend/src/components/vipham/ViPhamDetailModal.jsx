@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Modal } from 'react-bootstrap'
+import { Button, Modal } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
-import { ImageOff, Info, SearchX } from 'lucide-react'
+import { FileText, ImageOff, Info, SearchX } from 'lucide-react'
 import { layChiTietViPham } from '../../api/endpoints.js'
 import { gio, khoangThoiGian, ngay, ngayGio, thuNgay } from '../../lib/format.js'
 import {
-  CHUA_RO, DO_BAO_HO, DO_BAO_HO_TEN, KHONG_CO_ANH, KHONG_CO_CLIP, VI_SAO_KET_THUC, XAC_MINH, laGhiTay, moTaViPham,
+  CHUA_RO, DO_BAO_HO, DO_BAO_HO_TEN, KHONG_CO_ANH, KHONG_CO_CLIP, TRANG_THAI_BIEN_BAN, VI_SAO_KET_THUC, XAC_MINH, laGhiTay, moTaViPham,
 } from '../../lib/labels.js'
+import { Q, useQuyen } from '../../lib/quyen.js'
 import { EmptyState, Pill, Segmented, Skeleton, StatusBadge } from '../common/ui.jsx'
+import { LinkBienBan } from './BienBanChung.jsx'
+import LapBienBanModal from './LapBienBanModal.jsx'
 import { gioViPham } from './ViPhamChung.jsx'
 import { useXacMinh } from './XacMinh.jsx'
 
@@ -82,6 +85,11 @@ const NguoiVaLuc = ({ ai, luc }) => <>{ai}<div className="small muted num">{ngay
 function ThongTin({ e }) {
   const dong = [
     ['Trạng thái', <StatusBadge map={XAC_MINH} value={e.trang_thai} />],
+    ['Biên bản', e.bien_ban && (
+      <span className="d-inline-flex align-items-center flex-wrap gap-2">
+        <LinkBienBan b={e.bien_ban} />{e.bien_ban.so && <StatusBadge map={TRANG_THAI_BIEN_BAN} value={e.bien_ban.trang_thai} />}
+      </span>
+    )],
     // ghi bằng tay là đúng ngay, nên chỉ hiện dòng này khi có người xử lý lại sau đó
     ['Người xác minh', e.xac_minh_luc && e.xac_minh_luc !== e.ghi_luc && <NguoiVaLuc ai={e.nguoi_xac_minh} luc={e.xac_minh_luc} />],
     [e.trang_thai === 'bao_nham' ? 'Lý do báo nhầm' : 'Lý do mở lại', e.ly_do_xac_minh],
@@ -107,25 +115,30 @@ function ThongTin({ e }) {
         <div className="text-bad mt-1" style={{ fontWeight: 600 }}>{moTaViPham(e.loai, e.mon_thieu, e.loai_ghi_tay)}</div>
       </div>
       {!e.cong_nhan && e.hanh_dong?.includes('sua_nguoi') && (
-        <div className="note info mb-3"><Info size={16} />Biết là ai thì bấm Sửa người để chọn đúng công nhân.</div>
+        <div className="note info mb-3"><Info size={16} />
+          Biết là ai thì bấm Sửa người để chọn đúng công nhân.{e.trang_thai === 'dung' && ' Rõ là ai mới lập được biên bản.'}
+        </div>
       )}
       {e.loai === 'nguoi_la' && e.ly_do_dong !== 'nhan_ra_cong_nhan' && (
         <div className="note neutral mb-3"><Info size={16} />Không có trong danh sách nhận diện. Có thể là công nhân chưa đăng ký khuôn mặt.</div>
       )}
-      <table className="kv mb-3"><tbody>{dong.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}</tbody></table>
+      <table className="kv mb-3"><tbody>{dong.map(([k, v]) => <tr key={k}><th>{k}</th><td className="vp-chu">{v}</td></tr>)}</tbody></table>
 
       {Object.keys(e.mon).length > 0 && <MonVaLapLai e={e} />}
     </div>
   )
 }
 
-/** Chi tiết một vi phạm: ảnh, clip, thời gian từng món, các lần lặp; nút xác minh với người xác minh được. */
+/** Chi tiết một vi phạm: ảnh, clip, thời gian từng món, các lần lặp; người xác minh được thì có nút xác minh, lập biên bản. */
 export default function ViPhamDetailModal({ id, onHide }) {
   const { data: e, error } = useQuery({
     queryKey: ['vi-pham', 'chi-tiet', id], queryFn: () => layChiTietViPham(id), enabled: !!id,
     staleTime: 0, refetchInterval: 60_000, retry: false, meta: { silent: true },
   })
   const xacMinh = useXacMinh()
+  const [lap, setLap] = useState(null)   // id vi phạm đang mở hộp Lập biên bản
+  useEffect(() => setLap(null), [id])
+  const lapDuoc = useQuyen()(Q.VI_PHAM_XAC_MINH) && e?.trang_thai === 'dung' && !!e.cong_nhan && !e.bien_ban
   const khongCo = error?.response?.status === 404 || error?.response?.status === 422
   return (<>
     <Modal show={!!id} onHide={onHide} size="xl" centered scrollable>
@@ -138,8 +151,14 @@ export default function ViPhamDetailModal({ id, onHide }) {
           : !e ? <div className="vp-detail"><Skeleton height={320} /><div><Skeleton height={20} /><Skeleton height={20} style={{ marginTop: 14 }} /></div></div>
             : <div className="vp-detail" key={e.id}><AnhVaClip e={e} /><ThongTin e={e} /></div>}
       </Modal.Body>
-      {!error && e?.hanh_dong?.length > 0 && <Modal.Footer>{xacMinh.nut([e])}</Modal.Footer>}
+      {!error && (e?.hanh_dong?.length > 0 || lapDuoc) && (
+        <Modal.Footer>
+          {xacMinh.nut([e])}
+          {lapDuoc && <Button onClick={() => setLap(e.id)}><FileText size={16} />Lập biên bản</Button>}
+        </Modal.Footer>
+      )}
     </Modal>
     {xacMinh.hop}
+    {lap && <LapBienBanModal viPhamId={lap} onClose={() => setLap(null)} />}
   </>)
 }

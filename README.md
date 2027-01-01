@@ -114,7 +114,8 @@ nền sáng, màn hình cổng nền tối; font Be Vietnam Pro 5.3.0 (`@fontsou
 - **Sao lưu / khôi phục CSDL** (MariaDB / MySQL): `.venv\Scripts\python.exe scripts\sao_luu_csdl.py` ghi
   `backups\<tên CSDL>_<ngày_giờ>.sql` (thư mục `backups\` không đưa lên git vì có dữ liệu công nhân). Thử khôi phục:
   `scripts\khoi_phuc_csdl.py --tep backups\<tệp>.sql --csdl test_khoi_phuc` (chỉ cho CSDL có chữ `test` hoặc `khoi_phuc`
-  trong tên, không bao giờ ghi đè `safegate`; in bảng so số dòng từng bảng với CSDL gốc).
+  trong tên, không bao giờ ghi đè `safegate`; in bảng so số dòng từng bảng với CSDL gốc). Lệnh này chỉ sao lưu CSDL: biên bản
+  (PDF, ảnh, bản đã ký) nằm trong `data\bien_ban\`, chép thư mục này cùng lúc.
 - Thử API ở `http://127.0.0.1:8000/docs` (đăng nhập trước). Luồng hình: `/stream/gate`. Sự kiện từng lượt: WebSocket `/ws/events`.
 - Đổi nguồn hình của cổng: `seed_demo.py --source <0 | URL điện thoại | file video> [--zone <tên vùng trong configs\gates.yaml>]`
   rồi gọi `POST /api/cong/khoi-dong-lai` (hoặc khởi động lại ứng dụng). Nhanh hơn: đặt `GATE_SOURCE=...` trong `.env`.

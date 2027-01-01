@@ -59,6 +59,7 @@ function navCua(user) {
 /** Tên trang + đường dẫn nhỏ cho thanh trên, theo địa chỉ đang mở */
 function pageTitle(path) {
   if (/^\/cong-nhan\/\d+/.test(path)) return ['Chi tiết công nhân', 'Quản lý / Công nhân']
+  if (path.startsWith('/vi-pham/bien-ban')) return ['Biên bản', 'An toàn / Vi phạm']
   for (const { group, items } of NAV) {
     for (const it of items) {
       if (path === it.to || (!it.end && path.startsWith(`${it.to}/`))) return [it.label, group]

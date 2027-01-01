@@ -27,7 +27,7 @@ export const Q = {
   DIEU_KIEN_XEM: 'dieu_kien.xem',          // DA3: xem điều kiện vào làm (xanh / vàng / đỏ)
   GIAM_SAT_XEM: 'giam_sat.xem',            // DA5: hình trực tiếp và tình trạng camera phòng lab
   VI_PHAM_XEM: 'vi_pham.xem',              // DA5: sự kiện vi phạm (tổ trưởng: tổ mình)
-  VI_PHAM_XAC_MINH: 'vi_pham.xac_minh',    // DA6: xác minh, ghi vi phạm bằng tay
+  VI_PHAM_XAC_MINH: 'vi_pham.xac_minh',    // DA6: xác minh, ghi vi phạm bằng tay, lập biên bản
 }
 
 /** Có MỘT trong các mã (không truyền mã nào = chỉ cần đăng nhập) */

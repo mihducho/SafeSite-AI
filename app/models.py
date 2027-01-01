@@ -424,9 +424,12 @@ class BienBan(Base):
     chot_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
     ky_luc: Mapped[datetime | None] = mapped_column(UTCDateTime)
     thong_tin: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))  # ma, ten, to, nha thau, cac vi pham luc chot
-    anh: Mapped[list] = mapped_column(JSON, default=list)        # anh chep sang thu muc bien ban, moi vi pham mot anh
+    anh: Mapped[list] = mapped_column(JSON, default=list)        # anh chep sang paths.bien_ban: [{"vi_pham": id, "tep": ...}]
     pdf: Mapped[str | None] = mapped_column(String(255))
     ban_ky: Mapped[str | None] = mapped_column(String(255))
+
+    worker: Mapped["Worker | None"] = relationship()
+    nguoi_lap_user: Mapped[User | None] = relationship()
 
 
 class SuKienViPham(Base):

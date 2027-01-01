@@ -27,6 +27,8 @@ import NhaThauPage from './pages/NhaThauPage.jsx'
 import DanhMucChungChiPage from './pages/DanhMucChungChiPage.jsx'
 import GiamSatPage from './pages/GiamSatPage.jsx'
 import ViPhamPage from './pages/ViPhamPage.jsx'
+import BienBanPage from './pages/BienBanPage.jsx'
+import BienBanChiTietPage from './pages/BienBanChiTietPage.jsx'
 
 /** Trang cần quyền theo lib/quyen.js (QUYEN_TRANG) */
 const can = (path, el) => <RequireQuyen ma={QUYEN_TRANG[path]}>{el}</RequireQuyen>
@@ -80,6 +82,8 @@ export default function App() {
           <Route path="danh-muc-chung-chi" element={can('/danh-muc-chung-chi', <DanhMucChungChiPage />)} />
           <Route path="giam-sat" element={can('/giam-sat', <GiamSatPage />)} />
           <Route path="vi-pham/:id?" element={can('/vi-pham', <ViPhamPage />)} />
+          <Route path="vi-pham/bien-ban" element={can('/vi-pham', <BienBanPage />)} />
+          <Route path="vi-pham/bien-ban/:id" element={can('/vi-pham', <BienBanChiTietPage />)} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
 

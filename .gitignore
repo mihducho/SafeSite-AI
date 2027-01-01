@@ -19,6 +19,8 @@ data/anh_mau_mat/
 data/ho_so/
 # DA5: anh, clip minh chung vi pham (co mat nguoi that; clip khong lam mo mat)
 data/giam_sat/
+# DA6: bien ban nhac nho (PDF, ban da ky, anh chep tu vi pham): ten va mat nguoi that
+data/bien_ban/
 # Ho so Edge rieng cua man hinh cong (cong.bat): cookie dang nhap, khong commit
 data/edge_cong/
 .env

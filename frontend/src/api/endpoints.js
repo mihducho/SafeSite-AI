@@ -155,6 +155,22 @@ export const xacMinhViPham = (body) => client.post('/vi-pham/xac-minh', body).th
 /** FormData { loai, worker_id, luc: "2026-12-31T09:15" (giờ Việt Nam), mo_ta?, anh? } -> vi phạm vừa ghi */
 export const ghiViPham = (formData) => client.post('/vi-pham/ghi-tay', formData).then(data)
 
+// ─── BIÊN BẢN NHẮC NHỞ (DA6) ───────────────────────────────────────────────────
+// phien_ban: dấu của bản đang xem, gửi kèm mỗi thao tác; người khác vừa đổi thì lỗi 409. Mỗi thao tác trả về chi tiết mới của biên bản.
+/** Trước khi lập, từ một vi phạm -> { cong_nhan, cua_so_ngay, ban_nhap_id, ds: [vi phạm cùng ngày, thêm lan_thu, muc_xu_ly] } */
+export const layGoiYBienBan = (viPhamId) => client.get('/bien-ban/goi-y', { params: { vi_pham_id: viPhamId } }).then(data)
+/** params: { trang_thai, cong_nhan_id, so, tu, den, trang, so_dong } -> { tong, trang, so_trang, ds } */
+export const layDanhSachBienBan = (params = {}) => client.get('/bien-ban', { params }).then(data)
+/** Như ds[i], thêm { vi_pham, co_the_them, noi_dung, y_kien_nguoi_lao_dong, nguoi_chung_kien, chua_chot_duoc, hanh_dong, phien_ban, ... } */
+export const layBienBan = (id) => client.get(`/bien-ban/${id}`).then(data)
+export const lapBienBan = (viPhamIds) => client.post('/bien-ban', { vi_pham_ids: viPhamIds }).then(data)
+/** { phien_ban, vi_pham_ids?, noi_dung?, y_kien_nguoi_lao_dong?, nguoi_chung_kien? }: trường không gửi thì giữ nguyên */
+export const suaBienBan = (id, body) => client.patch(`/bien-ban/${id}`, body).then(data)
+export const chotBienBan = (id, phienBan) => client.post(`/bien-ban/${id}/chot`, { phien_ban: phienBan }).then(data)
+/** FormData { file: JPG | PNG | PDF, phien_ban } */
+export const taiBanKy = (id, formData) => client.post(`/bien-ban/${id}/ban-ky`, formData).then(data)
+export const huyBienBan = (id, phienBan, lyDo) => client.post(`/bien-ban/${id}/huy`, { phien_ban: phienBan, ly_do: lyDo }).then(data)
+
 // ─── TÀI KHOẢN, NHẬT KÝ HỆ THỐNG (chỉ quản trị) ───────────────────────────────
 export const layDanhSachTaiKhoan = () => client.get('/tai-khoan').then(data)
 /** { username, full_name, vai_tro, team_id?, zalo_chat_id? } -> { tai_khoan, mat_khau_tam } (mật khẩu tạm 1 lần) */

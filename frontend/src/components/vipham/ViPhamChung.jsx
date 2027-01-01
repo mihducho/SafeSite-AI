@@ -46,6 +46,7 @@ export function DanhSachGon({ ds, onOpen, coNgay = false, coTrangThai = false, t
           </span>
           <TenNguoi nguoi={e.cong_nhan} />
           <span className="small text-bad">{moTaViPham(e.loai, e.mon_thieu, e.loai_ghi_tay)}</span>
+          {e.bien_ban && <span className="small muted num">{e.bien_ban.so ? `Biên bản ${e.bien_ban.so}` : 'Bản nháp biên bản'}</span>}
         </span>
       </button>
     )

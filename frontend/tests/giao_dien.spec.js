@@ -111,6 +111,7 @@ test('đăng nhập, mở từng trang, không lỗi', async ({ page }) => {
 
   // đăng xuất (menu người dùng ở thanh trên)
   await page.goto('/')
+  await page.waitForLoadState('networkidle')   // ảnh lượt qua cổng tải xong đã, đăng xuất giữa chừng thì ảnh đang tải trả 401
   await page.locator('.user-btn').click()
   await page.getByRole('button', { name: /Đăng xuất/ }).click()
   await expect(page).toHaveURL(/\/login/)

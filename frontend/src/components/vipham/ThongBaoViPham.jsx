@@ -49,7 +49,7 @@ export default function ThongBaoViPham() {
       khoa, ms: HIEN_MS,
       khiBam: () => {   // đang ở trang Vi phạm thì giữ bộ lọc
         const { pathname, search } = window.location
-        navigate({ pathname: `/vi-pham/${ev.id}`, search: pathname.startsWith('/vi-pham') ? search : '' })
+        navigate({ pathname: `/vi-pham/${ev.id}`, search: /^\/vi-pham(\/\d+)?$/.test(pathname) ? search : '' })
       },
     })
   })

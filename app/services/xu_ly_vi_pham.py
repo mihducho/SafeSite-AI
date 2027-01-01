@@ -68,23 +68,24 @@ def ten_nguoi_dung(u: User | None) -> str | None:
     return None if u is None else u.full_name or u.username
 
 
-def _ai_nhan_ra(e: SuKienViPham) -> int | None:
+def ai_nhan_ra(e: SuKienViPham) -> int | None:
     """worker_id theo ket qua cuoi cua AI. AI rut ten (mau thuan, trung) thi diem ve NULL, con nguoi_ai_doan van giu ten cu."""
     return None if e.diem is None else e.nguoi_ai_doan
 
 
 def da_sua_nguoi(e: SuKienViPham) -> bool:
     """Nguoi vi pham do nguoi xac minh chon, khac ket qua cua AI: ten in tren anh la ten cu."""
-    return e.loai == THIEU_BAO_HO and e.trang_thai == DUNG and e.worker_id != _ai_nhan_ra(e)
+    return e.loai == THIEU_BAO_HO and e.trang_thai == DUNG and e.worker_id != ai_nhan_ra(e)
 
 
-def _trong_bien_ban(e: SuKienViPham) -> bool:
+def trong_bien_ban(e: SuKienViPham) -> bool:
+    """Nam trong bien ban chua huy."""
     return e.bien_ban is not None and e.bien_ban.trang_thai != "huy"
 
 
 def hanh_dong_duoc(e: SuKienViPham, user: User) -> list[str]:
     """Nguoi nay lam duoc gi voi vi pham nay; giao dien hien nut theo danh sach nay."""
-    if not co_quyen(user, VI_PHAM_XAC_MINH) or _trong_bien_ban(e):
+    if not co_quyen(user, VI_PHAM_XAC_MINH) or trong_bien_ban(e):
         return []
     return [h for h, (tu, _) in CHUYEN.items()
             if e.trang_thai in tu and (h != SUA_NGUOI or e.loai == THIEU_BAO_HO) and (h != MO_LAI or la_quan_tri(user))]
@@ -120,7 +121,7 @@ def xac_minh(db: Session, user: User, ids: list[int], hanh_dong: str, tz, worker
     if thieu := ids - {e.id for e in ds}:
         raise VuaDoiError(f"Không còn vi phạm số {', '.join(map(str, sorted(thieu)))}, có thể vừa được gộp vào vi phạm khác của cùng người. "
                           f"{CHUA_DOI_GI}")
-    if trong := [e for e in ds if _trong_bien_ban(e)]:
+    if trong := [e for e in ds if trong_bien_ban(e)]:
         raise VuaDoiError(f"Vi phạm số {', '.join(str(e.id) for e in trong)} đã nằm trong biên bản nên không đổi được. Muốn đổi thì huỷ biên bản trước.")
     if khac := [e for e in ds if e.trang_thai not in tu or dang_thay not in (None, e.trang_thai)]:
         raise _da_doi(khac, user, tz)
@@ -138,7 +139,7 @@ def xac_minh(db: Session, user: User, ids: list[int], hanh_dong: str, tz, worker
     for e in ds:
         cu, w = e.worker, e.worker
         if hanh_dong == SUA_NGUOI or hanh_dong == MO_LAI and e.loai == THIEU_BAO_HO:
-            w = moi if hanh_dong == SUA_NGUOI else None if _ai_nhan_ra(e) is None else e.ai_doan
+            w = moi if hanh_dong == SUA_NGUOI else None if ai_nhan_ra(e) is None else e.ai_doan
             e.worker_id, e.danh_tinh = (None, CHUA_RO_TEN) if w is None else (w.id, DA_XAC_DINH)
         ghi_nhat_ky_he_thong(db, user, f"vi_pham_{hanh_dong}", "su_kien_vi_pham", e.id, cu=_mo_ta(e, e.trang_thai, cu),
                              moi=_mo_ta(e, sang, w) + (f", lý do: {ly_do}" if ly_do else ""), now=now)

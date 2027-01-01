@@ -299,7 +299,8 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - **Đã làm, thời hạn:** lúc khởi động và mỗi ngày một lần, kể cả khi giám sát tắt, xoá ảnh, clip của sự kiện quá `giam_sat.luu_anh_ngay` (90 ngày);
   dòng sự kiện vẫn còn. Test bằng giờ giả và thư mục tạm; chưa chạy đủ 90 ngày thật.
 - **Còn lại:** chỉ áp dụng cho `data/giam_sat/`. Ảnh, clip do `scripts/xem_giam_sat.py --luu` ghi vào `runs/giam_sat/` không tự xoá, phải xoá tay.
-  Từ DA6, ảnh trong biên bản đã lập phải được giữ cùng biên bản (`DE_TAI_DO_AN.md`), nên quy tắc xoá phải sửa lại lúc đó.
+- **Ảnh trong biên bản, đã làm ở DA6 bước 3 (02/01/2027):** lúc lập biên bản thì chép ảnh sang `data/bien_ban/`, nên không phải sửa quy tắc xoá.
+  Ảnh gốc hết hạn bị xoá, bản chép vẫn còn (test: `tests/test_bien_ban.py`).
 
 ### 21. Giám sát: một lần tháo mũ bị đếm thành nhiều lần lặp: **đã sửa ở DA5a bước 6 (29/12/2026)**
 

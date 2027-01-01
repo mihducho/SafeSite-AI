@@ -1,6 +1,6 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay.
+DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay; từ bước 3 (02/01/2027) lập được biên bản nhắc nhở.
 
 Bốn loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
 
@@ -280,6 +280,7 @@ DA6 bước 2, 31/12/2026. Cần quyền `vi_pham.xac_minh` (quản trị, giám
 
 - Người vi phạm, danh tính, điểm, người AI đoán: giữ nguyên. Giờ kết thúc, món thiếu, ảnh, clip: vẫn cập nhật.
 - Sự kiện bị gộp vào sự kiện khác của cùng người: dòng đã xác minh ở lại và được đóng ("Đã gộp vào vi phạm khác của cùng người"), kèm một bản giữ của ảnh và clip. Sự kiện kia vẫn là một dòng riêng, chờ xác minh như thường.
+- **Chủ dự án đã thử trên web với camera thật đang chạy** (sau commit `5e16616` ngày 01/01/2027, CSDL thật ở phiên bản 0006): xác minh xong camera vẫn theo dõi tiếp mà kết quả xác minh giữ nguyên.
 
 **Ghi bằng tay** cho lỗi camera không thấy, ghi xong là đúng vi phạm:
 
@@ -291,6 +292,33 @@ DA6 bước 2, 31/12/2026. Cần quyền `vi_pham.xac_minh` (quản trị, giám
 
 - Tên in trên ảnh là tên camera nhận lúc chụp. Sửa người không viết lại tên đó; trang có ghi chú.
 - Vi phạm đã xác minh mà bị gộp trước khi ghi xong clip thì không có clip.
+
+## Biên bản nhắc nhở (`app/services/bien_ban.py`, `app/services/bien_ban_pdf.py`)
+
+DA6 bước 3, 02/01/2027. Một biên bản gồm các vi phạm Đúng của **một** công nhân. Lập, sửa, chốt, tải bản ký, huỷ cần quyền `vi_pham.xac_minh`; xem (cả tệp PDF, bản ký) cần `vi_pham.xem`, tổ trưởng chỉ xem được của công nhân đang ở tổ mình. Lập, chốt, tải bản ký, huỷ ghi nhật ký hệ thống; sửa bản nháp thì không.
+
+| Trạng thái | Làm được gì | Tệp PDF |
+|---|---|---|
+| Bản nháp | Sửa, chốt, huỷ. Mỗi người tối đa một bản nháp | Vẽ lúc xem, có chữ BẢN NHÁP |
+| Chờ ký | Tải bản đã ký lên (PDF, JPG, PNG), huỷ | Lưu lúc chốt, không đổi nữa |
+| Đã ký | Chỉ xem. Không huỷ, không đổi tệp | Bản in và bản đã ký |
+| Đã huỷ | Chỉ xem. Vi phạm được lập biên bản khác | Huỷ sau khi chốt: có chữ ĐÃ HUỶ. Huỷ bản nháp: không có |
+
+- **Đưa vào được:** vi phạm Đúng, đã rõ là ai, chưa nằm trong biên bản chưa huỷ; tối đa 50 một biên bản. Kiểm tra lại các điều này lúc chốt. Còn vi phạm đang diễn ra thì chưa cho chốt.
+- **Lần thứ** = 1 + số biên bản đã chốt của người đó có thời điểm vi phạm trong `vi_pham.cua_so_ngay` (30) ngày trước thời điểm vi phạm của biên bản này, tính cả hai đầu. Thời điểm vi phạm của biên bản là lúc bắt đầu của vi phạm mới nhất trong đó. Chín vi phạm trong một biên bản vẫn là một lần; bản nháp, bản huỷ không tính. Bản nháp tính lại mỗi lần xem, chốt rồi thì giữ cố định. Lập biên bản cho vi phạm cũ hơn một biên bản đã chốt thì biên bản đã chốt đó không được đếm.
+- **Mức xử lý:** lần 1 nhắc nhở; lần 2 báo tổ trưởng; từ lần 3 báo ban chỉ huy và đề xuất xử lý theo nội quy lao động. Đây là chữ in trong biên bản, ứng dụng chưa tự gửi tin cho ai.
+- **Số** `BB-<năm>-<4 chữ số>`, năm theo giờ Việt Nam, số sau bằng số lớn nhất của năm cộng 1, kể cả số đã huỷ. Khoá dòng, cấp số, lưu PDF nằm trong một giao dịch: ghi tệp lỗi thì bản nháp còn nguyên và chưa mất số. Hai người chốt cùng lúc thì mỗi người một số.
+- **Giữ như lúc chốt:** tên, tổ, nhà thầu, danh sách vi phạm được lưu lại trong biên bản; sau đó đổi tên hay chuyển tổ thì biên bản và PDF không đổi.
+- **Hai người cùng mở:** mỗi thao tác gửi kèm dấu của bản đang xem. Người khác vừa đổi thì báo để xem lại, không ghi đè.
+- **Ảnh:** chép sang thư mục biên bản nên vẫn còn khi ảnh gốc hết hạn. Ảnh đã xoá trước khi lập thì in "Không còn ảnh". Vi phạm đã sửa người: giữ nguyên ảnh, dưới ảnh in camera ban đầu nhận là ai, ai xác định lại, lúc nào.
+- **Tệp:** `data/bien_ban/<id biên bản>/` (`paths.bien_ban`), không đưa lên git. **`scripts/sao_luu_csdl.py` chỉ sao lưu CSDL, nên khi sao lưu phải chép thêm thư mục này.**
+- **PDF:** `reportlab` 4.5.1, font Be Vietnam Pro trong `assets/fonts/` (giấy phép OFL). Chữ được chuẩn hoá NFC trước khi in. Tên đơn vị và địa điểm: `vi_pham.don_vi`, `vi_pham.dia_diem`.
+
+**Hạn chế:**
+
+- Font không có biểu tượng cảm xúc và ký hiệu "№": gõ vào thì bản in ra ô trống.
+- Tải nhầm bản đã ký thì không đổi lại được trong ứng dụng. Trước khi lưu, trang có hỏi lại kèm ảnh xem trước (tệp PDF thì chỉ hiện tên tệp).
+- Điện thoại không xem được PDF ngay trong trang, phải bấm mở riêng.
 
 ## Tham số (`configs/settings.yaml`, khối `giam_sat`)
 
@@ -582,4 +610,4 @@ Sau buổi này chủ dự án đóng DA5. Phần "thử thêm người khác" v
 
 ## Chưa làm
 
-Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); biên bản, thông báo trên web và Zalo (DA6 bước 3, 4); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); thông báo trên web và Zalo (DA6 bước 4); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

@@ -46,11 +46,14 @@ TEN_HANH_DONG = {
     # DA6 (app/services/xu_ly_vi_pham.py)
     "vi_pham_dung": "Xác nhận vi phạm đúng", "vi_pham_bao_nham": "Đánh dấu vi phạm báo nhầm", "vi_pham_sua_nguoi": "Sửa người vi phạm",
     "vi_pham_mo_lai": "Mở lại vi phạm", "vi_pham_ghi_tay": "Ghi vi phạm bằng tay",
+    # DA6 (app/services/bien_ban.py)
+    "bien_ban_lap": "Lập bản nháp biên bản", "bien_ban_chot": "Chốt biên bản", "bien_ban_ky": "Tải lên biên bản đã ký",
+    "bien_ban_huy": "Huỷ biên bản",
 }
 TEN_DOI_TUONG = {"users": "Tài khoản", "gates": "Cổng", "shifts": "Ca làm",
                  "nha_thau": "Nhà thầu", "loai_chung_chi": "Danh mục chứng chỉ", "chung_chi": "Chứng chỉ",
                  "kham_suc_khoe": "Khám sức khoẻ", "hop_dong": "Hợp đồng", "workers": "Công nhân",
-                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "su_kien_vi_pham": "Vi phạm"}
+                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "su_kien_vi_pham": "Vi phạm", "bien_ban": "Biên bản"}
 
 
 class TaiKhoanError(ValueError):

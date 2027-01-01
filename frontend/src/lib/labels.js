@@ -225,6 +225,19 @@ export const XAC_MINH = {
   bao_nham: ['Báo nhầm', 'neutral'],
 }
 
+/** DA6: biên bản nhắc nhở. Chữ của hai bảng này giống app/services/bien_ban.py (có test so hai nơi) */
+export const TRANG_THAI_BIEN_BAN = {
+  nhap: ['Bản nháp', 'info'],
+  cho_ky: ['Chờ ký', 'warn'],
+  da_ky: ['Đã ký', 'ok'],
+  huy: ['Đã huỷ', 'neutral'],
+}
+export const MUC_XU_LY = {
+  nhac_nho: 'Nhắc nhở',
+  bao_to_truong: 'Nhắc nhở và báo tổ trưởng',
+  de_xuat_xu_ly: 'Nhắc nhở, báo ban chỉ huy và đề xuất xử lý theo nội quy lao động',
+}
+
 /** Vì sao vi phạm kết thúc (ly_do_dong) */
 export const VI_SAO_KET_THUC = {
   du_do: 'Đã mang đủ đồ bảo hộ',

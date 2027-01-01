@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { FilterX, ListChecks, Plus, ShieldCheck } from 'lucide-react'
 import { layDanhSachCongNhan, layDanhSachViPham } from '../api/endpoints.js'
 import { Card, EmptyRow, EmptyState, PageHead, Pager, Segmented, SkeletonRows, StatusBadge } from '../components/common/ui.jsx'
+import { LinkBienBan, TabViPham } from '../components/vipham/BienBanChung.jsx'
 import GhiViPhamModal from '../components/vipham/GhiViPhamModal.jsx'
 import { AnhNho, DanhSachGon, KeoDai, TenNguoi, gioViPham } from '../components/vipham/ViPhamChung.jsx'
 import ViPhamDetailModal from '../components/vipham/ViPhamDetailModal.jsx'
@@ -129,6 +130,7 @@ export default function ViPhamPage() {
         {isFetching && !isLoading && <Spinner size="sm" />}
         {xacMinhDuoc && <Button onClick={() => setGhi(true)}><Plus size={16} />Ghi vi phạm</Button>}
       </PageHead>
+      <TabViPham active="/vi-pham" />
 
       <Card flush>
         <div className="filters vp-loc">
@@ -201,7 +203,10 @@ export default function ViPhamPage() {
                     </td>
                     <td><KeoDai e={e} /></td>
                     <td>{e.so_lan_lap ? `${e.so_lan_lap} lần` : <span className="muted">Không</span>}</td>
-                    <td><StatusBadge map={XAC_MINH} value={e.trang_thai} /></td>
+                    <td>
+                      <StatusBadge map={XAC_MINH} value={e.trang_thai} />
+                      {e.bien_ban && <div className="small mt-1"><LinkBienBan b={e.bien_ban} /></div>}
+                    </td>
                   </tr>
                 ))}
             </tbody>

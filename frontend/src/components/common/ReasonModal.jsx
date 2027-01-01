@@ -6,7 +6,7 @@ import { CircleAlert, TriangleAlert } from 'lucide-react'
  * Hộp xác nhận có ô lý do (huỷ phép, xác nhận không phép...). required = bắt buộc nhập lý do.
  * onConfirm(lyDo) trả Promise: lỗi của backend hiện ngay trong hộp.
  */
-export default function ReasonModal({ title, message, confirmLabel = 'Xác nhận', variant = 'primary', required = true,
+export default function ReasonModal({ title, message, confirmLabel = 'Xác nhận', cancelLabel = 'Huỷ', variant = 'primary', required = true,
   placeholder = '', onConfirm, onClose }) {
   const [lyDo, setLyDo] = useState('')
   const [error, setError] = useState('')
@@ -43,7 +43,7 @@ export default function ReasonModal({ title, message, confirmLabel = 'Xác nhậ
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>Huỷ</Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
           <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={busy}>{busy && <Spinner size="sm" />}{confirmLabel}</Button>
         </Modal.Footer>
       </Form>
