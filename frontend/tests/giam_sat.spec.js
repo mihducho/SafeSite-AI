@@ -82,6 +82,7 @@ async function giaApi(page, { soTrang = 1, cho = null, ds = DS } = {}) {
   await page.route((u) => /^\/api\/vi-pham(\/|$)/.test(u.pathname), async (route) => {
     const u = new URL(route.request().url())
     if (u.pathname === '/api/vi-pham/cho-xac-minh') return route.fulfill({ json: { so: 0 } })   // DA6: số chờ trên menu, không phải câu hỏi danh sách
+    if (u.pathname === '/api/vi-pham/theo-ngay') return route.continue()                         // DA6: biểu đồ ở Tổng quan, lấy số của máy chủ thật
     const [, id, tep] = u.pathname.match(/^\/api\/vi-pham(?:\/(\d+))?(?:\/(anh|clip))?$/)
     if (tep === 'anh') return route.fulfill({ contentType: 'image/png', body: PNG })
     if (tep === 'clip') return undefined   // không trả lời: clip mãi ở trạng thái đang tải

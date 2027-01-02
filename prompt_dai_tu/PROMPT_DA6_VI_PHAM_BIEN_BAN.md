@@ -94,6 +94,8 @@ Báo cáo kèm một PDF mẫu với người giả.
 - Dữ liệu demo cho 6 vai trò trên CSDL demo, không đụng CSDL thật.
 - Cập nhật docs (quy trình xử lý vi phạm, API, nghiệp vụ, hạn chế); căn cứ pháp lý ghi "cần đối chiếu văn bản gốc".
 - Kịch bản thử thật cho mình: thiếu mũ -> nhận Zalo -> xác minh -> biên bản -> tải bản ký.
+- (Bổ sung ngày 02/01/2027, lúc duyệt bước 4.) docs/bao_cao/cong_cu/demo_server.py phải tắt Zalo: tệp này đọc .env thật, nên khi ZALO_ENABLED=1 dữ liệu demo có thể bị gửi lên Zalo thật.
+- (Bổ sung ngày 02/01/2027, lúc duyệt bước 4.) Dòng chú thích dưới ô Zalo chat id ở trang Tài khoản: ghi rõ tổ trưởng nhận từ lần 2, ban chỉ huy nhận từ lần 3. Sửa cả chỗ kiểm tra dòng này trong frontend/tests/thong_bao.spec.js.
 
 === BÁO CÁO CUỐI MỖI BƯỚC ===
 Tệp đã đổi; số test trước và sau trên SQLite và MariaDB test; Playwright (nếu có sửa giao diện); cách mình tự thử, từng lệnh một; việc nhỏ bạn tự quyết; chỗ chưa làm được; tên commit đề xuất. Rồi DỪNG.

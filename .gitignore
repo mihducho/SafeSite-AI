@@ -21,6 +21,8 @@ data/ho_so/
 data/giam_sat/
 # DA6: bien ban nhac nho (PDF, ban da ky, anh chep tu vi pham): ten va mat nguoi that
 data/bien_ban/
+# DA6: moi tep cua may chu demo va du lieu demo (THU_MUC_DEMO trong scripts/seed_demo.py)
+data/demo/
 # Ho so Edge rieng cua man hinh cong (cong.bat): cookie dang nhap, khong commit
 data/edge_cong/
 .env

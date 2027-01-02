@@ -4,7 +4,7 @@ import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, CalendarDays, Camera, Check, CircleAlert, CircleCheck, ClipboardList, FileClock, FileSignature, HardHat, HeartPulse,
-  History, IdCard, Images, Pencil, PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, Upload, UserRoundCheck, UserX, X,
+  History, IdCard, Images, Pencil, PencilLine, Plus, RefreshCw, ScanFace, ShieldCheck, Trash2, TriangleAlert, Upload, UserRoundCheck, UserX, X,
 } from 'lucide-react'
 import {
   capNhatCongNhan, chupMauMat, diLamLai, duyetPhep, ghiNhanDongY, huyPhep, layBangCongCongNhan, layCaLam, layChiTietCongNhan,
@@ -21,6 +21,7 @@ import ReasonModal from '../components/common/ReasonModal.jsx'
 import SessionList from '../components/common/SessionList.jsx'
 import { DieuKienCard } from '../components/hoso/DieuKien.jsx'
 import { BaoHoTab, ChungChiTab, HopDongTab, SucKhoeTab } from '../components/hoso/HoSoTabs.jsx'
+import ViPhamTab from '../components/vipham/ViPhamTab.jsx'
 import {
   Avatar, Card, EmptyRow, EmptyState, LiveStream, Meter, Pager, Pill, RowMenu, Skeleton, SkeletonRows, StatusBadge, Tabs,
 } from '../components/common/ui.jsx'
@@ -523,6 +524,7 @@ export default function WorkerDetailPage() {
   // tab theo quyền: Khuôn mặt (dữ liệu sinh trắc) chỉ quản trị / nhân sự; lượt, bảng công cần quyền xem chấm công
   // DA3: Hồ sơ an toàn (chứng chỉ), Sức khoẻ (chỉ quản trị, nhân sự), Hợp đồng (người sửa được công nhân), Đồ bảo hộ
   // (mục 5, cờ cap_phat_bao_ho.bat, quyền xem chứng chỉ);
+  // DA6: Vi phạm (quyền xem vi phạm; tổ trưởng chỉ mở được công nhân tổ mình)
   // ?tab=ho-so-an-toan | suc-khoe | hop-dong | bao-ho mở thẳng tab (nút "Mở hồ sơ an toàn" ở Việc cần xử lý)
   const tabs = [
     co(Q.MAU_MAT) && { key: 'mat', label: 'Khuôn mặt', icon: ScanFace },
@@ -530,11 +532,14 @@ export default function WorkerDetailPage() {
     co(Q.SUC_KHOE) && { key: 'suc-khoe', label: 'Sức khoẻ', icon: HeartPulse },
     co(Q.CONG_NHAN_SUA) && { key: 'hop-dong', label: 'Hợp đồng', icon: FileSignature },
     capPhatBaoHo && co(Q.CHUNG_CHI_XEM) && { key: 'bao-ho', label: 'Đồ bảo hộ', icon: HardHat },
+    co(Q.VI_PHAM_XEM) && { key: 'vi-pham', label: 'Vi phạm', icon: TriangleAlert },
     co(Q.CHAM_CONG_XEM) && { key: 'luot', label: 'Lịch sử kiểm tra', icon: History },
     co(Q.CHAM_CONG_XEM) && { key: 'cong', label: 'Bảng công', icon: CalendarDays },
     co(Q.CHAM_CONG_XEM, Q.PHEP_DUYET) && { key: 'phep', label: 'Phép', icon: ClipboardList },
   ].filter(Boolean)
   const [tab, setTab] = useState(() => (tabs.some((t) => t.key === params.get('tab')) ? params.get('tab') : tabs[0]?.key ?? null))
+  const themThamSo = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); setParams(p, { replace: true }) }
+  const doiTab = (k) => { setTab(k); themThamSo('tab', k) }   // tab nằm trên địa chỉ: mở một biên bản rồi bấm Quay lại thì vẫn ở tab này
   const [confirm, setConfirm] = useState(null)   // 'nghi' | 'lai'
   const [checkId, setCheckId] = useState(null)
   const [manual, setManual] = useState(null)
@@ -594,14 +599,14 @@ export default function WorkerDetailPage() {
         {isLoading || !worker ? <Card><Skeleton height={320} /></Card>
           : (
             <div className="d-flex flex-column" style={{ gap: 16, minWidth: 0 }}>
-              <ProfileCard worker={worker} onEdit={() => setParams({ sua: '1' }, { replace: true })}
+              <ProfileCard worker={worker} onEdit={() => themThamSo('sua', '1')}
                 onQuit={() => setConfirm('nghi')} onRejoin={() => setConfirm('lai')} />
               {co(Q.DIEU_KIEN_XEM) && <DieuKienCard worker={worker} />}
             </div>
           )}
         <section className="sg-card">
           {tabs.length > 0 && (
-            <Tabs active={tab} onChange={setTab}
+            <Tabs active={tab} onChange={doiTab}
               tabs={tabs.map((t) => (t.key === 'luot' ? { ...t, count: checkCount?.tong } : t))} />
           )}
           {!worker ? <div className="sg-card__body"><Skeleton height={300} /></div>
@@ -614,6 +619,7 @@ export default function WorkerDetailPage() {
               : tab === 'suc-khoe' ? <SucKhoeTab worker={worker} />
               : tab === 'hop-dong' ? <HopDongTab worker={worker} />
               : tab === 'bao-ho' ? <BaoHoTab worker={worker} />
+              : tab === 'vi-pham' ? <ViPhamTab key={workerId} workerId={workerId} />
               : tab === 'luot' ? <HistoryTab workerId={workerId} onOpen={setCheckId} onManual={co(Q.CHAM_CONG_SUA) ? setManual : undefined} />
                 : tab === 'phep' ? <LeaveTab worker={worker} />
                   : <SheetTab workerId={workerId} onOpenCheck={setCheckId} onOpenDay={(d, t2) => setDayModal({ ngay: d, tab: t2 })} />}

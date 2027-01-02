@@ -346,3 +346,32 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   (47 MB). Không lượt nào ghi công.
 - **Ảnh lượt cổng (`data/anh_luot/`) chưa tự xoá theo hạn.** Việc xoá theo `giam_sat.luu_anh_ngay` chỉ áp dụng cho `data/giam_sat/`.
 - **Khi nào làm:** cùng phần sửa chấm công, trước DA7. Bây giờ chỉ ghi lại, chưa sửa gì.
+
+### 24. Trang cấu hình camera, làm ngay sau DA6 (02/01/2027)
+
+- **Hiện nay:** cổng có trang Cấu hình cổng, camera giám sát chưa có trang nào. Nguồn hình đặt ở `GIAM_SAT_SOURCE` trong `.env`, vùng và tham số ở
+  `configs/settings.yaml`; đổi xong phải khởi động lại ứng dụng.
+- **Hướng làm:** một trang chung cho cả hai camera: nguồn hình, xoay, vùng; giám sát có thêm đồ bắt buộc và bật, tắt. Bảng `camera_giam_sat` đã có
+  các cột này. Địa chỉ camera có mật khẩu vẫn chỉ nằm trong `.env`, trang không hiện.
+- **Chưa có prompt.**
+
+### 25. Sao lưu phải chép kèm `data/bien_ban` (02/01/2027)
+
+- **Vì sao:** `scripts/sao_luu_csdl.py` chỉ sao lưu CSDL. PDF lúc chốt, ảnh chép từ vi phạm và bản đã ký nằm trong `data/bien_ban/`. Mất thư mục này thì
+  mất bản đã ký, dù CSDL còn.
+- **Hiện nay làm tay:** sao lưu CSDL xong thì chép thư mục này ngay, để hai bên khớp nhau:
+
+  ```powershell
+  .venv\Scripts\python.exe scripts\sao_luu_csdl.py
+  Copy-Item data\bien_ban "backups\bien_ban_$(Get-Date -Format yyyyMMdd_HHmmss)" -Recurse
+  ```
+
+- **Còn lại:** cho script sao lưu tự chép. Tệp hồ sơ công nhân trong `data/ho_so/` cũng chưa được sao lưu, làm cùng lúc.
+
+### 26. Hai script còn dùng thư mục thật (02/01/2027)
+
+- **`scripts/seed_demo.py --reset` không kèm `--csdl-demo`:** khi `DATABASE_URL` đang trỏ tới CSDL demo hoặc test, lệnh vẫn xoá `data/anh_luot` và
+  `data/anh_mau_mat` thật. Script chỉ kiểm tra tên CSDL, không kiểm tra thư mục. Lệnh có hỏi trước khi xoá, trừ khi thêm `--yes`.
+  Tạm thời luôn kèm `--csdl-demo`.
+- **`scripts/do_toc_do_giam_sat.py`:** chưa chuyển `bien_ban` sang thư mục riêng; các thư mục khác đã chuyển (hàm `cau_hinh_tam`).
+- **Chưa sửa code, chỉ ghi lại.**

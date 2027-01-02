@@ -65,7 +65,7 @@ Nén `bao_cao_tai_lieu_do_an.zip`. **Trước khi nén**, chạy kiểm tra tự
 1. `README.md`: cài đặt từ đầu trên máy Windows mới (Python, MariaDB, Node chỉ để build), tải mô hình, `alembic upgrade head`, tạo dữ liệu demo, cắm hai camera, chạy.
 2. `demo_do_an.bat`: bật ứng dụng; mở Edge kiosk màn hình cổng và một cửa sổ trang Giám sát; kiểm tra MariaDB đang chạy, hai camera mở được, mô hình có đủ, báo rõ nếu thiếu.
 3. **Chế độ dự phòng:** cấu hình sẵn `configs/settings.demo_video.yaml` (hoặc biến môi trường) cho cả cổng và giám sát chạy từ **video quay sẵn**, chuyển bằng một lệnh. Tập chạy cả hai chế độ.
-4. `docs/kich_ban_demo_do_an.md`: kịch bản demo ở `DE_TAI_DO_AN.md` mục 12, từng bước bấm gì, nói gì, kết quả mong đợi; dữ liệu demo cần có trước (tài khoản 6 vai trò, công nhân có thẻ sắp hết hạn / đã hết hạn, sự kiện vi phạm cũ để có "lần 2", tăng ca gần chạm giới hạn tháng); **danh sách kiểm tra trước giờ bảo vệ** (sạc pin, tắt cập nhật Windows, chế độ máy bay nếu không cần Telegram, độ sáng phòng, vị trí đứng, mũ và áo phản quang mang theo).
+4. `docs/kich_ban_demo_do_an.md`: kịch bản demo ở `DE_TAI_DO_AN.md` mục 12, từng bước bấm gì, nói gì, kết quả mong đợi; dữ liệu demo cần có trước (tài khoản 6 vai trò, công nhân có thẻ sắp hết hạn / đã hết hạn, sự kiện vi phạm cũ để có "lần 2", tăng ca gần chạm giới hạn tháng); **danh sách kiểm tra trước giờ bảo vệ** (sạc pin, tắt cập nhật Windows, chế độ máy bay nếu không cần Zalo, độ sáng phòng, vị trí đứng, mũ và áo phản quang mang theo).
 5. `scripts/tao_du_lieu_demo_do_an.py`: tạo đúng dữ liệu demo trên CSDL **demo**, chạy lại được.
 6. Chạy thử toàn bộ kịch bản demo **hai lần** (camera thật và video dự phòng), ghi thời gian từng bước, lỗi gặp phải.
 

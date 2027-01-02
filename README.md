@@ -100,6 +100,14 @@ nền sáng, màn hình cổng nền tối; font Be Vietnam Pro 5.3.0 (`@fontsou
   `DATABASE_URL` tới đó.
   và chỉnh giờ ca cho hợp giờ thi: `seed_demo.py --ca 13:00-17:00` (hoặc trang Ca làm). Chống quét trùng mặc định 10 phút; khi
   demo nên đặt 1 phút ở trang Cấu hình ca (`PATCH /api/ca-lam` `phut_chong_trung`).
+- **Xem thử vi phạm, biên bản, thông báo với dữ liệu mẫu** (DA6), không đụng CSDL và thư mục thật:
+  ```
+  .venv\Scripts\python.exe scripts\seed_demo.py --csdl-demo --vi-pham-demo --reset   # tạo lại CSDL test_baocao_demo và data\demo\, hỏi xác nhận
+  .venv\Scripts\python.exe docs\bao_cao\cong_cu\demo_server.py                       # http://127.0.0.1:8013, Ctrl+C: dừng
+  ```
+  Có 6 tài khoản: `quantri`, `chihuy`, `giamsat`, `totruong`, `nhansu`, `baove`; mật khẩu là `DEMO_PASSWORD` trong `.env`, không có thì lệnh đầu in ra một
+  lần. Máy chủ này không mở camera, không gửi Zalo. Nên mở bằng cửa sổ InPrivate để không lẫn phiên đăng nhập với cổng 8000. Ngày của dữ liệu tính
+  từ lúc tạo, để quá vài ngày thì chạy lại lệnh đầu cho biểu đồ 7 ngày có đủ cột.
 - **Mở Edge sớm khi trình diễn**: mở Edge và các trang cần dùng trước ít nhất 10 phút, hoặc xem trang Giám sát bằng Chrome.
   Hồ sơ Edge mới làm một dịch vụ của Windows bận khoảng 3 phút, bắt đầu hơn 1 phút sau khi mở; trong lúc đó giám sát chậm hẳn
   (`docs/VIEC_TREO.md` việc 12).

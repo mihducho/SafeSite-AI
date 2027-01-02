@@ -31,10 +31,10 @@ export const KeoDai = ({ e }) => (laGhiTay(e) ? <span className="muted">Ghi bằ
   : e.dang_mo ? <Pill tone="bad">Đang diễn ra</Pill> : <span>{khoangThoiGian(e.bat_dau_luc, e.ket_thuc_luc)}</span>)
 
 /**
- * Danh sách gọn cho chỗ hẹp: cột phải của trang Giám sát, trang Vi phạm trên điện thoại. truoc(e): phần đứng trước mỗi dòng (ô chọn).
- * Trạng thái chỉ hiện khi đã xử lý, trừ khi coTrangThai.
+ * Danh sách gọn cho chỗ hẹp: cột phải của trang Giám sát, trang Vi phạm trên điện thoại, tab Vi phạm của công nhân. truoc(e): phần đứng trước
+ * mỗi dòng (ô chọn). Trạng thái chỉ hiện khi đã xử lý, trừ khi coTrangThai. khongTen: cả danh sách là của một người.
  */
-export function DanhSachGon({ ds, onOpen, coNgay = false, coTrangThai = false, truoc }) {
+export function DanhSachGon({ ds, onOpen, coNgay = false, coTrangThai = false, khongTen = false, truoc }) {
   return ds.map((e) => {
     const dong = (
       <button key={e.id} type="button" className="vp-item" onClick={() => onOpen(e)}>
@@ -44,7 +44,7 @@ export function DanhSachGon({ ds, onOpen, coNgay = false, coTrangThai = false, t
             <b>{coNgay && `${ngay(e.bat_dau_luc)} `}{gioViPham(e)}</b><span className="small muted"><KeoDai e={e} /></span>
             {(coTrangThai || e.trang_thai !== 'cho_xac_minh') && <StatusBadge map={XAC_MINH} value={e.trang_thai} />}
           </span>
-          <TenNguoi nguoi={e.cong_nhan} />
+          {!khongTen && <TenNguoi nguoi={e.cong_nhan} />}
           <span className="small text-bad">{moTaViPham(e.loai, e.mon_thieu, e.loai_ghi_tay)}</span>
           {e.bien_ban && <span className="small muted num">{e.bien_ban.so ? `Biên bản ${e.bien_ban.so}` : 'Bản nháp biên bản'}</span>}
         </span>

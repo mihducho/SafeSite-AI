@@ -300,6 +300,26 @@ test('Huỷ bản nháp mà trang tải lại chậm: chữ trong hộp giữ ng
   await expect(page.locator('.modal')).toHaveCount(0)
 })
 
+test('Chốt xong mà trang tải lại chậm: hộp bản đã ký mở trong lúc đó không bị đóng theo hộp chốt', async ({ page }) => {
+  await dangNhap(page, 'giamsat')
+  const [w] = await congNhan(page)
+  await boNhapCu(page, w)
+  const d = await lapNhap(page, await ghi(page, w, 1, 4))
+  await page.goto(`/vi-pham/bien-ban/${d.id}`)
+  await nut(page, 'Chốt để in').click()
+  let tha
+  const choTha = new Promise((r) => { tha = r })
+  await page.route(`**/api/bien-ban/${d.id}`, async (r) => { await choTha; await r.continue() })   // giữ lần tải lại sau khi chốt
+  await hop(page).getByRole('button', { name: 'Chốt để in' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Chờ ký')
+  await page.getByLabel('Bản đã ký', { exact: true }).setInputFiles(await anhKy(page))
+  await expect(hop(page)).toContainText('Lưu bản đã ký?')
+  tha()
+  await hop(page).getByRole('button', { name: 'Lưu bản đã ký' }).click()                           // nút mở khoá khi trang tải lại xong
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Đã ký')
+  await expect(page.locator('.modal')).toHaveCount(0)
+})
+
 test('Hai người cùng mở một bản nháp: phần đang gõ không mất, không ghi đè, người kia chốt thì hết sửa', async ({ page, browser }) => {
   await dangNhap(page, 'giamsat')
   const [w] = await congNhan(page)

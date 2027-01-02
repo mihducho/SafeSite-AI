@@ -1,26 +1,44 @@
-"""May chu demo cho anh chup bao cao (cong 8013): code nhanh chinh, giao dien frontend/dist, cau hinh settings.yaml GIU NGUYEN,
-CSDL rieng test_baocao_demo, anh luot va anh mau trong thu muc rieng (KHONG dung data/anh_luot, data/anh_mau_mat that).
-Chay tu thu muc goc du an: python demo_server.py"""
+"""May chu demo (cong 8013): chup anh bao cao, tu thu vi pham va bien ban voi du lieu mau.
+
+Code, frontend/dist va settings.yaml giong ung dung that. Khac: CSDL rieng test_baocao_demo, moi tep ghi vao data/demo, khong gui Zalo, khong bat
+giam sat, cong chi nhan tep video nen khong mo camera nao (cau_hinh_demo trong scripts/seed_demo.py).
+
+Chay tu thu muc goc du an:
+  .venv\\Scripts\\python.exe docs\\bao_cao\\cong_cu\\tao_du_lieu_demo.py           (xoa va tao lai CSDL demo)
+  .venv\\Scripts\\python.exe scripts\\seed_demo.py --csdl-demo --vi-pham-demo      (them vi pham, bien ban mau)
+  .venv\\Scripts\\python.exe docs\\bao_cao\\cong_cu\\demo_server.py                -> http://127.0.0.1:8013
+"""
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-MAIN = Path(r"D:\02_Projects_Code\DoAnTotNghiep\SafeSite-AI")
-sys.path.insert(0, str(MAIN))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import uvicorn  # noqa: E402
-from sqlalchemy.engine import make_url  # noqa: E402
 
-from app.config import load_app_config  # noqa: E402
-
-cfg = load_app_config(env_file=MAIN / ".env")
-cfg.database_url = make_url(cfg.database_url).set(database="test_baocao_demo").render_as_string(hide_password=False)
-cfg.gate_source = None  # nguon hinh lay tu bang gates cua CSDL demo
-cfg.gate_enabled = True
-cfg.settings["paths"]["check_images"] = HERE / "demo_anh_luot"
-cfg.settings["paths"]["face_samples"] = HERE / "demo_anh_mau_mat"
-cfg.settings["paths"]["frontend_dist"] = MAIN / "frontend" / "dist"
-
+from app.config import AppConfig, load_app_config  # noqa: E402
 from app.main import create_app  # noqa: E402
+from scripts.seed_demo import cau_hinh_demo, url_csdl_demo  # noqa: E402
+from src.checkpoint.camera import CameraError, CameraReader, parse_source  # noqa: E402
 
-uvicorn.run(create_app(cfg), host="127.0.0.1", port=8013, log_level="warning")
+CONG = 8013
+
+
+def cau_hinh() -> AppConfig:
+    cfg = cau_hinh_demo(load_app_config())
+    cfg.database_url = url_csdl_demo(cfg.database_url)
+    cfg.gate_enabled = True  # nguon hinh lay tu bang gates cua CSDL demo
+    return cfg
+
+
+def chi_tep_video(nguon, cam_cfg: dict) -> CameraReader:
+    if parse_source(nguon).kind != "file":
+        raise CameraError("máy chủ demo chỉ nhận tệp video, không mở camera")
+    return CameraReader(nguon, cam_cfg)
+
+
+def ung_dung():
+    return create_app(cau_hinh(), start_giam_sat=False, reader_factory=chi_tep_video)
+
+
+if __name__ == "__main__":
+    uvicorn.run(ung_dung(), host="127.0.0.1", port=CONG, log_level="warning")

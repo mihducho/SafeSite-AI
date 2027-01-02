@@ -1,9 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { FileText, Info, TriangleAlert } from 'lucide-react'
-import { ngay } from '../../lib/format.js'
-import { MUC_XU_LY, laGhiTay, moTaViPham } from '../../lib/labels.js'
-import { Pill, Tabs } from '../common/ui.jsx'
-import { AnhNho, gioViPham } from './ViPhamChung.jsx'
+import { ngay, ngayGio } from '../../lib/format.js'
+import { MUC_XU_LY, TRANG_THAI_BIEN_BAN, laGhiTay, moTaViPham } from '../../lib/labels.js'
+import { Pill, StatusBadge, Tabs } from '../common/ui.jsx'
+import { AnhNho, TenNguoi, gioViPham } from './ViPhamChung.jsx'
 import { TOI_DA_MOT_LAN } from './XacMinh.jsx'
 
 const TRANG = [{ key: '/vi-pham', label: 'Vi phạm', icon: TriangleAlert }, { key: '/vi-pham/bien-ban', label: 'Biên bản', icon: FileText }]
@@ -16,6 +16,21 @@ export function TabViPham({ active }) {
 
 /** Bản nháp chưa có số */
 export const tenBienBan = (b) => b.so ?? 'Bản nháp'
+
+export const lucBienBan = (b) => (b.chot_luc ? `Chốt ${ngayGio(b.chot_luc)}` : `Tạo ${ngayGio(b.tao_luc)}`)
+
+/** Danh sách biên bản gọn: trang Biên bản trên điện thoại, tab Vi phạm của công nhân. khongTen: cả danh sách là của một người */
+export const DanhSachBienBan = ({ ds, khongTen = false }) => ds.map((b) => (
+  <Link key={b.id} to={`/vi-pham/bien-ban/${b.id}`} className="vp-item">
+    <span className="vp-item__chu">
+      <span className="d-flex align-items-center flex-wrap gap-2 num">
+        <b>{tenBienBan(b)}</b><StatusBadge map={TRANG_THAI_BIEN_BAN} value={b.trang_thai} />
+      </span>
+      {!khongTen && <TenNguoi nguoi={b.cong_nhan} />}
+      <span className="small muted num">{b.so_vi_pham} vi phạm{b.lan_thu ? ` · lần thứ ${b.lan_thu}` : ''} · {lucBienBan(b)}</span>
+    </span>
+  </Link>
+))
 
 /** Ở một vi phạm đã nằm trong biên bản: bấm để mở biên bản đó */
 export const LinkBienBan = ({ b }) => (

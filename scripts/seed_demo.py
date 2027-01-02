@@ -9,6 +9,10 @@
      CHI CSDL co chu "test" hoac "demo" trong ten (giong --reset). Mat khau: DEMO_PASSWORD trong .env; bo trong thi
      sinh ngau nhien va in ra man hinh MOT lan (khong ghi vao tep nao). Chay lai: tai khoan da co giu nguyen mat khau,
      tru khi DEMO_PASSWORD dat (cap nhat theo .env).
+  --vi-pham-demo (DA6): vi pham, bien ban, thong bao mau trong 7 ngay gan nhat (scripts/vi_pham_demo.py), kem 6 tai khoan demo. CHI CSDL demo /
+     test. Anh, clip la hinh ve, ghi vao data/demo. Chay lai khong tao trung; muon ngay moi lai thi them --reset.
+  --csdl-demo: dung CSDL test_baocao_demo (cung may chu, cung tai khoan voi DATABASE_URL) va thu muc data/demo, nhu may chu demo
+     docs/bao_cao/cong_cu/demo_server.py. --reset luc nay chi xoa CSDL va thu muc demo.
   5. (tuy chon) --faces <thu_muc>: nhap mau khuon mat tu <thu_muc>/<ma_cong_nhan>/*.jpg cho cong nhan DA CO trong CSDL
      (dung lai src/face/enroll.py). Cong nhan chua ghi nhan dong y thi bo qua, tru khi them --dong-y (xac nhan da co
      giay dong y cua cac cong nhan do; ghi consent_at, consent_by = admin).
@@ -27,6 +31,7 @@ Chay:
   .venv\\Scripts\\python.exe scripts\\seed_demo.py --source data\\raw\\cong_gia_v1\\du_do_01.mp4 --zone cong_gia_v1
   .venv\\Scripts\\python.exe scripts\\seed_demo.py --faces data\\anh_dang_ky --dong-y
   .venv\\Scripts\\python.exe scripts\\seed_demo.py --tai-khoan-demo         (DATABASE_URL tro toi CSDL demo / test)
+  .venv\\Scripts\\python.exe scripts\\seed_demo.py --csdl-demo --vi-pham-demo
 URL camera co mat khau: KHONG luu vao CSDL, dat GATE_SOURCE trong .env.
 """
 import argparse
@@ -42,7 +47,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 
 from app.auth import hash_password, verify_password
-from app.config import load_app_config, mask_source
+from app.config import AppConfig, load_app_config, mask_source
 from app.db import Base, Database, utcnow
 from app.main import enroll_models
 from app.models import Gate, Shift, Team, User, Worker
@@ -50,6 +55,8 @@ from app.quyen import BAN_CHI_HUY, BAO_VE, GIAM_SAT_AN_TOAN, NHAN_SU, QUAN_TRI, 
 from app.phien_ban_csdl import PhienBanCsdlError, head, kiem_tra_phien_ban, nang_cap, xoa_bang_phien_ban
 from app.services.dang_ky_mat import UPLOAD, DangKyMat, DangKyMatError
 from app.services.nhan_dien import NhanDien
+from scripts import vi_pham_demo
+from src.config import project_path
 from src.face.enroll import best_samples, enroll_folder
 from src.zone.zone import choose_rotate, load_gate
 
@@ -58,6 +65,11 @@ DEMO_TEAMS = [
     {"name": "Tổ cốp pha", "contractor": "Nhà thầu phụ A", "leader_name": "Tổ trưởng cốp pha"},
     {"name": "Tổ cốt thép", "contractor": "Nhà thầu phụ B", "leader_name": "Tổ trưởng cốt thép"},
 ]
+# CSDL va thu muc demo: docs/bao_cao/cong_cu/demo_server.py va --csdl-demo, --vi-pham-demo dung chung
+CSDL_DEMO = "test_baocao_demo"
+THU_MUC_DEMO = project_path("data/demo")  # trong .gitignore
+THU_MUC_CON = {"check_images": "anh_luot", "face_samples": "anh_mau_mat", "ho_so": "ho_so", "giam_sat": "giam_sat", "bien_ban": "bien_ban"}
+CONG_DEMO = {"source": "data/raw/cong_gia_v1/trong_01.mp4", "zone_name": "cong_gia_v1"}
 
 
 def parse_hhmm(s: str) -> time:
@@ -74,6 +86,26 @@ def parse_shift_hours(s: str) -> tuple[time, time]:
     if end <= start:
         raise argparse.ArgumentTypeError("--ca: gio ket thuc phai sau gio bat dau (ca qua dem chua ho tro)")
     return start, end
+
+
+def url_csdl_demo(url: str) -> str:
+    """CSDL demo tren cung may chu, cung tai khoan voi DATABASE_URL (SQLite: tep .db cung thu muc)."""
+    u = make_url(url)
+    ten = Path(u.database).with_name(f"{CSDL_DEMO}.db").as_posix() if u.get_backend_name() == "sqlite" else CSDL_DEMO
+    return u.set(database=ten).render_as_string(hide_password=False)
+
+
+def cau_hinh_demo(cfg: AppConfig) -> AppConfig:
+    """Cau hinh doc tu .env that -> cau hinh chay demo (sua ngay tren cfg): moi tep ghi vao THU_MUC_DEMO, khong gui Zalo, khong bat giam sat,
+    khong dung camera dat trong .env. Khoa cookie phai khac .env: trinh duyet dung chung cookie cho moi cong cua mot may, cung khoa thi dang nhap
+    o may chu demo la dang nhap luon ung dung that, voi tai khoan co cung id."""
+    cfg.settings["paths"].update({khoa: THU_MUC_DEMO / ten for khoa, ten in THU_MUC_CON.items()})
+    cfg.settings["gate"].update(CONG_DEMO)
+    cfg.secret_key = f"demo-{cfg.secret_key}"
+    cfg.gate_source = cfg.giam_sat_source = None
+    cfg.giam_sat_enabled = False
+    cfg.zalo_enabled, cfg.zalo_bot_token, cfg.zalo_chat_id = False, None, ()
+    return cfg
 
 
 CHU_CHO_PHEP_RESET = ("test", "demo")  # --reset chi chay voi CSDL co mot trong cac chu nay trong ten
@@ -105,11 +137,12 @@ def kiem_tra_cho_phep_reset(url) -> None:
             "sach: tao CSDL rieng co chu test hoac demo trong ten roi tro DATABASE_URL toi do.")
 
 
-def reset_all(db, settings, ask: bool) -> None:
+def reset_all(db, settings, ask: bool, thu_muc=("check_images", "face_samples")) -> None:
     """Xoa moi bang cua ung dung (ca bang alembic_version) va anh luot, anh mau mat (du lieu sinh trac hoc), roi tao
-    lai bang bang `alembic upgrade head`. CSDL khong phai demo / test -> ResetBiChanError, truoc khi hoi va xoa."""
+    lai bang bang `alembic upgrade head`. CSDL khong phai demo / test -> ResetBiChanError, truoc khi hoi va xoa.
+    thu_muc: khoa trong settings["paths"]; chi xoa them ho_so, giam_sat, bien_ban khi chung la thu muc demo."""
     kiem_tra_cho_phep_reset(db.engine.url)
-    dirs = [settings["paths"]["check_images"], settings["paths"]["face_samples"]]
+    dirs = [settings["paths"][khoa] for khoa in thu_muc]
     print(f"SE XOA SACH: moi bang trong CSDL {db.kind} + thu muc {', '.join(str(d) for d in dirs)}")
     if ask:
         print("Nho sao luu truoc neu CSDL co du lieu can giu:  .venv\\Scripts\\python.exe scripts\\sao_luu_csdl.py")
@@ -264,6 +297,16 @@ def seed_tai_khoan_demo(db, cfg) -> list[str]:
     return tao
 
 
+def seed_vi_pham_demo(db, cfg) -> None:
+    """Vi pham, bien ban, thong bao mau (DA6). Chi CSDL demo / test (ResetBiChanError). Chay sau seed_teams, seed_tai_khoan_demo."""
+    kiem_tra_cho_phep_reset(db.get_bind().url)
+    try:
+        moi = vi_pham_demo.tao(db, cfg, utcnow())
+    except vi_pham_demo.DoDangError as e:
+        sys.exit(f"Loi: {e}")
+    print(f"{'Tao' if moi else 'Da co, giu nguyen'}: {vi_pham_demo.tom_tat(db)}")
+
+
 def import_faces(db, settings, admin: User, folder: Path, consent: bool) -> None:
     if not folder.is_dir():
         sys.exit(f"Loi: khong thay thu muc anh {folder}")
@@ -311,21 +354,33 @@ def main():
     parser.add_argument("--yes", action="store_true", help="Khong hoi xac nhan khi --reset.")
     parser.add_argument("--tai-khoan-demo", action="store_true",
                         help="Tao 6 tai khoan demo (moi vai tro 1); chi CSDL co chu test / demo trong ten.")
+    parser.add_argument("--vi-pham-demo", action="store_true",
+                        help="Tao vi pham, bien ban, thong bao mau va 6 tai khoan demo; chi CSDL co chu test / demo trong ten.")
+    parser.add_argument("--csdl-demo", action="store_true",
+                        help=f"Dung CSDL {CSDL_DEMO} va thu muc data/demo nhu demo_server.py, khong dung CSDL va thu muc trong .env.")
     args = parser.parse_args()
     if args.zone == "ca_khung":
         args.zone = ""
+    thu_muc_demo = args.csdl_demo or args.vi_pham_demo
+    if args.csdl_demo:
+        cfg.database_url = url_csdl_demo(cfg.database_url)
+    if thu_muc_demo:
+        cau_hinh_demo(cfg)
 
     db = Database(cfg.database_url)
     print(f"CSDL: {db.kind}")
     if args.reset:
         try:
-            reset_all(db, settings, ask=not args.yes)
+            reset_all(db, settings, not args.yes, THU_MUC_CON if thu_muc_demo else ("check_images", "face_samples"))
         except ResetBiChanError as e:
             sys.exit(f"Loi: {e}")
-    if args.tai_khoan_demo:  # kiem tra TRUOC khi ghi gi vao CSDL
+    if args.tai_khoan_demo or args.vi_pham_demo:  # kiem tra TRUOC khi ghi gi vao CSDL
         try:
             kiem_tra_cho_phep_reset(db.engine.url)
         except ResetBiChanError:
+            if args.vi_pham_demo:
+                sys.exit("Loi: --vi-pham-demo chi chay voi CSDL co chu 'test' hoac 'demo' trong ten, de vi pham mau khong lan voi du lieu that. "
+                         f"Khong tao gi. Them --csdl-demo de dung CSDL {CSDL_DEMO}.")
             sys.exit("Loi: --tai-khoan-demo chi chay voi CSDL co chu 'test' hoac 'demo' trong ten (tai khoan demo dung "
                      "mat khau chung, khong dua vao CSDL that). Khong tao gi.")
     chuan_bi_csdl(db)
@@ -334,12 +389,15 @@ def main():
         seed_gate(s, settings, args)
         seed_shift(s, settings, args.ca)
         seed_teams(s)
-        if args.tai_khoan_demo:
+        if args.tai_khoan_demo or args.vi_pham_demo:
             seed_tai_khoan_demo(s, cfg)
+        if args.vi_pham_demo:
+            seed_vi_pham_demo(s, cfg)
         if args.faces is not None:
             print(f"Nhap mau khuon mat tu {args.faces}:")
             import_faces(s, settings, admin, args.faces, args.dong_y)
-    print("Xong. Chay ung dung:  .venv\\Scripts\\python.exe -m uvicorn app.main:app --port 8000")
+    print("Xong. Chay ung dung:  .venv\\Scripts\\python.exe "
+          + ("docs\\bao_cao\\cong_cu\\demo_server.py" if args.csdl_demo else "-m uvicorn app.main:app --port 8000"))
 
 
 if __name__ == "__main__":

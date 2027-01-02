@@ -46,6 +46,7 @@ from src.config import load_settings  # noqa: E402
 from src.face.match import l2_normalize  # noqa: E402
 
 SETTINGS = load_settings()
+SETTINGS["face"]["recognizer"] = "sface"  # vector gia cua kich ban co 128 so nhu SFace
 ATT_VANG = SETTINGS["attendance"]
 # Kich ban 1-35 minh hoa tung ngay: tat muc "vang" de Viec can xu ly khong lan cac ngay truoc do; kich ban 36 bat lai
 ATT = {**ATT_VANG, "vang_xet_toi_da_ngay": 0}

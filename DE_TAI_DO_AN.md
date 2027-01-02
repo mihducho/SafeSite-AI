@@ -346,7 +346,7 @@ Làm lần lượt. **Hết mỗi giai đoạn: chạy toàn bộ test, báo cá
 | DA7 | Nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca | `PROMPT_DA7_CA_TANG_CA.md` |
 | DA8 | Đánh giá, tài liệu báo cáo, kịch bản demo | `PROMPT_DA8_DANH_GIA_TAI_LIEU.md` |
 
-Tình trạng ngày 31/12/2026: **DA0 đến DA5 đã đóng**, đang làm DA6.
+Tình trạng ngày 02/01/2027: **DA0 đến DA6 đã đóng**. Làm tiếp trang cấu hình camera (`docs/VIEC_TREO.md` việc 24), rồi DA7.
 
 ## 10. Đánh giá (số liệu cho báo cáo)
 
@@ -546,3 +546,10 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 11. **Một migration cho cả DA6, `0006_xu_ly_vi_pham`** (cấu trúc ở mục 7). Đã duyệt đổi tên cột `users.telegram_chat_id` thành `zalo_chat_id` (CSDL thật chưa có giá trị nào) và cho `su_kien_vi_pham.camera_id` được rỗng. Hạ cấp bị từ chối khi đã có vi phạm ghi bằng tay hoặc biên bản.
 
 Đủ 5 bước của DA6: `prompt_dai_tu/PROMPT_DA6_VI_PHAM_BIEN_BAN.md`.
+
+**2027-01-02 (đóng DA6):**
+- **DA6 đã đóng**, đủ 5 bước. Đã có: xác minh vi phạm, ghi vi phạm bằng tay, biên bản nhắc nhở PDF, chuông trên web, tin Zalo, tab Vi phạm ở chi tiết công nhân, biểu đồ 7 ngày ở Tổng quan, dữ liệu demo. Quy trình: `docs/bao_cao/04_NGHIEP_VU.md` mục 8.
+- **Thử thật 02/01/2027, camera Imou và Zalo thật, đạt:** CN008 thiếu mũ lúc 04:33:08, tới 04:33:24 gửi xong tin Zalo kèm ảnh, đúng tên. Chốt biên bản lần 2 lúc 04:40:10, khoảng 1 giây sau gửi xong tin Zalo, chuông của tổ trưởng cũng có. Chi tiết: `docs/GIAM_SAT_PHONG_LAB.md`.
+- **Chưa thử thật:** biên bản lần 3 và tin cho ban chỉ huy; mất mạng; mở đường dẫn trong tin từ điện thoại.
+- **Căn cứ pháp lý** ở mục 6.8: cần đối chiếu văn bản gốc.
+- **Để lại:** trang cấu hình camera, làm ngay sau DA6 (`docs/VIEC_TREO.md` việc 24); sao lưu phải chép kèm `data/bien_ban` (việc 25).

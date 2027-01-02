@@ -4,7 +4,8 @@
 - **Ngày chạy:** 2026-11-02 17:15.
 - **Lệnh:** `SELECT VERSION()`, `SHOW TABLES`, `SHOW CREATE TABLE <bảng>`, truy vấn `information_schema.COLUMNS`, `STATISTICS`, `KEY_COLUMN_USAGE`, `REFERENTIAL_CONSTRAINTS`.
 - **Phiên bản:** `12.2.2-MariaDB`. Bảng mã `utf8mb4`, đối chiếu `utf8mb4_unicode_ci`. Múi giờ máy chủ: `@@time_zone = SYSTEM`, `@@system_time_zone = Asia/Bangkok`.
-- **Số bảng:** 11. Bảng do `Base.metadata.create_all` tạo khi ứng dụng khởi động, định nghĩa ở `app/models.py`. Chưa dùng công cụ migration (Alembic).
+- **Số bảng lúc đó:** 11, do `Base.metadata.create_all` tạo khi ứng dụng khởi động, định nghĩa ở `app/models.py`.
+- **Mục 1 đến 6 là cấu trúc ngày 02/11/2026**, trước khi làm đồ án. Từ DA0, cấu trúc do Alembic quản lý (`migrations/`), nay là phiên bản `0006_xu_ly_vi_pham` với 23 bảng. Mục 7 có các bảng vi phạm, biên bản, thông báo. Các bảng của DA1 đến DA3 (véc tơ khuôn mặt, nhật ký hệ thống, nhà thầu, hồ sơ an toàn) và phần chạy lại toàn bộ làm ở DA8.
 
 ## 1. Sơ đồ quan hệ
 
@@ -125,7 +126,7 @@ Cột Ràng buộc: PK = khoá chính, FK = khoá ngoại, UNIQUE, NOT NULL, DEF
 
 ### `users`
 
-Tài khoản đăng nhập web. Hiện chỉ có vai trò `admin`.
+Tài khoản đăng nhập web. Lúc đó chỉ có vai trò `admin`; từ DA2 có 6 vai trò.
 
 | Cột | Kiểu MariaDB | Ràng buộc | Ý nghĩa |
 |---|---|---|---|
@@ -582,3 +583,138 @@ CREATE TABLE `nhat_ky_cham_cong` (
   CONSTRAINT `5` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
+
+## 7. Bảng vi phạm, biên bản, thông báo (DA5, DA6)
+
+- **Nguồn:** `SHOW CREATE TABLE` ngày 2027-01-02 trên một CSDL thử của MariaDB `12.2.2`, tạo bằng `alembic upgrade head` (phiên bản `0006_xu_ly_vi_pham`). Không đọc CSDL `safegate`.
+- Định nghĩa: `app/models.py`. Migration: `0005_giam_sat` (camera, vi phạm), `0006_xu_ly_vi_pham` (biên bản, thông báo, các cột xác minh), xem `migrations/README.md`.
+- Mọi khoá ngoại ở đây đều được rỗng.
+
+```mermaid
+erDiagram
+    camera_giam_sat |o--o{ su_kien_vi_pham : "camera_id"
+    workers |o--o{ su_kien_vi_pham : "worker_id, nguoi_ai_doan"
+    users |o--o{ su_kien_vi_pham : "nguoi_ghi, nguoi_xac_minh"
+    bien_ban |o--o{ su_kien_vi_pham : "bien_ban_id"
+    workers |o--o{ bien_ban : "worker_id"
+    users |o--o{ bien_ban : "nguoi_lap"
+    users |o--o{ thong_bao : "user_id"
+    su_kien_vi_pham |o--o{ thong_bao : "su_kien_id"
+    bien_ban |o--o{ thong_bao : "bien_ban_id"
+```
+
+| Bảng | Cột | Tham chiếu | Khi xoá dòng cha |
+|---|---|---|---|
+| `su_kien_vi_pham` | `camera_id` | `camera_giam_sat.id` | RESTRICT |
+| `su_kien_vi_pham` | `worker_id`, `nguoi_ai_doan` | `workers.id` | SET NULL |
+| `su_kien_vi_pham` | `nguoi_ghi`, `nguoi_xac_minh` | `users.id` | RESTRICT |
+| `su_kien_vi_pham` | `bien_ban_id` | `bien_ban.id` | RESTRICT |
+| `bien_ban` | `worker_id` | `workers.id` | SET NULL |
+| `bien_ban` | `nguoi_lap` | `users.id` | RESTRICT |
+| `thong_bao` | `user_id` | `users.id` | RESTRICT |
+| `thong_bao` | `su_kien_id` | `su_kien_vi_pham.id` | CASCADE |
+| `thong_bao` | `bien_ban_id` | `bien_ban.id` | CASCADE |
+
+Ràng buộc có ý nghĩa nghiệp vụ:
+
+- `su_kien_vi_pham.khoa` là UNIQUE (`uq_su_kien_vi_pham_khoa`): ghi lại sau khi mất kết nối CSDL không tạo dòng trùng.
+- `bien_ban.so` là UNIQUE (`uq_bien_ban_so`): hai người chốt cùng lúc không thể trùng số.
+- Một biên bản gồm nhiều vi phạm: nối bằng `su_kien_vi_pham.bien_ban_id`, không có bảng trung gian, nên một vi phạm chỉ nằm trong một biên bản.
+
+### `camera_giam_sat`
+
+Camera giám sát. Cột cấu hình để rỗng thì lấy theo `.env` hoặc `settings.yaml`.
+
+| Cột | Kiểu MariaDB | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `int(11)` | PK, AUTO_INCREMENT | Khoá chính. |
+| `ten` | `varchar(50)` | NOT NULL | Tên camera. |
+| `nguon` | `varchar(500)` |  | Số webcam, tệp video hoặc URL không có mật khẩu. `GIAM_SAT_SOURCE` trong `.env` luôn được ưu tiên. |
+| `xoay` | `int(11)` |  | Góc xoay. NULL = 0. |
+| `vung` | `longtext` (JSON) |  | Vùng giám sát. NULL = `giam_sat.vung`. |
+| `do_bat_buoc` | `longtext` (JSON) |  | Đồ bảo hộ bắt buộc. NULL = `ppe.required`. |
+| `bat` | `tinyint(1)` |  | 0 = tắt riêng camera này. |
+
+### `su_kien_vi_pham`
+
+Một vi phạm do camera thấy hoặc do người ghi; gồm cả lời nhắc chưa chấm công.
+
+| Cột | Kiểu MariaDB | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `int(11)` | PK, AUTO_INCREMENT | Số của vi phạm, dùng trên giao diện. |
+| `khoa` | `varchar(32)` | UNIQUE, NOT NULL | Chuỗi ngẫu nhiên sinh lúc mở sự kiện. |
+| `camera_id` | `int(11)` | FK | Camera. NULL khi ghi bằng tay. |
+| `loai` | `varchar(20)` | NOT NULL | `thieu_bao_ho`, `nguoi_la`, `ghi_tay`; `chua_cham_cong` là lời nhắc, không phải vi phạm. |
+| `loai_ghi_tay` | `varchar(20)` |  | Một trong 7 loại ghi bằng tay (`04_NGHIEP_VU.md` mục 8.3). |
+| `mo_ta` | `text` |  | Mô tả của người ghi. |
+| `nguoi_ghi` | `int(11)` | FK | Người ghi bằng tay. |
+| `worker_id` | `int(11)` | FK, chỉ mục | Công nhân vi phạm. NULL = chưa rõ danh tính hoặc người lạ. |
+| `danh_tinh` | `varchar(15)` | NOT NULL | `da_xac_dinh` hoặc `chua_ro`. |
+| `diem` | `float` |  | Điểm so khớp khuôn mặt của camera. |
+| `nguoi_ai_doan` | `int(11)` | FK | Người camera nhận ra lúc đầu, giữ lại khi người xác minh sửa người. |
+| `mon_thieu` | `longtext` (JSON) | NOT NULL | Danh sách món thiếu: `hardhat`, `vest`. |
+| `bat_dau_luc` | `datetime(6)` | NOT NULL, chỉ mục | Lúc bắt đầu (UTC). |
+| `ket_thuc_luc` | `datetime(6)` |  | Lúc kết thúc (UTC). NULL = đang diễn ra. |
+| `anh`, `clip` | `varchar(255)` |  | Đường dẫn tương đối trong `data/giam_sat/`. NULL = chưa ghi xong, không có, hoặc đã xoá vì quá hạn. |
+| `trang_thai` | `varchar(20)` | NOT NULL, chỉ mục | `cho_xac_minh`, `dung`, `bao_nham`. |
+| `nguoi_xac_minh` | `int(11)` | FK | Người xác minh. |
+| `xac_minh_luc` | `datetime(6)` |  | Lúc xác minh (UTC). |
+| `ly_do_xac_minh` | `text` |  | Lý do báo nhầm, hoặc lý do mở lại. |
+| `bien_ban_id` | `int(11)` | FK | Biên bản đang chứa vi phạm này. |
+| `chi_tiet` | `longtext` (JSON) | NOT NULL | Thời gian từng món, các lần lặp, lý do kết thúc. |
+| `tao_luc` | `datetime(6)` | NOT NULL | Lúc lưu (UTC). |
+
+### `bien_ban`
+
+Biên bản nhắc nhở cho một người. Bản nháp thì `so`, `lan_thu`, `muc_xu_ly`, `thong_tin` còn rỗng; lúc chốt đặt một lần rồi giữ cố định.
+
+| Cột | Kiểu MariaDB | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `int(11)` | PK, AUTO_INCREMENT | Khoá chính. |
+| `so` | `varchar(20)` | UNIQUE | Số biên bản, ví dụ `BB-2026-0001`. |
+| `worker_id` | `int(11)` | FK, chỉ mục | Người vi phạm. |
+| `vi_pham_luc` | `datetime(6)` | NOT NULL | Lúc bắt đầu của vi phạm mới nhất trong biên bản (UTC), dùng để đếm lần thứ. |
+| `lan_thu` | `int(11)` |  | Lần thứ mấy. |
+| `muc_xu_ly` | `varchar(20)` |  | `nhac_nho`, `bao_to_truong`, `de_xuat_xu_ly`. |
+| `noi_dung` | `text` |  | Nội dung nhắc nhở. |
+| `y_kien_nguoi_lao_dong` | `text` |  | Ý kiến của người lao động. |
+| `nguoi_chung_kien` | `varchar(200)` |  | Người chứng kiến. |
+| `trang_thai` | `varchar(10)` | NOT NULL, chỉ mục | `nhap`, `cho_ky`, `da_ky`, `huy`. |
+| `ly_do_huy` | `text` |  | Lý do huỷ. |
+| `nguoi_lap` | `int(11)` | FK | Người lập. |
+| `tao_luc`, `chot_luc`, `ky_luc` | `datetime(6)` | `tao_luc` NOT NULL | Lúc lập, lúc chốt, lúc nhận bản đã ký (UTC). |
+| `thong_tin` | `longtext` (JSON) |  | Mã, tên, tổ, nhà thầu, danh sách vi phạm như lúc chốt. |
+| `anh` | `longtext` (JSON) | NOT NULL | Ảnh chép từ vi phạm: `[{"vi_pham": id, "tep": đường dẫn}]`. |
+| `pdf`, `ban_ky` | `varchar(255)` |  | Đường dẫn tương đối trong `data/bien_ban/`. |
+
+### `thong_bao`
+
+Mỗi dòng là một thông báo cho một người nhận. Dòng kênh `zalo` cũng là hàng chờ gửi.
+
+| Cột | Kiểu MariaDB | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `int(11)` | PK, AUTO_INCREMENT | Khoá chính. |
+| `kenh` | `varchar(5)` | NOT NULL | `web` hoặc `zalo`. |
+| `user_id` | `int(11)` | FK, chỉ mục | Người nhận trên web. |
+| `chat_id` | `varchar(50)` |  | Nơi nhận tin Zalo. |
+| `loai` | `varchar(30)` | NOT NULL | `vi_pham`, `chua_ro` (lúc báo chưa rõ tên hoặc là người lạ), `bien_ban`. |
+| `tieu_de` | `varchar(200)` | NOT NULL | Dòng đầu. |
+| `noi_dung` | `text` |  | Chữ của biên bản, giữ như lúc chốt. Vi phạm: NULL, chữ lấy từ vi phạm lúc đọc. |
+| `duong_dan` | `varchar(255)` |  | Trang mở khi bấm. |
+| `su_kien_id`, `bien_ban_id` | `int(11)` | FK | Vi phạm hoặc biên bản được báo. |
+| `trang_thai` | `varchar(10)` | NOT NULL, chỉ mục | Web: `chua_doc`, `da_doc`. Zalo: `cho_gui`, `da_gui`, `loi`. Cả hai: `bo` (không cần báo nữa). |
+| `so_lan_thu` | `int(11)` | NOT NULL | Số lần đã thử gửi Zalo. |
+| `thu_lai_luc` | `datetime(6)` |  | Từ lúc này mới gửi (UTC). |
+| `loi_cuoi` | `text` |  | Lỗi lần gửi gần nhất, không có token và chat id. |
+| `tao_luc`, `xong_luc` | `datetime(6)` | `tao_luc` NOT NULL | Lúc tạo; lúc đã đọc, đã gửi hoặc thôi không gửi (UTC). |
+
+### `users`, cột liên quan DA6
+
+`zalo_chat_id` `varchar(50)`, được rỗng: nơi nhận tin biên bản của tổ trưởng, ban chỉ huy. Không phải số điện thoại.
+
+### Tệp của vi phạm và biên bản
+
+| Thư mục | Nội dung | Thời hạn |
+|---|---|---|
+| `data/giam_sat/<ngày>/` | Ảnh, clip minh chứng; ảnh của vi phạm ghi bằng tay | Tự xoá sau `giam_sat.luu_anh_ngay` = 90 ngày |
+| `data/bien_ban/<id biên bản>/` | PDF, bản đã ký, ảnh chép từ vi phạm | Không tự xoá. `scripts/sao_luu_csdl.py` chỉ sao lưu CSDL, nên phải chép thêm thư mục này |

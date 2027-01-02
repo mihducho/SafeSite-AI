@@ -29,6 +29,7 @@ with create_engine(url.set(database=None)).connect() as c:
     c.execute(text(f"CREATE DATABASE {DB} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"))
 demo_url = url.set(database=DB).render_as_string(hide_password=False)
 ATT, vn = kb.ATT, kb.vn
+kb.SETTINGS["face"]["recognizer"] = "sface"  # vector gia cua kich ban co 128 chieu nhu SFace, khac mo hinh dang dung (512 chieu)
 AN, BINH, CUONG = "CN001", "CN002", "CN003"
 VAO_LAM = date(2026, 10, 1)
 

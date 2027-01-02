@@ -6,9 +6,11 @@ import {
   CalendarClock, ChevronRight, ClipboardX, DoorOpen, FileWarning, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert,
   TriangleAlert, UserCheck, Users,
 } from 'lucide-react'
-import { layDanhSachViPham, layTongQuan } from '../api/endpoints.js'
+import { layDanhSachViPham, layTongQuan, layViPhamTheoNgay } from '../api/endpoints.js'
+import BieuDoCot from '../components/common/BieuDoCot.jsx'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
 import { Card, EmptyState, PageHead, Person, Pill, Skeleton, StatCard, StatusBadge } from '../components/common/ui.jsx'
+import { useSoChoXacMinh } from '../hooks/useSoChoXacMinh.js'
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents, useGateStatus, useWsState } from '../lib/events.js'
 import { gio, ngay, thuNgay } from '../lib/format.js'
@@ -20,41 +22,17 @@ import { selectUser } from '../store/authSlice.js'
 const C_DAT = '#059669'    // xanh: đã ghi công (vào / ra / bỏ qua trùng)
 const C_KHONG = '#DC2626'  // đỏ: vào thiếu bảo hộ (cổng cũ); nghi giả mạo, hồ sơ an toàn chưa đủ
 const C_VANG = '#D97706'   // vàng: chưa nhận ra, nhiều người, ngoài giờ vào ca...
-const tong = (r) => r.xanh + r.do + r.vang
 
 function HourChart({ rows, nowHour, tenDo }) {
-  const used = rows.filter((r) => tong(r) > 0).map((r) => r.gio)
+  const used = rows.filter((r) => r.xanh + r.do + r.vang > 0).map((r) => r.gio)
   const from = Math.min(6, ...used)
   const to = Math.max(18, nowHour, ...used)
-  const shown = rows.filter((r) => r.gio >= from && r.gio <= to)
-  const peak = Math.max(1, ...shown.map(tong))
-  const top = peak <= 4 ? 4 : Math.ceil(peak / 4) * 4          // trục dọc chia 4 vạch số nguyên
-  const ticks = [top, (top * 3) / 4, top / 2, top / 4, 0]
   return (
-    <div className="chart">
-      <div className="chart__y">{ticks.map((v) => <span key={v}>{Number.isInteger(v) ? v : ''}</span>)}</div>
-      <div className="chart__plot">
-        <div className="chart__gridbox">
-          {ticks.map((v) => <i key={v} className={`chart__grid${v === 0 ? ' base' : ''}`} style={{ bottom: `${(v / top) * 100}%` }} />)}
-        </div>
-        <div className="chart__bars">
-          {shown.map((r) => {
-            const total = tong(r)
-            return (
-              <div key={r.gio} className="chart__col"
-                title={`${r.gio} giờ: ${r.xanh} đã ghi công, ${r.do} ${tenDo.toLowerCase()}, ${r.vang} cần làm lại`}>
-                <div className="chart__stack" style={{ height: `${(total / top) * 100}%` }}>
-                  {r.vang > 0 && <span style={{ background: C_VANG, flexGrow: r.vang }} />}
-                  {r.do > 0 && <span style={{ background: C_KHONG, flexGrow: r.do }} />}
-                  {r.xanh > 0 && <span style={{ background: C_DAT, flexGrow: r.xanh }} />}
-                </div>
-                <span className={`chart__x${r.gio === nowHour ? ' now' : ''}`}>{r.gio}h</span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
+    <BieuDoCot cot={rows.filter((r) => r.gio >= from && r.gio <= to).map((r) => ({
+      khoa: r.gio, nhan: <>{r.gio}h</>, nay: r.gio === nowHour,
+      chu: `${r.gio} giờ: ${r.xanh} đã ghi công, ${r.do} ${tenDo.toLowerCase()}, ${r.vang} cần làm lại`,
+      phan: [[C_VANG, r.vang], [C_KHONG, r.do], [C_DAT, r.xanh]],
+    }))} />
   )
 }
 
@@ -102,6 +80,38 @@ function ViPhamCard() {
       <StatCard icon={TriangleAlert} tone={so ? 'bad' : 'ok'} label="Vi phạm hôm nay" value={so} loading={isLoading}
         sub={data ? (!so ? 'chưa có vi phạm nào' : laToTruong ? 'của công nhân trong tổ' : 'thiếu mũ, áo hoặc người lạ, lỗi khác') : ''} />
     </Link>
+  )
+}
+
+// loại vi phạm của biểu đồ 7 ngày, từ dưới lên. Ba màu cạnh nhau vẫn phân biệt được khi mù màu và đủ đậm trên nền trắng (đã đo)
+const LOAI_TRONG_NGAY = [['thieu_bao_ho', 'Thiếu mũ hoặc áo', '#B91C1C'], ['nguoi_la', 'Người lạ', '#D97706'], ['ghi_tay', 'Ghi bằng tay', '#2563EB']]
+
+/**
+ * DA6: vi phạm đã xác minh là Đúng trong 7 ngày gần nhất, tính theo ngày xảy ra, hôm nay ở cuối (máy chủ đếm; tổ trưởng chỉ đếm tổ mình).
+ * Tự làm mới khi có tin vi phạm như ViPhamCard.
+ */
+function ViPham7NgayCard() {
+  const laToTruong = useSelector(selectUser)?.vai_tro === 'to_truong'
+  const soCho = useSoChoXacMinh()
+  const { data } = useQuery({ queryKey: ['vi-pham', 'theo-ngay'], queryFn: layViPhamTheoNgay, staleTime: 0, refetchInterval: 60_000 })
+  const ds = data?.ds ?? []
+  const so = ds.reduce((t, d) => t + LOAI_TRONG_NGAY.reduce((n, [k]) => n + d[k], 0), 0)
+  return (
+    <Card className="chart-card" title="Vi phạm đã xác minh, 7 ngày qua" sub={data ? `${so} vi phạm đúng${laToTruong ? ' của tổ' : ''}` : ' '}
+      end={<div className="legend">{LOAI_TRONG_NGAY.map(([k, ten, mau]) => <span key={k}><i style={{ background: mau }} />{ten}</span>)}</div>}>
+      {!data ? <Skeleton height={220} /> : (
+        <BieuDoCot coSo cot={ds.map((d, i) => ({
+          khoa: d.ngay, nhan: ngay(d.ngay).slice(0, 5), nay: i === ds.length - 1,
+          chu: `${thuNgay(d.ngay)}: ${LOAI_TRONG_NGAY.map(([k, ten]) => `${d[k]} ${ten.toLowerCase()}`).join(', ')}`,
+          phan: LOAI_TRONG_NGAY.map(([k, , mau]) => [mau, d[k]]).reverse(),
+        }))} />
+      )}
+      {soCho > 0 && (
+        <Link to="/vi-pham?ngay=&trang_thai=cho_xac_minh" className="note warn mt-3">
+          <TriangleAlert size={16} />Còn {soCho} vi phạm chờ xác minh, chưa tính ở đây<ChevronRight size={16} className="ms-auto" />
+        </Link>
+      )}
+    </Card>
   )
 }
 
@@ -203,14 +213,17 @@ export default function DashboardPage() {
     return (
       <div className="page">
         <PageHead title="Tổng quan hôm nay" sub={data ? thuNgay(data.ngay) : ' '} />
-        <div className="grid grid-2-1 mb-3">
-          <div className="grid grid-3">
-            <StatCard icon={Users} tone="neutral" label="Công nhân đang làm" value={d.so_cong_nhan} loading={isLoading}
-              sub="trong danh sách đang làm việc" />
-            {xemViPham && <ViPhamCard />}
-            {viecCard}
+        <div className="grid grid-2-1 start mb-3">
+          <div>
+            <div className="grid grid-3 mb-3">
+              <StatCard icon={Users} tone="neutral" label="Công nhân đang làm" value={d.so_cong_nhan} loading={isLoading}
+                sub="trong danh sách đang làm việc" />
+              {xemViPham && <ViPhamCard />}
+              {viecCard}
+            </div>
+            {xemViPham && <ViPham7NgayCard />}
           </div>
-          <GateCard xemLuot={false} />
+          <div><GateCard xemLuot={false} /></div>
         </div>
         {d.dieu_kien_hom_nay && <DieuKienCards dem={d.dieu_kien_hom_nay} sapHetHan={d.sap_het_han ?? []} />}
       </div>
@@ -285,22 +298,25 @@ export default function DashboardPage() {
                 </table></div>
               )}
         </Card>
-        <Card title="Đang có mặt" sub={data ? `${d.dang_co_mat_ds.length} người` : ''} flush>
-          {isLoading ? <div className="sg-card__body"><Skeleton height={40} /></div>
-            : !d.dang_co_mat_ds.length ? <EmptyState icon={DoorOpen} title="Chưa có ai đang có mặt" text={chi ? 'Công nhân được nhận ra ở cổng sẽ được ghi giờ vào và hiện ở đây.' : 'Công nhân qua cổng đủ bảo hộ sẽ được ghi giờ vào và hiện ở đây.'} />
-              : (
-                <div className="table-wrap no-max"><table className="sg-table">
-                  <tbody>
-                    {d.dang_co_mat_ds.map((p) => (
-                      <tr key={p.worker_id}>
-                        <td><Person name={p.ho_ten} code={p.ma} sub={p.to_doi} workerId={p.worker_id} to={`/cong-nhan/${p.worker_id}`} /></td>
-                        <td className="right num"><Pill tone="ok">vào {p.gio_vao}</Pill></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-              )}
-        </Card>
+        <div>
+          {xemViPham && <div className="mb-3"><ViPham7NgayCard /></div>}
+          <Card title="Đang có mặt" sub={data ? `${d.dang_co_mat_ds.length} người` : ''} flush>
+            {isLoading ? <div className="sg-card__body"><Skeleton height={40} /></div>
+              : !d.dang_co_mat_ds.length ? <EmptyState icon={DoorOpen} title="Chưa có ai đang có mặt" text={chi ? 'Công nhân được nhận ra ở cổng sẽ được ghi giờ vào và hiện ở đây.' : 'Công nhân qua cổng đủ bảo hộ sẽ được ghi giờ vào và hiện ở đây.'} />
+                : (
+                  <div className="table-wrap no-max"><table className="sg-table">
+                    <tbody>
+                      {d.dang_co_mat_ds.map((p) => (
+                        <tr key={p.worker_id}>
+                          <td><Person name={p.ho_ten} code={p.ma} sub={p.to_doi} workerId={p.worker_id} to={`/cong-nhan/${p.worker_id}`} /></td>
+                          <td className="right num"><Pill tone="ok">vào {p.gio_vao}</Pill></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table></div>
+                )}
+          </Card>
+        </div>
       </div>
       <CheckDetailModal id={checkId} onHide={() => setCheckId(null)} />
     </div>

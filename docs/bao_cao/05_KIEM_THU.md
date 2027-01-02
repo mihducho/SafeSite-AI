@@ -1,5 +1,7 @@
 # Kiểm thử
 
+Mục 1 đến 6 là kết quả ngày 02 và 03/11/2026, giai đoạn TTTN (350 test). **Kết quả hiện nay, sau DA6, ở mục 7.**
+
 ## 1. Dòng tổng kết
 
 Lệnh: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (kèm `TEST_DATABASE_URL` khi chạy trên MariaDB). Dán nguyên từ đầu ra.
@@ -14,7 +16,7 @@ Lệnh: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (kèm `TEST_
 Trong 350 test có 6 test của công cụ đo `scripts/do_truc_tiep.py` và 20 test của loại việc Vắng chưa có phép (`tests/test_vang_chua_phep.py`). Trước khi thêm loại việc này là 330 test.
 Đầu ra đầy đủ từng test: `ket_qua_goc/test_sqlite.txt`, `ket_qua_goc/test_mariadb.txt`. Không có test nào `FAIL`, `ERROR` hay `skipped`.
 
-**Giới hạn:** test giao diện chỉ có 1 kịch bản: đăng nhập, mở từng trang, kiểm tra có dữ liệu thật, không lỗi JavaScript, không còn emoji hay mã kỹ thuật trên giao diện. Thao tác chi tiết không có test Playwright; luồng Vắng chưa có phép được kiểm tra một lần trên trình duyệt thật, xem mục 6. Phần lớn test AI dùng box và vector giả, trừ `FaceDetectorRealTest` và `YoloDetectorTest`.
+**Giới hạn lúc đó:** test giao diện mới có 1 kịch bản: đăng nhập, mở từng trang, kiểm tra có dữ liệu thật, không lỗi JavaScript, không còn emoji hay mã kỹ thuật trên giao diện. Thao tác chi tiết không có test Playwright; luồng Vắng chưa có phép được kiểm tra một lần trên trình duyệt thật, xem mục 6. Phần lớn test AI dùng box và vector giả, trừ `FaceDetectorRealTest` và `YoloDetectorTest`.
 
 ## 2. Số test theo nhóm
 
@@ -145,6 +147,7 @@ Trong 350 test có 6 test của công cụ đo `scripts/do_truc_tiep.py` và 20 
 
 - **Lệnh:** `.venv\Scripts\python.exe scripts\kich_ban_cham_cong.py`
 - **Ngày chạy:** 2026-11-03.
+- **Từ 23/12/2026 (DA1) lệnh này dừng vì lỗi khi chạy riêng, đã sửa ngày 02/01/2027:** kịch bản dùng vector giả 128 số của SFace, còn mặc định đã đổi sang `w600k_r50` 512 số, nên nay kịch bản tự đặt SFace. Ứng dụng không bị ảnh hưởng. Chạy lại đủ 36 kịch bản, chỉ khác tệp kết quả đầy đủ ở hai chỗ: các lượt ghi giờ vào có thêm câu "Hồ sơ an toàn chưa đủ, mời gặp cán bộ" (có từ DA3), và số lần thắng của luồng A và B trong kịch bản 23.
 - **Cách chạy:** gọi đúng hàm nghiệp vụ với lượt giả và thời điểm giả lập, mỗi kịch bản một CSDL SQLite trong bộ nhớ, không đụng CSDL thật.
 - **Kết quả đầy đủ:** `ket_qua_goc/kich_ban_cham_cong_ket_qua.txt` (36 kịch bản, 545 dòng). Trong phụ lục của `LOGIC_CHAM_CONG.md`, kịch bản 1–35 là bản chạy ngày 31/10, kịch bản 36 chạy ngày 03/11.
 - **Tham số:** kịch bản 1–35 đặt `vang_xet_toi_da_ngay = 0` để danh sách chỉ hiện việc của ngày đang minh hoạ; kịch bản 36 dùng giá trị của `settings.yaml`.
@@ -222,3 +225,64 @@ Chạy một lần ngày 03/11/2026 bằng `cong_cu/chup_vang.py` trên máy ch�
 - **Lỗi từ backend:** ngày vừa được xác nhận ở nơi khác thì trong hộp hiện đúng câu `Ngày {dd/mm/yyyy} đã được xác nhận vắng không phép`.
 - **Bảng công tháng:** ô ngày đã xác nhận có chú thích `Đã xác nhận không phép`, cùng lớp màu với ô vắng chưa xác nhận.
 - **Mở ngày công:** sang Bảng công ngày đúng ngày, đúng người, dòng mở sẵn; hộp Ngày công có nút **Thêm phiên**.
+
+## 7. Kết quả sau DA6 (02/01/2027)
+
+Lệnh như mục 1. Để chạy nhanh, bộ test Python được chia thành nhiều tiến trình cùng lúc, trên MariaDB mỗi tiến trình một CSDL test riêng, nên không có một dòng `Ran … tests` chung. Số dưới đây là tổng các tiến trình, đầu ra gộp ở `ket_qua_goc/test_da6_20270102.txt`.
+
+| Bộ test | Số test | Bỏ qua | Lỗi |
+|---|---|---|---|
+| Python, SQLite (mặc định) | 1096 | 21 | 0 |
+| Python, MariaDB 12.2, CSDL có chữ `test` trong tên | 1096 | 1 | 0 |
+| Giao diện, Playwright 1.64.1 trên Microsoft Edge | 93 | 0 | 0 |
+
+- **Bỏ qua trên SQLite:** các test chỉ chạy được trên MariaDB (hai kết nối thật cùng lúc, khoá dòng, cột vector, cấu trúc bảng). Một test bỏ qua trên MariaDB là test chỉ dành cho SQLite.
+- **Không có test nào gọi Zalo thật hay mở camera thật.** Zalo là máy chủ giả trong bộ nhớ; thư viện dùng để gọi Zalo bị chặn ra mạng trong lúc test, kể cả khi `.env` của máy đang bật Zalo.
+- **Thử lại chính các test của bước 5:** cố ý làm sai từng chỗ trên bản sao của mã, 42 kiểu ở phần Python và 25 kiểu ở giao diện. Lần đầu có 2 kiểu không test nào bắt được nên đã thêm test; nay cả 67 kiểu đều làm ít nhất một test báo lỗi.
+
+### Test của DA6
+
+| Tệp | Số test | Kiểm tra gì |
+|---|---|---|
+| `tests/test_zalo.py` | 26 | Gọi Zalo Bot, lỗi nào được thử lại, không lộ token và chat id, `scripts/thu_zalo.py` |
+| `tests/test_xu_ly_vi_pham.py` | 30 | Xác minh một hoặc nhiều vi phạm, sửa người, mở lại, ghi bằng tay, hai người bấm cùng lúc, migration 0006 |
+| `tests/test_bien_ban.py` | 36 | Lập, sửa, chốt, huỷ biên bản, đếm lần, cấp số, nội dung PDF, bản đã ký, quyền |
+| `tests/test_thong_bao.py` | 38 | Ai nhận thông báo, gộp người chưa rõ tên, chuông, dọn thông báo cũ |
+| `tests/test_gui_zalo.py` | 28 | Hàng chờ gửi Zalo, thử lại, quá hạn, khởi động lại, không làm chậm phần khác |
+| `tests/test_bieu_do_vi_pham.py` | 12 | Số liệu biểu đồ 7 ngày, lần thứ mấy, danh sách vi phạm của một người |
+| `tests/test_du_lieu_demo.py` | 16 | Máy chủ demo, dữ liệu demo, chặn CSDL thật |
+
+| Tệp Playwright | Số bài | Kiểm tra gì |
+|---|---|---|
+| `xu_ly_vi_pham.spec.js` | 17 | Xác minh, chọn nhiều, sửa người, ghi vi phạm bằng tay |
+| `bien_ban.spec.js` | 14 | Lập, sửa, chốt, huỷ biên bản, tải bản đã ký, hai người cùng mở |
+| `thong_bao.spec.js` | 9 | Chuông, đánh dấu đã đọc, đúng người nhận |
+| `bieu_do_vi_pham.spec.js` | 14 | Biểu đồ 7 ngày theo vai trò, tab Vi phạm ở chi tiết công nhân |
+| `giam_sat.spec.js` | 28 | Trang Giám sát, danh sách vi phạm, ảnh và clip (DA5) |
+| `phan_quyen.spec.js` | 6 | Menu và trang cấm của 6 vai trò (DA2) |
+| `ho_so.spec.js` | 4 | Hồ sơ an toàn (DA3) |
+| `giao_dien.spec.js` | 1 | Đăng nhập, mở từng trang |
+
+Các trang của DA6 được kiểm tra cả ở cỡ điện thoại (rộng 390 điểm ảnh, biểu đồ, tab Vi phạm và chuông thêm cỡ 360): không tràn ngang.
+
+### Test case tiêu biểu của DA6
+
+| Mã | Tình huống | Kết quả mong đợi | Test |
+|---|---|---|---|
+| VP1 | Xác minh nhiều vi phạm, trong đó một vi phạm không hợp lệ | Không vi phạm nào bị đổi | `test_tat_ca_hoac_khong_lam_gi` |
+| VP2 | Hai người xử lý cùng vi phạm đúng một lúc, lặp 10 lần | Mỗi lần chỉ một người được, người kia được báo vi phạm vừa đổi | `test_bam_cung_luc_chi_mot_nguoi_duoc` |
+| VP3 | 9 vi phạm trong một biên bản | Vẫn là lần 1; biên bản sau là lần 2 | `test_chin_vi_pham_mot_bien_ban_la_mot_lan` |
+| VP4 | Vi phạm mới xảy ra sau vi phạm của biên bản trước đúng 30 ngày; sau 30 ngày 1 giây | Lần 2; lần 1 | `test_moc_30_ngay` |
+| VP5 | Biên bản nháp, biên bản đã huỷ | Không tính vào lần thứ | `test_ban_nhap_ban_huy_khong_tinh` |
+| VP6 | Ba biên bản chốt cùng lúc | Ba số liền nhau, không trùng | `test_chot_cung_luc_khong_trung_so` |
+| VP7 | Lỗi lúc ghi PDF khi chốt | Bản nháp còn nguyên, chưa mất số | `test_ghi_tep_loi_thi_chua_chot` |
+| VP8 | Ảnh gốc hết hạn lưu và bị xoá | Ảnh trong biên bản vẫn còn | `test_anh_con_sau_khi_don_anh_qua_han` |
+| VP9 | Người chưa rõ tên vi phạm liên tục | Mỗi camera tối đa một thông báo trong 5 phút | `test_moi_camera_mot_thong_bao_trong_gian_cach` |
+| VP10 | Chốt biên bản lần 1, lần 2, lần 3 | Lần 1 không báo; lần 2 báo tổ trưởng; lần 3 báo thêm ban chỉ huy | `test_lan_2_bao_to_truong_tu_lan_3_them_ban_chi_huy` |
+| VP11 | Mất mạng lúc gửi Zalo | Gửi lại sau 1, 5, 30, 120 phút; sau 5 lần thì thôi | `test_mat_mang_thu_lai_thua_dan_roi_thoi` |
+| VP12 | Zalo báo lỗi | Log và câu lỗi không có token, không có chat id | `test_log_khi_gui_loi_khong_co_token_chat_id` |
+| VP13 | Vi phạm lúc 23:59:59 và 00:00 giờ Việt Nam | Vào đúng cột của ngày đó trên biểu đồ | `test_quanh_nua_dem` |
+| VP14 | Vi phạm Báo nhầm, Chờ xác minh, lời nhắc chưa chấm công | Không tính vào biểu đồ | `test_chi_tinh_dung_va_tach_ba_loai` |
+| VP15 | 6 vai trò hỏi số liệu biểu đồ | Quản trị, ban chỉ huy, giám sát an toàn thấy tất cả; tổ trưởng chỉ thấy tổ mình; nhân sự, bảo vệ bị từ chối | `test_sau_vai_tro` |
+| VP16 | Tạo dữ liệu demo khi đang trỏ tới CSDL thật | Bị chặn, không ghi gì | `test_vi_pham_demo_bi_chan_tren_csdl_that` |
+| VP17 | Bật máy chủ demo khi `.env` đang bật Zalo và giám sát | Không gửi Zalo, không mở camera, không đụng thư mục thật | `test_khoi_dong` |

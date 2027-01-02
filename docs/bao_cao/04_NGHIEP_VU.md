@@ -7,8 +7,10 @@ Câu thông báo chép đúng từ code (`app/services/luot.py`, `cham_cong.py`,
 | Tác nhân | Vai trò | Có tài khoản? |
 |---|---|---|
 | Công nhân | Đứng trước camera ở cổng để vào, ra. | Không |
-| Cán bộ quản lý (tài khoản `admin`) | Quản lý công nhân, đăng ký mặt, xem và sửa bảng công, xử lý phép, cấu hình ca và cổng. | Có, một vai trò duy nhất |
+| Cán bộ quản lý | Quản lý công nhân, đăng ký mặt, xem và sửa bảng công, xử lý phép, cấu hình ca và cổng. | Có. Từ DA2 chia thành 6 vai trò, quyền từng vai trò: `03_API_VA_GIAO_DIEN.md` mục 6 |
+| Giám sát an toàn (một trong 6 vai trò) | Xem camera giám sát, xác minh vi phạm, ghi vi phạm bằng tay, lập biên bản nhắc nhở. | Có |
 | Hệ thống cổng | Camera, vòng lặp cổng, tác vụ nền đánh dấu thiếu giờ ra. | Không áp dụng |
+| Hệ thống giám sát (DA5) | Camera phòng lab, phát hiện thiếu mũ, áo và người lạ, lưu ảnh và clip, gửi thông báo. | Không áp dụng |
 
 ## 2. Danh sách use case
 
@@ -34,12 +36,16 @@ Câu thông báo chép đúng từ code (`app/services/luot.py`, `cham_cong.py`,
 | UC16 | Cấu hình ca, ngày nghỉ hằng tuần | Cán bộ | Đã làm (một ca) |
 | UC17 | Cấu hình cổng: nguồn camera, xoay, đồ bảo hộ, vẽ vùng | Cán bộ | Đã làm (một cổng) |
 | UC18 | Đánh dấu thiếu giờ ra tự động | Hệ thống | Đã làm |
-| UC19 | Phân quyền nhiều vai trò (cán bộ an toàn, tổ trưởng) | Cán bộ | Mới thiết kế |
+| UC19 | Phân quyền nhiều vai trò (cán bộ an toàn, tổ trưởng) | Cán bộ | Đã làm (DA2): 6 vai trò, `03_API_VA_GIAO_DIEN.md` mục 6 |
 | UC20 | Nhiều ca, phân ca, ca qua đêm, tăng ca | Cán bộ | Mới thiết kế |
 | UC21 | Nhiều cổng | Cán bộ | Mới thiết kế |
-| UC22 | Tự xoá ảnh quá hạn | Hệ thống | Mới thiết kế |
-| UC23 | Chống giả mạo khuôn mặt | Hệ thống | Mới thiết kế |
-| UC24 | Thông báo Zalo, Telegram | Hệ thống | Mới thiết kế |
+| UC22 | Tự xoá ảnh quá hạn | Hệ thống | Đã làm một phần (DA5): ảnh, clip vi phạm quá 90 ngày. Ảnh lượt ở cổng chưa tự xoá |
+| UC23 | Chống giả mạo khuôn mặt | Hệ thống | Đã làm (DA1), mặc định tắt vì chưa đo chính thức |
+| UC24 | Thông báo vi phạm, biên bản: chuông trên web và tin Zalo | Hệ thống | Đã làm (DA6), mục 8.5 |
+| UC25 | Giám sát phòng lab: phát hiện thiếu mũ, áo và người lạ, lưu ảnh và clip | Hệ thống | Đã làm (DA5), `docs/GIAM_SAT_PHONG_LAB.md` |
+| UC26 | Xác minh vi phạm | Giám sát an toàn | Đã làm (DA6), đặc tả ở mục 8.2 |
+| UC27 | Ghi vi phạm bằng tay | Giám sát an toàn | Đã làm (DA6), đặc tả ở mục 8.3 |
+| UC28 | Lập biên bản nhắc nhở | Giám sát an toàn | Đã làm (DA6), đặc tả ở mục 8.4 |
 
 ## 3. UC01: Chấm công tại cổng bằng khuôn mặt
 
@@ -237,7 +243,7 @@ Màu đỏ chỉ dùng cho lượt **vào** của người **đã nhận ra** b�
 | R3 | Chấm tay bắt buộc có lý do. Không chấm cho thời điểm chưa tới. Không chồng lấn. Mỗi lúc chỉ một phiên mở. | |
 | R4 | Phiên không xoá khỏi CSDL: huỷ chuyển `trang_thai = huy`, không còn tính công. | |
 | R5 | Nhãn "Sửa tay" (`co_sua_tay`): có phiên nguồn thủ công hoặc có phiên bị huỷ. Giữ luôn, kể cả khi đã huỷ phiên chấm tay. | |
-| R6 | Phép tạo là duyệt luôn (`da_duyet`) vì chỉ có một vai trò. | |
+| R6 | Người có quyền `phep.duyet` tạo phép thì được duyệt luôn (`da_duyet`). Tổ trưởng tạo thì chờ duyệt (DA2). | |
 | R7 | Có phép thì không tính vi phạm; ngày công vẫn 1 như ngày không phép. | |
 | R8 | Dung sai: ra trước giờ được về, hoặc vào sau giờ dự kiến đến, tối đa 15 phút vẫn là có phép. | `dung_sai_phep_phut` 15 |
 | R9 | "Có tính công": đi muộn, về sớm mặc định không tích; phép ra ngoài công việc mặc định tích. Chỉ phần **nằm trong phép** được cộng vào công quy đổi. | |
@@ -251,3 +257,124 @@ Màu đỏ chỉ dùng cho lượt **vào** của người **đã nhận ra** b�
 Bản đầy đủ, đúng với chấm công v2 và phép: **`LOGIC_CHAM_CONG.md`** trong cùng thư mục, chép từ `docs/LOGIC_CHAM_CONG.md` (cập nhật lần cuối 31/10/2026, commit `3638aac`).
 
 Đã đối chiếu ngày 02/11/2026: phụ lục kết quả của tệp đó giống hệt lần chạy lại `scripts/kich_ban_cham_cong.py`, trừ kịch bản 23 (song song, ngẫu nhiên theo thiết kế). Sau `3638aac`, mã backend không đổi. Tệp đó ghi "324 test"; tổng hiện tại là 330 vì có thêm 6 test của công cụ đo.
+
+## 8. Xử lý vi phạm (DA5, DA6)
+
+Camera chỉ phát hiện; con người xem ảnh, clip rồi mới kết luận. Chi tiết kỹ thuật: `docs/GIAM_SAT_PHONG_LAB.md`. API: `03_API_VA_GIAO_DIEN.md` mục 2. Bảng dữ liệu: `02_CSDL.md` mục 7. Câu thông báo trong mục này chép từ `app/services/xu_ly_vi_pham.py`, `bien_ban.py`, `thong_bao.py`.
+
+### 8.1. Quy trình
+
+```mermaid
+flowchart TD
+    A["Camera thấy thiếu mũ, áo hoặc người lạ"] --> B["Lưu vi phạm: Chờ xác minh"]
+    B --> C["Báo giám sát an toàn: chuông trên web, tin Zalo"]
+    C --> D{"Giám sát an toàn xem ảnh, clip"}
+    D -->|"Báo nhầm, kèm lý do"| E["Không tính, vẫn giữ lại để xem"]
+    D -->|"Đúng, hoặc Sửa người"| F["Đúng vi phạm"]
+    G["Giám sát an toàn ghi vi phạm bằng tay"] --> F
+    F --> H["Lập bản nháp biên bản cho một người"]
+    H --> I["Chốt: cấp số, lưu PDF, tính lần thứ mấy"]
+    I -->|"Lần 1"| J["In, ký"]
+    I -->|"Lần 2"| K["Báo tổ trưởng"]
+    I -->|"Từ lần 3"| L["Báo tổ trưởng và ban chỉ huy"]
+    K --> J
+    L --> J
+    J --> M["Tải bản đã ký lên: Đã ký"]
+```
+
+| Đối tượng | Trạng thái |
+|---|---|
+| Vi phạm | `cho_xac_minh` (Chờ xác minh), `dung` (Đúng vi phạm), `bao_nham` (Báo nhầm) |
+| Biên bản | `nhap` (Bản nháp), `cho_ky` (Chờ ký), `da_ky` (Đã ký), `huy` (Đã huỷ) |
+
+### 8.2. UC26: Xác minh vi phạm
+
+| Mục | Nội dung |
+|---|---|
+| **Mã** | UC26 |
+| **Tên** | Xác minh vi phạm do camera phát hiện |
+| **Tác nhân** | Giám sát an toàn, Quản trị (quyền `vi_pham.xac_minh`) |
+| **Mô tả** | Xem ảnh, clip của vi phạm rồi kết luận Đúng, Báo nhầm, hoặc chọn lại đúng công nhân. Làm được cho nhiều vi phạm một lần. |
+| **Tiền điều kiện** | Có vi phạm Chờ xác minh. |
+| **Luồng chính** | 1. Mở vi phạm từ chuông, tin Zalo, hoặc nút **Chờ xác minh (N)** ở trang Vi phạm.<br>2. Xem ảnh, clip, thời gian thiếu từng món.<br>3. Bấm **Đúng**. Vi phạm thành Đúng vi phạm. |
+| **Luồng thay thế: báo nhầm** | Bấm **Báo nhầm**, nhập lý do (bắt buộc). Vi phạm không được tính nhưng vẫn giữ lại để xem. |
+| **Luồng thay thế: sai người** | Bấm **Sửa người**, chọn công nhân. Vi phạm tính cho người được chọn và là Đúng vi phạm. Chỉ với vi phạm thiếu đồ; người camera nhận lúc đầu vẫn được giữ lại để biết camera nhận nhầm bao nhiêu lần. |
+| **Luồng thay thế: nhiều vi phạm** | Tích chọn các vi phạm đang chờ trên một trang (tối đa 50) rồi bấm một trong ba nút trên. |
+| **Luồng thay thế: mở lại** | Chỉ quản trị: bấm **Mở lại**, nhập lý do. Vi phạm về Chờ xác minh, tên về lại như camera nhận. |
+| **Hậu điều kiện** | Mỗi vi phạm một dòng `nhat_ky_he_thong` (cũ, mới, lý do, người làm). Camera vẫn đang theo dõi người đó cũng không đổi lại kết quả xác minh. |
+
+### 8.3. UC27: Ghi vi phạm bằng tay
+
+| Mục | Nội dung |
+|---|---|
+| **Mã** | UC27 |
+| **Tên** | Ghi vi phạm camera không thấy |
+| **Tác nhân** | Giám sát an toàn, Quản trị |
+| **Luồng chính** | 1. Ở trang Vi phạm bấm **Ghi vi phạm**.<br>2. Chọn loại, công nhân, thời điểm; tuỳ chọn mô tả và ảnh JPG, PNG.<br>3. Lưu. Vi phạm là Đúng vi phạm ngay, không phải xác minh lại. |
+| **Bảy loại** | Hút thuốc sai nơi quy định; Không đeo dây an toàn khi làm trên cao; Vào khu vực cấm hoặc nguy hiểm; Dùng máy, thiết bị khi chưa được phép hoặc sai cách; Uống rượu bia trong giờ làm; Thiếu đồ bảo hộ khác (giày, găng tay, kính); Vi phạm khác (bắt buộc mô tả). |
+| **Hậu điều kiện** | Một dòng `su_kien_vi_pham` loại `ghi_tay`, không có camera. Không gửi thông báo. Ghi nhật ký hệ thống. |
+
+### 8.4. UC28: Lập biên bản nhắc nhở
+
+| Mục | Nội dung |
+|---|---|
+| **Mã** | UC28 |
+| **Tên** | Lập, chốt, ký, huỷ biên bản nhắc nhở |
+| **Tác nhân** | Giám sát an toàn, Quản trị. Ban chỉ huy chỉ xem; tổ trưởng chỉ xem biên bản của tổ mình |
+| **Tiền điều kiện** | Có vi phạm Đúng, đã rõ là ai, chưa nằm trong biên bản nào. |
+| **Luồng chính** | 1. Ở một vi phạm đúng bấm **Lập biên bản**. Hệ thống chọn sẵn các vi phạm đúng cùng ngày của người đó và cho biết trước là lần thứ mấy.<br>2. Bấm **Tạo bản nháp**; thêm, bỏ vi phạm; điền nội dung nhắc nhở, ý kiến người lao động, người chứng kiến (đều không bắt buộc).<br>3. Bấm **Chốt để in**: cấp số, lưu PDF, khoá nội dung, báo người liên quan từ lần 2.<br>4. In, ký, rồi tải bản đã ký lên (PDF, JPG, PNG). Biên bản thành Đã ký. |
+| **Luồng thay thế: huỷ** | Huỷ bản nháp hoặc biên bản chờ ký, bắt buộc lý do. Số đã cấp không dùng lại. Các vi phạm được lập biên bản khác. |
+| **Hậu điều kiện** | PDF, bản đã ký và ảnh chép từ vi phạm nằm trong `data/bien_ban/`. Lập, chốt, ký, huỷ đều ghi nhật ký hệ thống. Tên, tổ, nhà thầu, danh sách vi phạm giữ như lúc chốt. |
+
+### 8.5. UC24: Thông báo
+
+| Việc | Chuông trên web | Tin Zalo (khi bật) |
+|---|---|---|
+| Camera phát hiện thiếu đồ bảo hộ, người lạ | Quản trị, giám sát an toàn | Các chat id đặt trong `.env` |
+| Chốt biên bản lần 2 | Tổ trưởng của người đó | Tổ trưởng đó, nếu tài khoản có Zalo chat id |
+| Chốt biên bản từ lần 3 | Tổ trưởng của người đó và ban chỉ huy | Những người đó, nếu tài khoản có Zalo chat id |
+
+Web là kênh chính. Zalo là kênh phụ, mặc định tắt; bật thì tên và ảnh vi phạm đi qua máy chủ của Zalo. Không báo: vi phạm ghi bằng tay, lời nhắc chưa chấm công, biên bản lần 1.
+
+### 8.6. Câu thông báo
+
+`{...}` là giá trị thật.
+
+| Tình huống | Câu thông báo |
+|---|---|
+| Xác minh: thiếu lý do | `Nhập lý do báo nhầm`; `Nhập lý do mở lại` |
+| Xác minh: người khác vừa xử lý trước | `Vi phạm số {số} đã được {ai} xử lý lúc {HH:MM} ngày {dd/mm/yyyy}: {trạng thái}. Chưa thay đổi gì, hãy xem lại rồi làm lại.` |
+| Xác minh: vi phạm đã nằm trong biên bản | `Vi phạm số {số} đã nằm trong biên bản nên không đổi được. Muốn đổi thì huỷ biên bản trước.` |
+| Xác minh: sửa người cho người lạ, vi phạm ghi tay | `Vi phạm số {số} không sửa người được, chỉ sửa được vi phạm thiếu đồ bảo hộ do camera phát hiện.` |
+| Xác minh: mở lại mà không phải quản trị | `Chỉ quản trị mở lại được vi phạm đã xử lý` |
+| Ghi tay: thời điểm chưa tới | `Thời điểm vi phạm không được ở tương lai` |
+| Ghi tay: quá cũ | `Chỉ ghi được vi phạm trong {n} ngày gần đây` |
+| Ghi tay: bấm hai lần | `Vi phạm này đã được ghi rồi (số {số})` |
+| Ghi tay: vi phạm khác mà không mô tả | `Chọn vi phạm khác thì phải ghi mô tả` |
+| Biên bản: vi phạm chưa xác minh | `Vi phạm số {số} chưa được xác nhận là đúng nên không đưa vào biên bản được.` |
+| Biên bản: chưa rõ danh tính | `Vi phạm số {số} chưa rõ là ai nên không lập biên bản được.` |
+| Biên bản: nhiều người | `Một biên bản chỉ gồm vi phạm của cùng một người.` |
+| Biên bản: đang có bản nháp | `{mã} {tên} đang có một bản nháp chưa chốt. Mở bản nháp đó để thêm vi phạm, hoặc huỷ nó trước.` |
+| Biên bản: người khác vừa đổi | `Biên bản vừa thay đổi so với bản bạn đang xem. Hãy xem lại rồi làm lại.` |
+| Chốt: còn vi phạm đang diễn ra | `Vi phạm số {số} còn đang diễn ra nên chưa chốt được. Chờ camera ghi nhận xong, hoặc bỏ vi phạm đó ra khỏi biên bản.` |
+| Huỷ: đã ký | `Biên bản {số} đã ký nên không huỷ được.` |
+
+### 8.7. Quy tắc nghiệp vụ
+
+| Mã | Quy tắc | Tham số |
+|---|---|---|
+| R1 | Camera chỉ phát hiện, con người xác minh. Chỉ vi phạm Đúng được đưa vào biên bản và biểu đồ 7 ngày. | |
+| R2 | Có mặt mà chưa chấm công (`chua_cham_cong`) chỉ là lời nhắc: không xác minh, không lập biên bản, không thông báo, không đếm. Đi muộn, về sớm thuộc chấm công, không ghi là vi phạm. | |
+| R3 | Xử lý nhiều vi phạm một lần: làm được tất cả hoặc không làm gì. Hai người cùng xử lý thì người sau được báo, không ghi đè. | tối đa 50 |
+| R4 | Vi phạm nằm trong biên bản chưa huỷ thì không đổi được. | |
+| R5 | Một biên bản gồm được nhiều vi phạm của **cùng một** người. Mỗi người tối đa một bản nháp. | tối đa 50 |
+| R6 | **Lần thứ** = 1 + số biên bản đã chốt (chờ ký, đã ký) của người đó có thời điểm vi phạm trong 30 ngày trước thời điểm vi phạm của biên bản này. Không đếm theo số vi phạm: 9 vi phạm trong một biên bản là một lần. Bản nháp, bản huỷ không tính. Tính lại lúc chốt rồi giữ cố định. | `vi_pham.cua_so_ngay` 30 |
+| R7 | **Mức xử lý** in trong biên bản. Lần 1: `Nhắc nhở`. Lần 2: `Nhắc nhở và báo tổ trưởng`. Từ lần 3: `Nhắc nhở, báo ban chỉ huy và đề xuất xử lý theo nội quy lao động`. | |
+| R8 | **Không phạt tiền, không trừ lương, không tự kỷ luật.** Biên bản nhắc nhở không phải quyết định kỷ luật. | |
+| R9 | Số `BB-<năm>-<4 chữ số>`, năm theo giờ Việt Nam. Số đã cấp không dùng lại, kể cả khi huỷ. | |
+| R10 | Biên bản đã ký thì không huỷ, không thay tệp được. | |
+| R11 | Ảnh, clip vi phạm tự xoá khi quá hạn lưu. Ảnh trong biên bản là bản chép riêng nên vẫn còn. | `giam_sat.luu_anh_ngay` 90 |
+| R12 | Mỗi vi phạm báo tối đa một lần cho mỗi người. Người chưa rõ tên và người lạ: mỗi camera tối đa một thông báo trong 5 phút. | `vi_pham.zalo.gian_cach_chua_ro_phut` 5 |
+| R13 | Tin Zalo gửi không được vì mất mạng thì gửi lại sau 1, 5, 30, rồi 120 phút; chờ quá 24 giờ thì thôi. | `vi_pham.zalo.so_lan_thu` 5 |
+
+**Căn cứ pháp lý (cần đối chiếu văn bản gốc).** Theo `DE_TAI_DO_AN.md` mục 6.8: Bộ luật Lao động 2019, Điều 122 (trình tự xử lý kỷ luật), Điều 123 (thời hiệu), Điều 124 (hình thức kỷ luật), Điều 127 (không được phạt tiền, cắt lương thay cho kỷ luật). Vì vậy hệ thống dừng ở nhắc nhở và đề xuất. Mẫu biên bản và các mức xử lý là quy ước của đồ án, không phải mẫu do nhà nước ban hành.

@@ -15,9 +15,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import current_user
-from app.db import get_db
+from app.db import get_db, utcnow
 from app.models import BienBan, SuKienViPham, User, Worker
-from app.quyen import VI_PHAM_XAC_MINH, VI_PHAM_XEM, pham_vi_to, yeu_cau
+from app.quyen import VI_PHAM_XAC_MINH, VI_PHAM_XEM, kiem_tra_cong_nhan, pham_vi_to, yeu_cau
 from app.routers.api import _iso, _state, _tz
 from app.routers.giam_sat import _su_kien, su_kien_json
 from app.services import bien_ban as bb
@@ -102,6 +102,17 @@ def suggest_violations(request: Request, vi_pham_id: int = Query(description="Vi
     da_chot = bb.cac_luc_da_chot(db, {e.worker_id})[e.worker_id]
     return {"cong_nhan": {"id": e.worker_id, "ma": e.worker.code, "ten": e.worker.full_name}, "cua_so_ngay": st.bien_ban.cua_so_ngay,
             "ban_nhap_id": ban_nhap and ban_nhap.id, "ds": [_vi_pham_chon(x, da_chot, st, tz, user) for x in ds]}
+
+
+@router.get("/lan-thu")
+def count_minutes(cong_nhan_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(VI_PHAM_XEM))):
+    """Số biên bản đã chốt của một người trong cua_so_ngay ngày qua; hôm nay vi phạm tiếp thì biên bản là lần thứ mấy, mức xử lý nào."""
+    w, cua_so = db.get(Worker, cong_nhan_id), _state(request).bien_ban.cua_so_ngay
+    kiem_tra_cong_nhan(user, w)
+    if w is None:
+        raise HTTPException(404, f"Không có công nhân id={cong_nhan_id}")
+    lan = bb.dem_lan(bb.cac_luc_da_chot(db, {w.id})[w.id], utcnow(), cua_so)
+    return {"cua_so_ngay": cua_so, "so_da_chot": lan - 1, "lan_toi": lan, "muc_xu_ly": bb.muc_xu_ly(lan)}
 
 
 @router.get("")

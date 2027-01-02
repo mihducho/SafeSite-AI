@@ -90,7 +90,7 @@ function TaiKhoanModal({ initial, teams, onClose, onCreated }) {
             <Form.Group className="col-12">
               <Form.Label htmlFor="tk-zalo">Zalo chat id (không bắt buộc)</Form.Label>
               <Form.Control id="tk-zalo" value={form.zalo_chat_id} onChange={set('zalo_chat_id')} maxLength={50} autoComplete="off" />
-              <Form.Text>Dùng cho tổ trưởng và ban chỉ huy nhận tin biên bản từ lần 2. Không phải số điện thoại, lấy bằng scripts\thu_zalo.py.</Form.Text>
+              <Form.Text>Để nhận tin biên bản: tổ trưởng nhận từ lần 2, ban chỉ huy nhận từ lần 3. Không phải số điện thoại, lấy bằng scripts\thu_zalo.py.</Form.Text>
             </Form.Group>
           </div>
           {!isEdit && (

@@ -142,13 +142,15 @@ export const khoiDongLaiCong = () => client.post('/cong/khoi-dong-lai').then(dat
 // ─── GIÁM SÁT PHÒNG LAB, VI PHẠM (DA5, DA6) ───────────────────────────────────
 /** -> { trang_thai: tat | dang_khoi_dong | dang_chay | loi, mat_camera, van_de: [mã], khung_giay, so_nguoi, ... } */
 export const layTrangThaiGiamSat = () => client.get('/giam-sat/trang-thai').then(data)
-/** params: { ngay, loai, trang_thai, cong_nhan_id, danh_tinh, mon, trang, so_dong } -> { tong (gồm so_bao_nham), so_bao_nham, trang, so_trang, ds }
+/** params: { ngay, loai, trang_thai, cong_nhan_id, danh_tinh, mon, bo_bao_nham, trang, so_dong } -> { tong (gồm so_bao_nham), so_bao_nham, trang, so_trang, ds }
  *  (tổ trưởng: tổ mình). ds[i].hanh_dong: người đang xem làm được gì với vi phạm này */
 export const layDanhSachViPham = (params = {}) => client.get('/vi-pham', { params }).then(data)
 /** Như ds[i], thêm { mon: { <món>: { bat_dau_luc, ket_thuc_luc } }, lap_lai: [{ luc, mon }] } */
 export const layChiTietViPham = (id) => client.get(`/vi-pham/${id}`).then(data)
 /** -> { so }: số vi phạm chờ xác minh của mọi ngày */
 export const laySoChoXacMinh = () => client.get('/vi-pham/cho-xac-minh').then(data)
+/** -> { ds: [{ ngay, thieu_bao_ho, nguoi_la, ghi_tay }] }: số vi phạm Đúng của 7 ngày gần nhất, hôm nay ở cuối (tổ trưởng: tổ mình) */
+export const layViPhamTheoNgay = () => client.get('/vi-pham/theo-ngay').then(data)
 /** { ids: [tối đa 50], hanh_dong: dung | bao_nham | sua_nguoi | mo_lai, worker_id?, ly_do?, dang_thay? } -> { so }. Làm được tất cả hoặc không
  *  làm gì. dang_thay: trạng thái đang hiện trên màn hình; người khác vừa xử lý trước thì lỗi 409 */
 export const xacMinhViPham = (body) => client.post('/vi-pham/xac-minh', body).then(data)
@@ -159,6 +161,8 @@ export const ghiViPham = (formData) => client.post('/vi-pham/ghi-tay', formData)
 // phien_ban: dấu của bản đang xem, gửi kèm mỗi thao tác; người khác vừa đổi thì lỗi 409. Mỗi thao tác trả về chi tiết mới của biên bản.
 /** Trước khi lập, từ một vi phạm -> { cong_nhan, cua_so_ngay, ban_nhap_id, ds: [vi phạm cùng ngày, thêm lan_thu, muc_xu_ly] } */
 export const layGoiYBienBan = (viPhamId) => client.get('/bien-ban/goi-y', { params: { vi_pham_id: viPhamId } }).then(data)
+/** -> { cua_so_ngay, so_da_chot, lan_toi, muc_xu_ly }: số biên bản đã chốt của một người, hôm nay vi phạm tiếp thì là lần thứ mấy */
+export const layLanThu = (congNhanId) => client.get('/bien-ban/lan-thu', { params: { cong_nhan_id: congNhanId } }).then(data)
 /** params: { trang_thai, cong_nhan_id, so, tu, den, trang, so_dong } -> { tong, trang, so_trang, ds } */
 export const layDanhSachBienBan = (params = {}) => client.get('/bien-ban', { params }).then(data)
 /** Như ds[i], thêm { vi_pham, co_the_them, noi_dung, y_kien_nguoi_lao_dong, nguoi_chung_kien, chua_chot_duoc, hanh_dong, phien_ban, ... } */

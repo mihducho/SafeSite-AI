@@ -118,7 +118,8 @@ function ChiTiet({ id }) {
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['vi-pham'] }),
   })
-  const guiRoiDong = (viec, xong) => gui.mutateAsync({ viec, xong }).catch((err) => toast.error(err.message)).then(() => setHoi(null))
+  // Xong thì chỉ đóng đúng hộp vừa bấm: trong lúc chờ tải lại mà đã mở hộp khác (chọn bản đã ký) thì hộp đó không bị đóng theo.
+  const guiRoiDong = (viec, xong) => gui.mutateAsync({ viec, xong }).catch((err) => toast.error(err.message)).then(() => setHoi((h) => (h === hoi ? null : h)))
 
   if (!b) {
     const ma = error?.response?.status

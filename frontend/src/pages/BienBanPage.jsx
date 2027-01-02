@@ -5,10 +5,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FileText, FilterX } from 'lucide-react'
 import { layDanhSachBienBan, layDanhSachCongNhan } from '../api/endpoints.js'
 import { Card, EmptyRow, EmptyState, PageHead, Pager, SkeletonRows, StatusBadge } from '../components/common/ui.jsx'
-import { TabViPham, tenBienBan } from '../components/vipham/BienBanChung.jsx'
+import { DanhSachBienBan, TabViPham, lucBienBan, tenBienBan } from '../components/vipham/BienBanChung.jsx'
 import { TenNguoi } from '../components/vipham/ViPhamChung.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
-import { ngay, ngayGio } from '../lib/format.js'
+import { ngay } from '../lib/format.js'
 import { MUC_XU_LY, TRANG_THAI_BIEN_BAN } from '../lib/labels.js'
 import { Q, useQuyen } from '../lib/quyen.js'
 
@@ -52,7 +52,6 @@ export default function BienBanPage() {
     text: lapDuoc ? 'Mở một vi phạm đã xác nhận đúng rồi bấm Lập biên bản.' : 'Biên bản do giám sát an toàn lập sẽ hiện ở đây.',
   }
   const mo = (b) => `/vi-pham/bien-ban/${b.id}`
-  const luc = (b) => (b.chot_luc ? `Chốt ${ngayGio(b.chot_luc)}` : `Tạo ${ngayGio(b.tao_luc)}`)
 
   return (
     <div className="page">
@@ -78,17 +77,7 @@ export default function BienBanPage() {
           {dangLoc && <Button variant="text" className="btn-text" onClick={() => setParams(new URLSearchParams(), { replace: true })}><FilterX size={16} />Bỏ lọc</Button>}
         </div>
         <div className="d-md-none">
-          {!isLoading && (data?.ds.length ? data.ds.map((b) => (
-            <Link key={b.id} to={mo(b)} className="vp-item">
-              <span className="vp-item__chu">
-                <span className="d-flex align-items-center flex-wrap gap-2 num">
-                  <b>{tenBienBan(b)}</b><StatusBadge map={TRANG_THAI_BIEN_BAN} value={b.trang_thai} />
-                </span>
-                <TenNguoi nguoi={b.cong_nhan} />
-                <span className="small muted num">{b.so_vi_pham} vi phạm{b.lan_thu ? ` · lần thứ ${b.lan_thu}` : ''} · {luc(b)}</span>
-              </span>
-            </Link>
-          )) : <EmptyState {...trong} />)}
+          {!isLoading && (data?.ds.length ? <DanhSachBienBan ds={data.ds} /> : <EmptyState {...trong} />)}
         </div>
         <div className="table-wrap d-none d-md-block">
           <table className="sg-table">
@@ -98,7 +87,7 @@ export default function BienBanPage() {
                 <tr key={b.id} className="clickable" onClick={() => navigate(mo(b))}>
                   <td className="shrink">
                     <Link to={mo(b)} className="num" style={{ fontWeight: 600 }} onClick={(x) => x.stopPropagation()}>{tenBienBan(b)}</Link>
-                    <div className="small muted num">{luc(b)}</div>
+                    <div className="small muted num">{lucBienBan(b)}</div>
                   </td>
                   <td><TenNguoi nguoi={b.cong_nhan} /></td>
                   <td>{b.so_vi_pham} vi phạm<div className="small muted num">Mới nhất {ngay(b.vi_pham_luc)}</div></td>

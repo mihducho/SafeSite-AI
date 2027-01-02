@@ -322,6 +322,6 @@ test('Form tài khoản: dưới ô Zalo chat id nói rõ dùng cho ai, lấy �
   await page.goto('/tai-khoan')
   await page.getByRole('button', { name: 'Thêm tài khoản' }).click()
   const nhom = page.locator('.modal .col-12', { has: page.getByLabel(/^Zalo chat id/) })
-  await expect(nhom).toContainText('Dùng cho tổ trưởng và ban chỉ huy nhận tin biên bản từ lần 2. Không phải số điện thoại, lấy bằng scripts\\thu_zalo.py.')
+  await expect(nhom).toContainText('Để nhận tin biên bản: tổ trưởng nhận từ lần 2, ban chỉ huy nhận từ lần 3. Không phải số điện thoại, lấy bằng scripts\\thu_zalo.py.')
   await expect(page.getByPlaceholder(/sau này/)).toHaveCount(0)
 })

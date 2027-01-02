@@ -5,27 +5,28 @@ app/services/xu_ly_vi_pham.py). To truong chi thay su kien cua cong nhan to minh
 danh tinh, nguoi la), xem duoc anh nhung khong xem duoc clip: anh da lam mo mat nguoi khac, clip thi khong.
 Su kien chua_cham_cong nam chung bang nhung KHONG phai vi pham: moi API vi pham coi nhu khong co (hien o Viec can xu ly).
 """
+from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 import cv2
 import numpy as np
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, case, cast, func, select
+from sqlalchemy import Select, String, case, cast, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import current_user
 from app.db import get_db, utcnow
 from app.models import SuKienViPham, User, Worker
 from app.quyen import GIAM_SAT_XEM, VI_PHAM_XAC_MINH, VI_PHAM_XEM, la_quan_tri, pham_vi_to, yeu_cau
-from app.routers.api import _iso, _state, _tz
+from app.routers.api import _hom_nay, _iso, _state, _tz
 from app.services import cham_cong, xu_ly_vi_pham
 from app.services.vi_pham import CHO_XAC_MINH, TAT_DOT_NGOT, tep_trong
-from app.services.xu_ly_vi_pham import (BAO_NHAM, GHI_TAY, LOAI_GHI_TAY, MO_LAI, TOI_DA_MOT_LAN, da_sua_nguoi, hanh_dong_duoc, ten_nguoi_dung,
-                                        trong_bien_ban)
+from app.services.xu_ly_vi_pham import (BAO_NHAM, DUNG, GHI_TAY, LOAI_GHI_TAY, MO_LAI, TOI_DA_MOT_LAN, da_sua_nguoi, hanh_dong_duoc,
+                                        ten_nguoi_dung, trong_bien_ban)
 from src.giam_sat.su_kien import CHUA_CHAM_CONG
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
@@ -38,6 +39,7 @@ KHONG_THUOC_TO = "Sự kiện này không thuộc tổ của bạn"
 KHONG_XEM_CLIP = "Tổ trưởng chỉ xem được ảnh: clip không làm mờ mặt người khác"
 DANG_GHI = timedelta(minutes=2)  # anh, clip ghi xong sau khi su kien vao CSDL khoang 10 giay; qua lau ma chua co thi coi la khong ghi duoc
 ANH_NHO = 240                    # be ngang anh nho cua bang
+SO_NGAY_BIEU_DO = 7              # bieu do o Tong quan, ke ca hom nay
 
 
 def _nguoi(w: Worker | None) -> dict | None:
@@ -93,6 +95,11 @@ def _su_kien(db: Session, su_kien_id: int, user: User) -> SuKienViPham:
     return e
 
 
+def _cua_to(stmt: Select, user: User) -> Select:
+    to = pham_vi_to(user)
+    return stmt if to is None else stmt.where(SuKienViPham.worker_id.in_(select(Worker.id).where(Worker.team_id == to)))
+
+
 def _anh_nho(tep: Path) -> bytes | None:
     """Anh goc khoang 500 KB, bang 20 dong: thu nho con vai KB. None = khong doc duoc anh."""
     du_lieu = np.fromfile(tep, np.uint8)
@@ -129,15 +136,13 @@ def list_violations(request: Request, ngay: date | None = Query(None, descriptio
                     loai: LOAI | None = None, trang_thai: TRANG_THAI | None = None, cong_nhan_id: int | None = None,
                     danh_tinh: DANH_TINH | None = None,
                     mon: MON | None = Query(None, description="Sự kiện có thiếu món này"),
+                    bo_bao_nham: bool = Query(False, description="Không lấy vi phạm báo nhầm"),
                     trang: int = Query(1, ge=1), so_dong: int | None = Query(None, ge=1), db: Session = Depends(get_db),
                     user: User = Depends(yeu_cau(VI_PHAM_XEM))):
     """Sự kiện vi phạm, mới nhất trước. Tổ trưởng: sự kiện của công nhân tổ mình. so_bao_nham: số báo nhầm nằm trong tong."""
     st, tz = _state(request), _tz(request)
     so_dong = min(so_dong or st.settings["web"]["page_size"], st.settings["web"]["max_page_size"])
-    stmt = select(SuKienViPham).where(SuKienViPham.loai != CHUA_CHAM_CONG)
-    to = pham_vi_to(user)
-    if to is not None:
-        stmt = stmt.where(SuKienViPham.worker_id.in_(select(Worker.id).where(Worker.team_id == to)))
+    stmt = _cua_to(select(SuKienViPham).where(SuKienViPham.loai != CHUA_CHAM_CONG), user)
     if ngay is not None:
         dau, cuoi = cham_cong.khoang_ngay(ngay, tz)
         stmt = stmt.where(SuKienViPham.bat_dau_luc >= dau, SuKienViPham.bat_dau_luc < cuoi)
@@ -151,6 +156,8 @@ def list_violations(request: Request, ngay: date | None = Query(None, descriptio
         stmt = stmt.where(SuKienViPham.danh_tinh == danh_tinh)
     if mon:
         stmt = stmt.where(cast(SuKienViPham.mon_thieu, String).like(f'%"{mon}"%'))
+    if bo_bao_nham:
+        stmt = stmt.where(SuKienViPham.trang_thai != BAO_NHAM)
     s = stmt.subquery()
     tong, bao_nham = db.execute(select(func.count(), func.count(case((s.c.trang_thai == BAO_NHAM, 1)))).select_from(s)).one()
     E = SuKienViPham
@@ -166,6 +173,19 @@ def count_waiting_violations(db: Session = Depends(get_db)):
     """Số vi phạm chờ xác minh của mọi ngày."""
     return {"so": db.scalar(select(func.count(SuKienViPham.id)).where(SuKienViPham.trang_thai == CHO_XAC_MINH,
                                                                       SuKienViPham.loai != CHUA_CHAM_CONG))}
+
+
+@router.get("/vi-pham/theo-ngay", tags=["vi pham"])
+def count_violations_by_day(request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(VI_PHAM_XEM))):
+    """Số vi phạm Đúng theo từng loại của 7 ngày gần nhất, hôm nay ở cuối, ngày không có vi phạm thì bằng 0. Ngày tính theo giờ Việt Nam lúc vi
+    phạm bắt đầu. Tổ trưởng: vi phạm của công nhân tổ mình."""
+    E, tz, nay = SuKienViPham, _tz(request), _hom_nay(request)
+    cac_ngay = [nay - timedelta(days=i) for i in reversed(range(SO_NGAY_BIEU_DO))]
+    dau, cuoi = cham_cong.khoang_ngay(cac_ngay[0], tz)[0], cham_cong.khoang_ngay(nay, tz)[1]
+    # dem theo ngay o day, khong bang ham ngay gio cua CSDL: cot luu gio UTC, moi CSDL doi mui gio mot kieu
+    dem = Counter((luc.astimezone(tz).date(), loai) for loai, luc in db.execute(
+        _cua_to(select(E.loai, E.bat_dau_luc).where(E.trang_thai == DUNG, E.bat_dau_luc >= dau, E.bat_dau_luc < cuoi), user)))
+    return {"ds": [{"ngay": ngay.isoformat(), **{loai: dem[ngay, loai] for loai in get_args(LOAI)}} for ngay in cac_ngay]}
 
 
 class XacMinhIn(BaseModel):

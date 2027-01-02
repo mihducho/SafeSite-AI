@@ -1,6 +1,6 @@
 # Giám sát phòng lab: theo dõi người, xét mũ và áo, gắn danh tính, tạo sự kiện
 
-DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay; từ bước 3 (02/01/2027) lập được biên bản nhắc nhở; từ bước 4 (02/01/2027) có chuông thông báo trên web và tin Zalo (mặc định tắt).
+DA5a bước 2 đến 8 (28–31/12/2026), đã đóng ngày 31/12/2026. Chạy được bằng chương trình chạy thử và trong ứng dụng web (mặc định tắt, `giam_sat.bat: false`). Ứng dụng web có trang Giám sát và trang Vi phạm. Từ DA6 bước 2 (31/12/2026) xác minh được vi phạm và ghi được vi phạm bằng tay; từ bước 3 (02/01/2027) lập được biên bản nhắc nhở; từ bước 4 (02/01/2027) có chuông thông báo trên web và tin Zalo (mặc định tắt); từ bước 5 (02/01/2027) có tab Vi phạm ở chi tiết công nhân và biểu đồ 7 ngày ở Tổng quan.
 
 Bốn loại sự kiện, lưu chung bảng `su_kien_vi_pham`, cột `loai`:
 
@@ -223,6 +223,10 @@ GIAM_SAT_SOURCE=<số webcam, tệp video hoặc URL RTSP của camera>
 - Dòng đầu trang nói rõ có bao nhiêu báo nhầm trong danh sách, vì thẻ ở Tổng quan không đếm báo nhầm.
 
 **Thẻ "Vi phạm hôm nay" ở Tổng quan.** Số vi phạm bắt đầu trong hôm nay, gồm thiếu đồ, người lạ và ghi bằng tay; không gồm báo nhầm và chưa chấm công. Tự cập nhật khi có vi phạm mới, bấm vào mở trang Vi phạm. Chỉ hiện với người xem được vi phạm; tổ trưởng chỉ đếm tổ mình.
+
+**Biểu đồ "Vi phạm đã xác minh, 7 ngày qua" ở Tổng quan** (DA6 bước 5, 02/01/2027). Chỉ đếm vi phạm Đúng, theo ngày Việt Nam của lúc bắt đầu. Luôn đủ 7 cột, hôm nay ở cuối; ba màu: thiếu mũ hoặc áo, người lạ, ghi bằng tay. Ai thấy và tổ trưởng đếm gì: như thẻ trên. Người xác minh được thấy thêm dòng "Còn N vi phạm chờ xác minh, chưa tính ở đây"; N đếm mọi ngày, bấm vào mở đúng danh sách đó.
+
+**Tab Vi phạm ở chi tiết công nhân** (DA6 bước 5, 02/01/2027). Dòng đầu: số biên bản đã chốt trong `vi_pham.cua_so_ngay` (30) ngày qua, và nếu hôm nay vi phạm tiếp thì là lần thứ mấy (cùng cách đếm với biên bản). Bên dưới là danh sách vi phạm và danh sách biên bản của người đó. Không hiện báo nhầm và lời nhắc chưa chấm công. Tổ trưởng chỉ xem được tổ mình.
 
 **Thông báo tức thời.** Tin `vi_pham` gửi qua WebSocket sau khi đã lưu CSDL, nên bấm vào là xem được ngay. Chuông thông báo cũng tải lại khi có tin này (mục "Thông báo"):
 
@@ -662,6 +666,15 @@ Chạy `xem_giam_sat.py --nhan-ten --su-kien` trên 4 clip của buổi thử v�
 
 Sau buổi này chủ dự án đóng DA5. Phần "thử thêm người khác" vẫn mở (việc 22 trong `VIEC_TREO.md`), không chặn DA6.
 
+## Thử thật vi phạm, Zalo và biên bản, 02/01/2027, 04:33-04:40
+
+Chủ dự án tự thử trên ứng dụng web, với camera Imou và Zalo thật. Đạt.
+
+- **Vi phạm:** 04:33:08 CN008 thiếu mũ; 04:33:24 gửi xong tin Zalo kèm ảnh. Lúc lưu chưa rõ tên, lúc gửi đã đúng tên, vì chữ của tin lấy từ CSDL ngay trước khi gửi.
+- **Biên bản:** 04:40:10 chốt BB-2027-0003, lần 2; khoảng 1 giây sau gửi xong tin Zalo. Chuông của tổ trưởng cũng có thông báo.
+- **Không báo thiếu áo là đúng quy tắc:** người thử ngồi gần camera, khung người chạm mép dưới và có cao/rộng 0,91, nhỏ hơn `cao_rong_thay_than` (1,5), nên coi là khuất thân, không xét áo. **Khi demo phải đứng lùi ra** để camera thấy cả thân người.
+- **Chưa thử thật:** biên bản lần 3 và tin cho ban chỉ huy; mất mạng lúc gửi; mở đường dẫn trong tin từ điện thoại.
+
 ## Chưa làm
 
-Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); trang cấu hình camera giám sát; `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); trang cấu hình camera (việc 24, làm ngay sau DA6); `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
