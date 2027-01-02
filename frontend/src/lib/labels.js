@@ -82,6 +82,9 @@ export const TRANG_THAI_NGAY = {
   nghi_tuan: ['Nghỉ tuần', 'neutral', 'nghi'],
   nghi_phep: ['Nghỉ phép', 'info', 'nghiphep'],
   cong_tac: ['Công tác', 'ok', 'congtac'],   // DA7: đi công tác có phép, không qua cổng
+  nghi_le: ['Nghỉ lễ', 'neutral', 'nghile'],   // DA7 bước 2: ba trạng thái này ngày công 0, không phải vắng
+  ngung_viec: ['Ngừng việc', 'neutral', 'ngungviec'],
+  khac_to: ['Ở tổ khác', 'neutral', 'khacto'],   // chỉ có ở bảng công tháng xem theo một tổ
   chua_den: ['Chưa đến', 'neutral', 'trong'],
   ngoai_thoi_gian_lam_viec: ['Ngoài thời gian làm việc', 'neutral', 'ngoai'],
 }

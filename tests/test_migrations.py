@@ -168,7 +168,7 @@ class MariaDBMigrationTest(MigrationMixin, unittest.TestCase):
         if db.kind == "mariadb":
             self.assertIn("`zone` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`zone`))",
                           tu_migration["gates"])
-        self.assertIn("UNIQUE KEY `uq_attendance_worker_ngay_ca` (`worker_id`,`work_date`,`shift_id`)",
+        self.assertIn("UNIQUE KEY `uq_attendance_worker_ngay` (`worker_id`,`work_date`)",
                       tu_migration["attendance"])
         self.assertIn("CONSTRAINT `1` FOREIGN KEY (`worker_id`) REFERENCES `workers` (`id`) ON DELETE CASCADE",
                       tu_migration["face_samples"])

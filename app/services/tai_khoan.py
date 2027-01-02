@@ -49,11 +49,17 @@ TEN_HANH_DONG = {
     # DA6 (app/services/bien_ban.py)
     "bien_ban_lap": "Lập bản nháp biên bản", "bien_ban_chot": "Chốt biên bản", "bien_ban_ky": "Tải lên biên bản đã ký",
     "bien_ban_huy": "Huỷ biên bản",
+    # DA7 (app/services/cong_nhan.py, quan_ly_ca.py)
+    "doi_to_cong_nhan": "Đổi tổ của công nhân", "tao_ca": "Thêm ca làm", "ngung_ca": "Ngưng dùng ca làm", "dung_lai_ca": "Dùng lại ca làm",
+    "ca_mac_dinh_to": "Đặt ca mặc định của tổ", "phan_ca": "Phân ca", "xoa_phan_ca": "Xoá phân ca",
+    "them_ngay_le": "Thêm ngày lễ", "xoa_ngay_le": "Xoá ngày lễ",
+    "them_ngung_viec": "Thêm ngày ngừng việc", "xoa_ngung_viec": "Xoá ngày ngừng việc",
 }
 TEN_DOI_TUONG = {"users": "Tài khoản", "gates": "Cổng", "shifts": "Ca làm",
                  "nha_thau": "Nhà thầu", "loai_chung_chi": "Danh mục chứng chỉ", "chung_chi": "Chứng chỉ",
                  "kham_suc_khoe": "Khám sức khoẻ", "hop_dong": "Hợp đồng", "workers": "Công nhân",
-                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "su_kien_vi_pham": "Vi phạm", "bien_ban": "Biên bản"}
+                 "cap_phat_bao_ho": "Cấp phát đồ bảo hộ", "su_kien_vi_pham": "Vi phạm", "bien_ban": "Biên bản",
+                 "teams": "Tổ đội", "phan_ca": "Phân ca", "ngay_le": "Ngày lễ", "ngay_ngung_viec": "Ngày ngừng việc"}
 
 
 class TaiKhoanError(ValueError):

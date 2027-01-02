@@ -147,8 +147,8 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
 - **Sửa:** hàm `co_dinh_gio` (`tests/app_helpers.py`) cố định đồng hồ của cả ứng dụng ở 10:00 của `hom_nay` trong một
   test (tự trả lại khi xong). Q3, Q5 dùng hàm này trong phần chuẩn bị; kỳ vọng giữ nguyên. Kiểm bằng đồng hồ giả: Q3 đạt
   ở 00:00:20, 00:01:00, 00:02:30, 12:00:00, 23:59:30, 23:59:59; Q5 đạt ở 00:00:20, 12:00:00, 23:59:59.
-- **Cho DA7 (ca qua đêm):** ngày công hiện tính theo ngày của giờ VÀO (lượt 23:59 thuộc hôm trước). Ca qua đêm cần quy
-  tắc riêng; `co_dinh_gio(test, ngay, gio)` dùng được để viết test ca đêm ở 00:01, 23:59.
+- **Ca qua đêm: đã làm ở DA7 bước 2 (02/01/2027).** Ngày công là ngày bắt đầu ca, quy tắc ở `docs/LOGIC_CHAM_CONG.md` mục 3
+  và 4. Test của bước 2 truyền giờ cố định vào từng lệnh (hoặc dùng `co_dinh_gio`), nên không phụ thuộc giờ chạy.
 
 ## DA4: mô hình bảo hộ cho phòng lab (28/12/2026)
 
@@ -381,3 +381,21 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   Tạm thời luôn kèm `--csdl-demo`.
 - **`scripts/do_toc_do_giam_sat.py`:** chưa chuyển `bien_ban` sang thư mục riêng; các thư mục khác đã chuyển (hàm `cau_hinh_tam`).
 - **Chưa sửa code, chỉ ghi lại.**
+
+### 27. Màn hình vàng ở cuối ca chưa thử trên webcam thật (ghi 02/01/2027)
+
+- **Là gì:** từ DA7 bước 1, người chưa có giờ vào mà quét trong 30 phút cuối ca thì cổng không tự ghi giờ vào. Màn hình hiện màu vàng,
+  câu "… sắp hết ca, chưa ghi giờ vào. Mời gặp cán bộ", và lượt đó thành lời nhắc ở Việc cần xử lý.
+- **Mới kiểm bằng test tự động**, chưa đứng trước webcam ở cổng để xem màu, câu chữ và giọng đọc.
+- **Để ngày dùng thử cả web** (việc 24). Khi thử: dùng một công nhân chưa có giờ vào hôm đó, quét trong 30 phút cuối ca. Ca hết lúc 17:00 thì quét từ
+  16:30 đến 17:00; sau 17:00 màn hình lại báo "Đã hết giờ vào ca hôm nay". Xem cả việc đứng yên trước camera thì không sinh thêm lượt (việc 23).
+
+### 28. Đổi ngày nghỉ tuần hoặc ca của tổ làm đổi trạng thái ngày cũ không có dòng công (giới hạn đã biết, 02/01/2027)
+
+- **Vì sao:** ngày đã có dòng công thì giữ ca, giờ ca và ngày nghỉ tuần đã chép vào dòng đó. Ngày không có dòng công (vắng, nghỉ tuần, nghỉ phép…)
+  không có gì để chép, nên mỗi lần xem lại tính theo ca và ngày nghỉ tuần hiện tại.
+- **Ví dụ:** đang nghỉ Chủ nhật, hôm nay đổi sang nghỉ thứ Bảy. Các Chủ nhật tháng trước đang là "Nghỉ tuần" sẽ thành vắng; thứ Bảy
+  tháng trước ai vắng thì thành "Nghỉ tuần". Ngày có đi làm không đổi.
+- **Tạm thời:** xuất Excel bảng công các tháng trước rồi mới đổi ngày nghỉ tuần hoặc ca mặc định của tổ. Chỉ cần đổi ca cho một số ngày thì phân ca
+  cho đúng các ngày đó, ngày cũ không bị ảnh hưởng.
+- **Hết khi có chốt tháng ở DA7 bước 5:** tháng đã chốt giữ bản sao số liệu. Quy tắc: `docs/LOGIC_CHAM_CONG.md` mục 5.2.

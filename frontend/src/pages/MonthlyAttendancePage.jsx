@@ -14,9 +14,10 @@ import { Q, useQuyen } from '../lib/quyen.js'
 // Màu ô ngày theo TRẠNG THÁI BACKEND (chú thích ngay trên bảng). Giao diện không tự tính "Vắng".
 const LEGEND = [
   ['du', 'Đủ công'], ['muon', 'Đi muộn / về sớm'], ['phep', 'Có phép'], ['thieu', 'Thiếu giờ ra'], ['vang', 'Vắng'],
-  ['nghi', 'Nghỉ tuần'], ['nghiphep', 'Nghỉ phép'], ['congtac', 'Công tác'], ['dang', 'Đang làm'], ['sua', 'Can thiệp thủ công'],
+  ['nghi', 'Nghỉ tuần'], ['nghile', 'Nghỉ lễ'], ['nghiphep', 'Nghỉ phép'], ['congtac', 'Công tác'], ['ngungviec', 'Ngừng việc'],
+  ['khacto', 'Ở tổ khác'], ['dang', 'Đang làm'], ['sua', 'Can thiệp thủ công'],
 ]
-const CHU_O = { nghi_phep: 'P', cong_tac: 'CT' }   // ngày không có giờ làm nhưng cần ghi chữ
+const CHU_O = { nghi_phep: 'P', cong_tac: 'CT', nghi_le: 'L', ngung_viec: 'N' }   // ngày không có giờ làm nhưng cần ghi chữ
 
 /** Chú thích cột Ngày công (DA7), nguong = phần ca tối thiểu, lấy từ máy chủ */
 const quyTacNgayCong = (nguong) => (nguong > 0
@@ -37,6 +38,9 @@ function DayCell({ code, c, iso, daXacNhanVang }) {
   const tip = [
     `${thuNgay(iso)}: ${c?.ten_trang_thai ?? label}`,
     daXacNhanVang ? 'Đã xác nhận không phép' : '',
+    c?.lam_ngay_le ? `Làm ngày lễ: ${c.ten_ngay_le}` : '',
+    c?.ngung_viec ? `Ngày ngừng việc: ${c.ngung_viec}` : '',
+    code === 'khac_to' ? 'Không cộng vào bảng công của tổ đang xem' : '',
     ...(c?.phien ?? []).filter((p) => p.trang_thai !== 'huy')
       .map((p, i) => `Phiên ${i + 1}: ${p.vao} – ${p.ra ?? (p.trang_thai === 'thieu_gio_ra' ? 'thiếu giờ ra' : 'chưa ra')}`),
     c?.so_phut_lam ? `Làm ${gioPhutChu(c.so_phut_lam)}` : '',
@@ -178,7 +182,7 @@ export default function MonthlyAttendancePage() {
                 </table>
               </div>
             )}
-        <div className="sg-card__foot"><span>Mỗi ô ghi số giờ làm (P: nghỉ phép; CT: công tác; chấm đen ở góc: có can thiệp thủ công, tức là thêm, sửa hoặc huỷ phiên). Rê chuột lên ô để xem các phiên và phép; bấm vào ô để mở ngày công đó. {cfg.nguongNgayCong > 0 && `${quyTacNgayCong(cfg.nguongNgayCong)}. Công quy đổi vẫn tính theo số phút thực tế.`}</span></div>
+        <div className="sg-card__foot"><span>Mỗi ô ghi số giờ làm (P: nghỉ phép; CT: công tác; L: nghỉ lễ; N: ngừng việc; gạch ngang: ngày ở tổ khác; chấm đen ở góc: có can thiệp thủ công, tức là thêm, sửa hoặc huỷ phiên). Rê chuột lên ô để xem các phiên và phép; bấm vào ô để mở ngày công đó. {cfg.nguongNgayCong > 0 && `${quyTacNgayCong(cfg.nguongNgayCong)}. Công quy đổi vẫn tính theo số phút thực tế.`}</span></div>
       </Card>
     </div>
   )

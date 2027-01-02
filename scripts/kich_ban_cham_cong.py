@@ -1,6 +1,7 @@
 """Kich ban cham cong chay that (docs/LOGIC_CHAM_CONG.md, Phu luc): goi DUNG cac ham nghiep vu cua ung dung
 (xu_ly_luot, cham_thu_cong, them_phien, sua_phien, danh_dau_thieu_gio_ra, cho_nghi_viec, sua_ca, them_phep,
-bang_cong_ngay, bang_cong_thang, tong_quan, viec_can_xu_ly, excel_bang_cong_thang) voi luot kiem tra gia va thoi diem
+bang_cong_ngay, bang_cong_thang, tong_quan, viec_can_xu_ly, excel_bang_cong_thang, tao_ca, phan_ca, them_ngay_le,
+them_ngay_ngung_viec, sua_cong_nhan) voi luot kiem tra gia va thoi diem
 gia lap (khong cho gio that). Moi kich ban in: cac luot dau vao -> hanh dong cua tung luot (kem bang cong ngay sau luot)
 -> bang cong cuoi cung (trang thai ngay, phien) -> GHI CHU khi ket qua co ve vo ly.
 
@@ -9,7 +10,8 @@ gia lap (khong cho gio that). Moi kich ban in: cac luot dau vao -> hanh dong cua
   KHONG doc / ghi CSDL that (DATABASE_URL trong .env), KHONG ghi anh. Khong import app.main hay seed_demo.py (ca 2 tao
   ung dung / mo CSDL that khi import).
 - Ca lam: attendance.default_shift trong configs/settings.yaml, tao giong seed_demo.seed_shift (ca mac dinh luc cai dat).
-  Tham so missing_checkout_hours, timezone, phep... cung lay tu settings.yaml.
+  Tham so missing_checkout_hours, timezone, phep... cung lay tu settings.yaml. Kich ban 37 tro di (DA7 buoc 2) tao them ca,
+  to, ngay le bang ham nghiep vu.
 - Khuon mat gia: cong nhan thu i co face.min_samples mau quanh vector don vi thu i; luot gia mang 3 vector gan mau do ->
   so khop that (app/services/nhan_dien.py) nhan ra dung nguoi. Nguoi la: vector thu 99 (khong ai co).
 - "Thieu gio ra" duoc LUU boi tac vu nen: kich ban goi danh_dau_thieu_gio_ra(now) dung luc can xem (nhu tac vu nen).
@@ -32,9 +34,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import func, select  # noqa: E402
 
 from app.db import Database  # noqa: E402
-from app.models import Attendance, FaceSample, NhatKyChamCong, PpeCheck, Shift, User, Worker  # noqa: E402
+from app.models import Attendance, FaceSample, LichSuTo, NhatKyChamCong, PpeCheck, Shift, Team, User, Worker  # noqa: E402
 from app.phien_ban_csdl import tao_bang_moi  # noqa: E402
-from app.services import bao_cao, cong_nhan, phep  # noqa: E402
+from app.services import bao_cao, cong_nhan, phep, quan_ly_ca as ql  # noqa: E402
 from app.services.cham_cong import (ChamCongError, cham_thu_cong, danh_dau_thieu_gio_ra, mui_gio, ngay_cong,  # noqa: E402
                                     sua_ca, sua_phien, them_phien, xac_nhan_vang)
 from app.services.dang_ky_mat import DangKyMat  # noqa: E402
@@ -52,6 +54,7 @@ ATT_VANG = SETTINGS["attendance"]
 ATT = {**ATT_VANG, "vang_xet_toi_da_ngay": 0}
 TZ = mui_gio(ATT)
 NGAY = date(2026, 11, 2)  # thu Hai
+MAI = NGAY + timedelta(days=1)
 THU = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"]
 MAU = {"xanh": "XANH", "do": "ĐỎ", "vang": "VÀNG"}
 NGUOI_LA = 99
@@ -127,6 +130,26 @@ class San:
         self.mat[ma] = i
         return w
 
+    def ca(self, ten: str, vao: time, het: time, nghi: time) -> Shift:
+        return ql.tao_ca(self.s, {"name": ten, "start_time": vao, "end_time": het, "break_start": nghi, "break_minutes": 60}, ATT,
+                         self.admin)
+
+    def ca_dem(self) -> Shift:
+        print("  (ca đêm 22:00–06:00, nghỉ 02:00 trong 60 phút)")
+        return self.ca("Ca đêm", time(22), time(6), time(2))
+
+    def phan(self, ca: Shift, ngay: date, *ma: str) -> None:
+        ql.phan_ca(self.s, [self.worker(m).id for m in ma], ngay, ngay, ca, ATT, self.admin)
+
+    def to(self, ten: str, *ma: str, ca: Shift | None = None) -> Team:
+        t = Team(name=ten, ca_mac_dinh_id=ca.id if ca else None)
+        self.s.add(t)
+        self.s.flush()
+        for m in ma:
+            self.worker(m).team_id = t.id
+        self.s.commit()
+        return t
+
     def worker(self, ma: str) -> Worker:
         return self.s.scalar(select(Worker).where(Worker.code == ma))
 
@@ -142,8 +165,10 @@ class San:
         return self.s.scalar(select(Attendance).where(Attendance.worker_id == w.id, Attendance.work_date == ngay))
 
     # --- hanh dong ---
-    def luot(self, t: datetime, ket_qua: str = DAT, ma: str | None = "CN001", thieu=(), s=None, in_ra=True) -> dict:
-        """ma: nguoi dung truoc camera (ma cong nhan; "la" = nguoi la; None = khong thay mat)."""
+    def luot(self, t: datetime, ket_qua: str = DAT, ma: str | None = "CN001", thieu=(), s=None, in_ra=True,
+             ngay: date | None = None) -> dict:
+        """ma: nguoi dung truoc camera (ma cong nhan; "la" = nguoi la; None = khong thay mat). ngay: in dong cong cua ngay nay
+        (mac dinh ngay lich cua luot; ca dem: ngay bat dau ca)."""
         if ket_qua == KHONG_DAT and not thieu:
             thieu = ["thieu_mu"]
         luot = LuotKiemTra(thoi_diem=t, ket_qua=ket_qua, thieu=list(thieu), vectors=self.vectors(ma),
@@ -157,7 +182,7 @@ class San:
             print(f"  [{t.astimezone(TZ):%d/%m %H:%M:%S}] {who:>14} | bảo hộ {kq:<26} | mặt → {nhan:<14} | "
                   f"hướng {ev['huong'] or '–':<3} | {ev['hanh_dong']:<12} | {MAU[ev['mau']]}: \"{ev['thong_bao']}\"{phu}")
             if ev["cong_nhan"]:
-                self.in_trang_thai(ev["cong_nhan"]["ma"], ngay_cong(t, TZ))
+                self.in_trang_thai(ev["cong_nhan"]["ma"], ngay or ngay_cong(t, TZ))
         return ev
 
     def tay(self, mo_ta: str, fn, now: datetime) -> bool:
@@ -211,7 +236,10 @@ class San:
               f"{r['ve_som_phut']} | làm {lam} | ra ngoài {r['phut_ra_ngoai']} phút ({r['so_lan_ra_ngoai']} lần) | "
               f"công tác {r['phut_cong_tac']} | phép tính công {r['phut_phep_tinh_cong']} | thiếu giờ ra: "
               f"{'CÓ' if r['thieu_gio_ra'] else 'không'}"
-              + (" | sửa tay" if r["co_sua_tay"] else "") + (" | làm ngày nghỉ" if r["lam_ngay_nghi"] else ""))
+              + (" | sửa tay" if r["co_sua_tay"] else "") + (" | làm ngày nghỉ" if r["lam_ngay_nghi"] else "")
+              + (f" | làm đêm {r['phut_lam_dem']} phút" if r["phut_lam_dem"] else "")
+              + (f" | làm ngày lễ ({r['ten_ngay_le']})" if r["lam_ngay_le"] else "")
+              + (f" | ngừng việc ({r['ngung_viec']})" if r["ngung_viec"] else ""))
         if r["phien"]:
             print(f"{'':6}phiên: " + "; ".join(f"{p['vao']}–{p['ra'] or '?'} ({p['trang_thai']}, vào {p['nguon_vao']}"
                                               + (f", ra {p['nguon_ra']}" if p["nguon_ra"] else "") + ")"
@@ -229,6 +257,24 @@ class San:
         print(f"  → VIỆC CẦN XỬ LÝ (lúc {now:%d/%m %H:%M}): " + ("; ".join(f"{x['ma']} {x['ngay']} {x['mo_ta']}"
                                                                       for x in v) or "không có"))
         return v
+
+    def tong_quan(self, now: datetime) -> None:
+        self.s.expire_all()
+        tq = bao_cao.tong_quan(self.s, ATT, now)
+        print(f"  → TỔNG QUAN lúc {now:%d/%m %H:%M}: đã vào {tq['da_vao']} | đang có mặt {tq['dang_co_mat']} ("
+              + ", ".join(f"{x['ma']} vào {x['gio_vao']}" for x in tq["dang_co_mat_ds"]) + ")")
+
+    def thang(self, now: datetime, den: date, to: Team | None = None) -> None:
+        """Bang cong thang cua ngay `den`: cac cot tong va trang thai cac ngay den het ngay do. to: loc theo to."""
+        self.s.expire_all()
+        th = bao_cao.bang_cong_thang(self.s, den.year, den.month, ATT, now, to.id if to else None)
+        print(f"  → BẢNG CÔNG THÁNG {den:%m/%Y}, {to.name if to else 'tất cả tổ'} (xem {now:%d/%m %H:%M}), ca: {th['ca']}")
+        for w in th["ds"]:
+            tt = " | ".join(f"{d:02d} {TEN_TRANG_THAI[w['trang_thai_ngay'][d]]}" for d in range(1, den.day + 1)
+                            if w["trang_thai_ngay"][d] != "ngoai_thoi_gian_lam_viec")
+            print(f"    {w['ma']}: ngày công {w['so_ngay_cong']} | tổng phút {w['tong_phut']} | nghỉ lễ {w['so_ngay_nghi_le']} | làm "
+                  f"ngày lễ {w['so_ngay_lam_le']} | ngừng việc {w['so_ngay_ngung_viec']} | vắng {w['so_ngay_vang']}")
+            print(f"{'':11}{tt}")
 
     def note(self, text: str) -> None:
         self.notes += 1
@@ -477,8 +523,8 @@ def kb21():
             k.luot(vn(7, 0, ngay=d))
             k.luot(vn(17, 0, ngay=d))
             k.ket_qua("CN001", d)
-        k.note("02/09 (Quốc khánh) vẫn tính như ngày thường: chưa có bảng ngày lễ (Q18, đợt 2). Chủ nhật có cờ "
-               "'làm ngày nghỉ'.")
+        k.note("02/09 (Quốc khánh) tính như ngày thường vì kịch bản này chưa nhập ngày lễ vào danh sách (có nhập: kịch bản 42). "
+               "Chủ nhật có cờ 'làm ngày nghỉ'.")
         k.done()
 
 
@@ -781,6 +827,172 @@ def kb36():
         k.done()
 
 
+def kb37():
+    with San() as k:
+        k.cong_nhan("CN001", "Nguyễn Văn An")
+        k.cong_nhan("CN002", "Trần Thị Bình")
+        k.phan(k.ca_dem(), NGAY, "CN001", "CN002")
+        k.luot(vn(21, 55))
+        k.luot(vn(22, 20), ma="CN002")
+        k.tong_quan(vn(2, 0, ngay=MAI))
+        k.luot(vn(5, 0, ngay=MAI), ma="CN002", ngay=NGAY)
+        k.luot(vn(6, 2, ngay=MAI), ngay=NGAY)
+        for ma in ("CN001", "CN002"):
+            k.ket_qua(ma, NGAY, vn(12, 0, ngay=MAI))
+        k.in_viec(vn(12, 0, ngay=MAI))
+        k.done()
+
+
+def kb38():
+    with San() as k:
+        k.cong_nhan("CN001", "Nguyễn Văn An")
+        dem = k.ca_dem()
+        k.phan(dem, NGAY, "CN001")
+        k.phan(dem, MAI, "CN001")
+        k.luot(vn(21, 55))
+        k.quet_thieu(vn(10, 0, ngay=MAI))
+        k.quet_thieu(vn(10, 0, 1, ngay=MAI))
+        k.ket_qua("CN001", NGAY, vn(10, 5, ngay=MAI))
+        k.luot(vn(21, 30, ngay=MAI))
+        seg, luc = k.bang_cong("CN001", NGAY).segments[0], vn(22, 30, ngay=MAI)
+        k.tay("SỬA PHIÊN ngày 02/11: giờ ra 06:05, lý do \"Tổ trưởng xác nhận\"",
+              lambda: sua_phien(k.s, seg, None, time(6, 5), "Tổ trưởng xác nhận", k.admin, ATT, now=luc), luc)
+        k.ket_qua("CN001", NGAY, luc)
+        k.in_nhat_ky()
+        k.done()
+
+
+def kb39():
+    with San() as k:
+        for ma, ten in (("CN001", "Nguyễn Văn An"), ("CN002", "Trần Thị Bình"), ("CN003", "Lê Văn Cường")):
+            k.cong_nhan(ma, ten)
+        k.phan(k.ca_dem(), NGAY, "CN001", "CN002", "CN003")
+        k.phan(k.ca("Ca sáng", time(6), time(14), time(10)), MAI, "CN001", "CN002")
+        print("  (đêm 02/11 cả ba theo ca đêm; ngày 03/11 CN001 và CN002 ca sáng 06:00–14:00, CN003 ca hành chính 07:00–17:00)")
+        k.luot(vn(21, 55), ma="CN003")
+        k.luot(vn(4, 30, ngay=MAI), ngay=NGAY)
+        k.luot(vn(5, 30, ngay=MAI), ma="CN002")
+        k.luot(vn(6, 0, ngay=MAI), ngay=NGAY)
+        k.luot(vn(6, 2, ngay=MAI), ma="CN003", ngay=NGAY)
+        k.luot(vn(6, 5, ngay=MAI), ma="CN003")
+        k.luot(vn(6, 30, ngay=MAI), ma="CN003")
+        k.note("04:30 chỉ nằm trong khung ca đêm (ca sáng nhận từ 05:00) nên là vào muộn của ngày 02/11; 05:30 nằm trong cả hai khung thì "
+               "lấy ca có giờ vào gần hơn: ca sáng ngày 03/11.")
+        k.done()
+
+
+def kb40():
+    with San() as k:
+        k.cong_nhan("CN001", "Nguyễn Văn An", tao_luc=vn(6, 0))  # vao lam 02/11: chi co 1 ngay de theo doi
+        k.phan(k.ca_dem(), NGAY, "CN001")
+        for luc in (vn(2, 0, ngay=MAI), vn(6, 0, ngay=MAI)):
+            if luc.hour == 6:
+                k.luot(vn(5, 40, ngay=MAI), ngay=NGAY)
+            k.ket_qua("CN001", NGAY, luc)
+            k.in_viec(luc, ATT_VANG)
+        k.tay_ngay("CN001", NGAY, time(22, 10), time(6, 5), "Camera hỏng", now=vn(8, 0, ngay=MAI))
+        k.ket_qua("CN001", NGAY, vn(8, 0, ngay=MAI))
+        k.in_viec(vn(8, 0, ngay=MAI), ATT_VANG)
+        k.in_nhat_ky()
+        k.done()
+
+
+def kb41():
+    with San() as k:
+        k.cong_nhan("CN001", "Nguyễn Văn An")
+        k.phan(k.ca_dem(), NGAY, "CN001")
+
+        def them(mo_ta, loai, **gio):
+            k.tay(f"THÊM PHÉP: {mo_ta}", lambda: phep.them_phep(k.s, k.worker("CN001"), NGAY, loai, "Việc gia đình", k.admin, ATT,
+                                                                 now=vn(8, 0), **gio), vn(8, 0))
+        them("ra ngoài công việc 23:00–01:00 (tính công)", "ra_ngoai_cong_viec", tu_gio=time(23), den_gio=time(1))
+        them("ra ngoài công việc 00:30–02:00", "ra_ngoai_cong_viec", tu_gio=time(0, 30), den_gio=time(2))
+        them("ra ngoài công việc 01:00–23:00", "ra_ngoai_cong_viec", tu_gio=time(1), den_gio=time(23))
+        them("về sớm từ 03:00", "ve_som", tu_gio=time(3))
+        k.luot(vn(21, 55))
+        k.luot(vn(23, 0))
+        for t in (vn(1, 0, ngay=MAI), vn(3, 0, ngay=MAI)):
+            k.luot(t, ngay=NGAY)
+        k.ket_qua("CN001", NGAY, vn(12, 0, ngay=MAI))
+        k.done()
+
+
+def kb42():
+    with San() as k:
+        le, cn = date(2026, 9, 2), date(2026, 9, 6)
+        for ma, ten in (("CN001", "Nguyễn Văn An"), ("CN002", "Trần Thị Bình")):
+            k.cong_nhan(ma, ten, tao_luc=vn(6, 0, ngay=le))
+        ds = ql.khoi_tao_ngay_le(k.s, (2026,))
+        ql.them_ngay_le(k.s, cn, "Ngày lễ thử", k.admin)
+        print("  (ngày lễ cố định năm 2026: " + "; ".join(f"{x.ngay:%d/%m} {x.ten}" for x in ds) + ")")
+        print("  (thêm 06/09 \"Ngày lễ thử\" là Chủ nhật. CN001 đi làm cả hai ngày lễ, CN002 nghỉ; 03/09–05/09 cả hai đi làm đủ)")
+        for i in range(5):
+            for ma in ("CN001", "CN002") if 0 < i < 4 else ("CN001",):
+                k.luot(vn(7, 0, ngay=le + timedelta(days=i)), ma=ma, in_ra=False)
+                k.luot(vn(17, 0, ngay=le + timedelta(days=i)), ma=ma, in_ra=False)
+        for d in (le, cn):
+            for ma in ("CN001", "CN002"):
+                k.ket_qua(ma, d)
+        sau = vn(12, 0, ngay=date(2026, 9, 7))
+        k.in_viec(sau, ATT_VANG)
+        k.thang(sau, cn)
+        k.done()
+
+
+def kb43():
+    with San() as k:
+        for ma, ten in (("CN001", "Nguyễn Văn An"), ("CN002", "Trần Thị Bình"), ("CN003", "Lê Văn Cường")):
+            k.cong_nhan(ma, ten, tao_luc=vn(6, 0))
+        t1, t2 = k.to("Tổ cốp pha", "CN001", "CN002"), k.to("Tổ cốt thép", "CN003")
+        print("  (02/11 mưa bão: CN001, CN002 tổ cốp pha vào rồi về lúc 10:00; CN003 tổ cốt thép không tới)")
+        k.luot(vn(7, 0), in_ra=False)
+        k.luot(vn(7, 20), ma="CN002", in_ra=False)
+        k.luot(vn(10, 0), in_ra=False)
+        k.luot(vn(10, 1), ma="CN002", in_ra=False)
+        toi, mai = vn(17, 30), vn(17, 30, ngay=MAI)
+        k.in_viec(toi, ATT_VANG)
+
+        def ngung(ngay, ly_do, to, luc):
+            k.tay(f"GHI NGỪNG VIỆC {ngay:%d/%m} {to.name if to else 'cả công trường'}: {ly_do}",
+                  lambda: ql.them_ngay_ngung_viec(k.s, ngay, ly_do, k.admin, team=to), luc)
+        ngung(NGAY, "Mưa bão", None, toi)
+        ngung(NGAY, "Mưa bão", t2, toi)
+        for ma in ("CN001", "CN002", "CN003"):
+            k.ket_qua(ma, NGAY, toi)
+        k.in_viec(toi, ATT_VANG)
+        ngung(MAI, "Chờ vật tư", t1, mai)
+        print("  (03/11 không ai tới; xem sáng 04/11)")
+        sau = vn(6, 0, ngay=MAI + timedelta(days=1))
+        k.in_viec(sau, ATT_VANG)
+        k.thang(sau, MAI)
+        k.done()
+
+
+def kb44():
+    with San() as k:
+        for ma, ten in (("CN001", "Nguyễn Văn An"), ("CN002", "Trần Thị Bình")):
+            k.cong_nhan(ma, ten, tao_luc=vn(6, 0))
+        t1, t2 = k.to("Tổ cốp pha", "CN001", "CN002"), k.to("Tổ cốt thép", ca=k.ca("Ca sáng", time(6), time(14), time(10)))
+        d3 = MAI + timedelta(days=1)
+        print("  (Tổ cốt thép có ca mặc định 06:00–14:00. CN001 làm ở Tổ cốp pha 02/11, 03/11 theo ca hành chính; CN002 chỉ đi làm 02/11)")
+        for d in (NGAY, MAI):
+            k.luot(vn(7, 0, ngay=d), in_ra=False)
+            k.luot(vn(17, 0, ngay=d), in_ra=False)
+        k.luot(vn(7, 0), ma="CN002", in_ra=False)
+        k.luot(vn(17, 0), ma="CN002", in_ra=False)
+        for lan in ("lần 1", "lần 2, gửi lại đúng tổ đó"):
+            k.tay(f"CHUYỂN CN001 sang Tổ cốt thép ({lan})", lambda: cong_nhan.sua_cong_nhan(
+                k.s, k.worker("CN001"), {"team_id": t2.id}, k.admin, ATT, now=vn(5, 0, ngay=d3)), vn(5, 0, ngay=d3))
+        print("  → LỊCH SỬ TỔ: " + "; ".join(f"{k.s.get(Team, x.team_id).name} {x.tu_ngay:%d/%m}–{x.den_ngay:%d/%m}"
+                                              for x in k.s.scalars(select(LichSuTo))) + "; từ 04/11 là tổ hiện tại")
+        k.luot(vn(5, 50, ngay=d3))
+        k.luot(vn(14, 0, ngay=d3))
+        sau = vn(18, 0, ngay=d3)
+        for to in (None, t1, t2):
+            k.thang(sau, d3, to)
+        k.done()
+
+
 KICH_BAN = [
     (1, "Vào 06:55 đạt, ra 17:00 (T1)", kb1),
     (2, "Vào 07:04 (trong ân hạn), ra 17:00 (T2) — thêm: người thứ hai vào 07:05:59 (T3)", kb2),
@@ -818,6 +1030,14 @@ KICH_BAN = [
     (34, "(v2) Phép ra ngoài công việc 09:00–11:00 tính công (P5)", kb34),
     (35, "Phép về sớm / đi muộn có tính công và không tính công (P8, P9)", kb35),
     (36, "Nghỉ không báo 1 ngày → Việc cần xử lý → xác nhận không phép → biến mất, bảng tháng vẫn đếm vắng (V1, V6, V7)", kb36),
+    (37, "(DA7) Ca đêm: vào 21:55, ra 06:02 hôm sau; người thứ hai vào 22:20, ra 05:00", kb37),
+    (38, "(DA7) Ca đêm quên quét ra: 10:00 chưa bị, 10:00:01 thiếu giờ ra; 21:30 vào ca mới được; sửa giờ ra 06:05", kb38),
+    (39, "(DA7) Ca đêm, sáng hôm sau có ca khác: quét 04:30, 05:30; ra 06:02 rồi quét 06:05, 06:30", kb39),
+    (40, "(DA7) Ca đêm chưa quét: 02:00 chưa vào, 06:00 mới là vắng; quét 05:40 thì nhắc; chấm tay 22:10–06:05", kb40),
+    (41, "(DA7) Phép của ca đêm: ra ngoài 23:00–01:00, về sớm từ 03:00, phép trùng giờ qua nửa đêm", kb41),
+    (42, "(DA7) Ngày lễ: nghỉ, đi làm, lễ trùng Chủ nhật", kb42),
+    (43, "(DA7) Ngừng việc: cả công trường (có người đã vào rồi về), riêng một tổ", kb43),
+    (44, "(DA7) Đổi tổ giữa tháng: bảng tổ cũ, bảng tổ mới, không lọc; ca mặc định của tổ mới", kb44),
 ]
 
 

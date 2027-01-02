@@ -99,6 +99,7 @@ KHOA_DUNG_SAI = [("cong_nhanh", "dung_som"), ("chong_gia_mao", "bat"), ("face", 
                  ("giam_sat", "bat_nguoi_la"), ("giam_sat", "bat_chua_cham_cong"),
                  ("vi_pham", "zalo", "bat"), ("vi_pham", "zalo", "kem_anh")]
 # vi_pham.zalo.dia_chi_web: duong dan trong tin Zalo mo bang dien thoai nen khong nhan localhost; khong nhan dia chi kem mat khau
+GIO_PHUT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DIA_CHI_WEB = re.compile(r"https?://(?!localhost\b|127\.|0\.0\.0\.0)[a-z0-9.-]+(:\d{1,5})?(/[^\s?#]*)?", re.IGNORECASE)
 
 
@@ -143,6 +144,12 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
         if isinstance(v, bool) or not isinstance(v, kieu) or not 0 <= v <= cao:
             raise ValueError(f"Cấu hình sai ({path}): attendance.{khoa} = {v!r}. Giá trị hợp lệ: "
                              f"{'số nguyên' if kieu is int else 'số'} từ 0 đến {cao}")
+    for khoa, v in (("tu", settings["lam_dem"]["tu"]), ("den", settings["lam_dem"]["den"])):  # khung tinh phut lam dem (DA7)
+        if not isinstance(v, str) or not GIO_PHUT.fullmatch(v):
+            raise ValueError(f"Cấu hình sai ({path}): lam_dem.{khoa} = {v!r}. Giá trị hợp lệ: giờ:phút đặt trong dấu nháy, ví dụ \"22:00\" "
+                             "(thiếu dấu nháy thì YAML đọc 22:00 thành số 1320)")
+    if settings["lam_dem"]["tu"] == settings["lam_dem"]["den"]:
+        raise ValueError(f"Cấu hình sai ({path}): lam_dem.tu và lam_dem.den không được trùng nhau")
     ty_le = settings["cong_nhanh"]["ty_le_tim_mat"]
     if isinstance(ty_le, bool) or not isinstance(ty_le, (int, float)) or not 0 < ty_le <= 1:
         raise ValueError(f"Cấu hình sai ({path}): cong_nhanh.ty_le_tim_mat = {ty_le!r}. Giá trị hợp lệ: số trong khoảng "
@@ -213,6 +220,7 @@ def load_settings(path: str | Path = DEFAULT_SETTINGS) -> dict:
         raise KeyError(f"ppe.required co mon chua khai bao trong ppe.items: {unknown}")
     _bo_sung_mac_dinh(settings, MAC_DINH_DO_AN)
     kiem_tra_tham_so_do_an(settings, path)
+    settings["attendance"]["lam_dem"] = dict(settings["lam_dem"])  # cac ham tinh cong chi nhan khoi attendance
 
     settings["model"]["weights"] = project_path(settings["model"]["weights"])
     for key in ("detector_model", "recognizer_model"):

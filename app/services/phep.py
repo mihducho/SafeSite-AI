@@ -11,20 +11,23 @@ ngay, so phut, cong quy doi (cham_cong.phep_cua_ngay, bao_cao._phep).
   - duyet_phep / tu_choi_phep (bat buoc ly do) chi cho phep cho_duyet.
   - DA7: phep moi khong duoc chong gio len phep cho_duyet / da_duyet khac cua cung ngay (_kiem_tra_trung). Chi kiem khi them;
     phep cu da chong nhau thi giu nguyen, tinh_cong.py khong tinh hai lan phan giao.
+  - DA7 buoc 2: gio cua phep chi co gio:phut; ca qua dem thi ca.thoi_diem quyet dinh la cua ngay cong hay cua sang hom sau.
 Moi buoc 1 dong nhat_ky_cham_cong (them_phep / duyet_phep / tu_choi_phep / huy_phep) va tinh lai ngay cong do (neu da
 co dong cong).
 """
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import utcnow
-from app.models import Phep, User, Worker
+from app.models import Attendance, Phep, User, Worker
 from app.quyen import PHEP_DUYET, co_quyen
-from app.services.cham_cong import (ChamCongError, _kiem_tra_ngay_lam, _ly_do, ca_mac_dinh, ghi_nhat_ky, khoa_cong_nhan,
-                                    mui_gio, ngay_cong, tim_bang_cong, tinh_lai_ngay)
-from app.services.tinh_cong import DI_MUON, LOAI_PHEP, NGHI_CA_NGAY, RA_NGOAI_CONG_VIEC, VE_SOM
+from app.services.ca import LichCa, khung_nhap_gio, kiem_tra_thu_tu, thoi_diem
+from app.services.cham_cong import (ChamCongError, _kiem_tra_ngay_lam, _ly_do, ghi_nhat_ky, khoa_cong_nhan, mui_gio, ngay_cong,
+                                    phep_ngay, tim_bang_cong, tinh_lai_ngay)
+from app.services.tinh_cong import DI_MUON, LOAI_PHEP, NGHI_CA_NGAY, RA_NGOAI_CONG_VIEC, VE_SOM, GioCa
 
 CHO_DUYET, DA_DUYET, TU_CHOI, HUY = "cho_duyet", "da_duyet", "tu_choi", "huy"
 TRANG_THAI = (CHO_DUYET, DA_DUYET, TU_CHOI, HUY)
@@ -33,45 +36,57 @@ THEM_PHEP, HUY_PHEP, DUYET_PHEP, TU_CHOI_PHEP = "them_phep", "huy_phep", "duyet_
 TEN_LOAI = {VE_SOM: "Về sớm", DI_MUON: "Đi muộn", RA_NGOAI_CONG_VIEC: "Ra ngoài công việc", NGHI_CA_NGAY: "Nghỉ cả ngày"}
 
 
-def mo_ta(p: Phep) -> str:
-    """Chu de doc cho nhat ky / danh sach, vd "Về sớm từ 15:00"."""
+def mo_ta(p: Phep, ca: GioCa | None = None) -> str:
+    """Chu de doc cho nhat ky / danh sach, vd "Về sớm từ 15:00". Co ca (nhat ky, cau loi): gio cua sang hom sau ghi them "(hôm sau)"."""
+    def gio(g: time) -> str:
+        return f"{g:%H:%M}" + (" (hôm sau)" if ca is not None and thoi_diem(g, ca).date() > ca.bat_dau.date() else "")
+
     ten = TEN_LOAI.get(p.loai, p.loai)
     if p.loai == VE_SOM:
-        return f"{ten} từ {p.tu_gio:%H:%M}" + (" (tính công)" if p.tinh_cong else "")
+        return f"{ten} từ {gio(p.tu_gio)}" + (" (tính công)" if p.tinh_cong else "")
     if p.loai == DI_MUON:
-        return f"{ten} đến {p.den_gio:%H:%M}" + (" (tính công)" if p.tinh_cong else "")
+        return f"{ten} đến {gio(p.den_gio)}" + (" (tính công)" if p.tinh_cong else "")
     if p.loai == RA_NGOAI_CONG_VIEC:
-        return f"{ten} {p.tu_gio:%H:%M}–{p.den_gio:%H:%M}" + ("" if p.tinh_cong else " (không tính công)")
+        return f"{ten} {gio(p.tu_gio)}–{gio(p.den_gio)}" + ("" if p.tinh_cong else " (không tính công)")
     return ten
 
 
-def _khoang_giay(p: Phep) -> tuple[int, int]:
-    """Khoang [tu, den) cua phep trong ngay, tinh bang giay: nghi ca ngay = ca ngay; di muon = dau ngay den den_gio; ve som =
-    tu_gio den het ngay; ra ngoai = tu_gio den den_gio."""
-    tu, den = (None if g is None else g.hour * 3600 + g.minute * 60 + g.second for g in (p.tu_gio, p.den_gio))
-    if p.loai == NGHI_CA_NGAY:
-        tu = den = None
-    return 0 if tu is None else tu, 86400 if den is None else den
+def _khoang(p: Phep, ca: GioCa) -> tuple[datetime, datetime]:
+    """Khoang [tu, den) cua phep: nghi ca ngay = ca khung ngay cong (khung_nhap_gio); di muon = dau khung den den_gio; ve som = tu_gio den het
+    khung; ra ngoai = tu_gio den den_gio."""
+    (dau, cuoi), q = khung_nhap_gio(ca), phep_ngay(p, ca)
+    return (dau, cuoi) if p.loai == NGHI_CA_NGAY else (q.tu or dau, q.den or cuoi)
 
 
-def _kiem_tra_trung(db: Session, moi: Phep) -> None:
+def _kiem_tra_trung(db: Session, moi: Phep, ca: GioCa) -> None:
     """Goi DUOI khoa_cong_nhan, truoc khi them `moi` vao session. Hai phep chi cham nhau (den 09:00 va tu 09:00) thi duoc."""
-    a1, a2 = _khoang_giay(moi)
+    a1, a2 = _khoang(moi, ca)
     trung = []
     for p in db.scalars(select(Phep).where(Phep.worker_id == moi.worker_id, Phep.ngay == moi.ngay,
                                            Phep.trang_thai.in_((CHO_DUYET, DA_DUYET))).order_by(Phep.id)):
-        b1, b2 = _khoang_giay(p)
+        b1, b2 = _khoang(p, ca)
         if a1 < b2 and b1 < a2:
-            trung.append(f"{mo_ta(p)} ({TEN_TRANG_THAI[p.trang_thai].lower()})")
+            trung.append(f"{mo_ta(p, ca)} ({TEN_TRANG_THAI[p.trang_thai].lower()})")
     if trung:
         raise ChamCongError(f"Ngày {moi.ngay:%d/%m/%Y} đã có phép trùng giờ: {'; '.join(trung)}. "
                             "Chọn giờ khác, hoặc huỷ phép đó trước")
 
 
-def _tinh_lai(db: Session, worker: Worker, ngay: date, att_cfg: dict, now: datetime) -> None:
-    att = tim_bang_cong(db, worker.id, ngay, ca_mac_dinh(db).id)
-    if att is not None:
-        tinh_lai_ngay(db, att, att_cfg, now)
+@dataclass(frozen=True)
+class _NgayCuaPhep:
+    """Dong cong (neu co) va gio ca cua ngay cua mot phep. Doc DUOI khoa_cong_nhan."""
+    lich: LichCa
+    att: Attendance | None
+    ca: GioCa
+
+    def tinh_lai(self, db: Session, att_cfg: dict, now: datetime) -> None:
+        if self.att is not None:
+            tinh_lai_ngay(db, self.att, att_cfg, now, self.lich)
+
+
+def _doc_ngay(db: Session, worker: Worker, ngay: date, att_cfg: dict) -> _NgayCuaPhep:
+    lich, att = LichCa(db, att_cfg, ngay, ngay, [worker.id]), tim_bang_cong(db, worker.id, ngay)
+    return _NgayCuaPhep(lich, att, lich.gio_ca(worker, ngay, att))
 
 
 def them_phep(db: Session, worker: Worker, ngay: date, loai: str, ly_do: str, user: User, att_cfg: dict, *,
@@ -87,8 +102,9 @@ def them_phep(db: Session, worker: Worker, ngay: date, loai: str, ly_do: str, us
         raise ChamCongError("Phép về sớm cần giờ được phép về (từ giờ)")
     if loai == DI_MUON and den_gio is None:
         raise ChamCongError("Phép đi muộn cần giờ dự kiến đến (đến giờ)")
-    if loai == RA_NGOAI_CONG_VIEC and (tu_gio is None or den_gio is None or den_gio <= tu_gio):
-        raise ChamCongError("Phép ra ngoài công việc cần từ giờ và đến giờ, đến giờ phải sau từ giờ")
+    loi_thu_tu = "Phép ra ngoài công việc cần từ giờ và đến giờ, đến giờ phải sau từ giờ"
+    if loai == RA_NGOAI_CONG_VIEC and (tu_gio is None or den_gio is None):
+        raise ChamCongError(loi_thu_tu)
     if loai == VE_SOM:
         den_gio = None
     elif loai == DI_MUON:
@@ -97,18 +113,20 @@ def them_phep(db: Session, worker: Worker, ngay: date, loai: str, ly_do: str, us
         tu_gio = den_gio = None
     duyet_ngay = co_quyen(user, PHEP_DUYET)
     with khoa_cong_nhan(db, worker.id):
-        _kiem_tra_ngay_lam(worker, ngay, tz)
+        n = _doc_ngay(db, worker, ngay, att_cfg)
+        if loai == RA_NGOAI_CONG_VIEC:
+            kiem_tra_thu_tu(thoi_diem(tu_gio, n.ca), thoi_diem(den_gio, n.ca), n.ca, loi_thu_tu)
+        _kiem_tra_ngay_lam(worker, ngay, n.lich)
         p = Phep(worker_id=worker.id, ngay=ngay, loai=loai, tu_gio=tu_gio, den_gio=den_gio,
                  tinh_cong=(loai == RA_NGOAI_CONG_VIEC) if tinh_cong is None else bool(tinh_cong), ly_do=ly_do,
                  trang_thai=DA_DUYET if duyet_ngay else CHO_DUYET, nguoi_tao=user.id, thoi_diem_tao=now,
                  nguoi_duyet=user.id if duyet_ngay else None, thoi_diem_duyet=now if duyet_ngay else None)
-        _kiem_tra_trung(db, p)
+        _kiem_tra_trung(db, p, n.ca)
         db.add(p)
-        att = tim_bang_cong(db, worker.id, ngay, ca_mac_dinh(db).id)
-        ghi_nhat_ky(db, worker.id, ngay, THEM_PHEP, att=att, phep=p,
-                    moi=mo_ta(p) + ("" if duyet_ngay else " (chờ duyệt)"), ly_do=ly_do, user=user, now=now)
+        ghi_nhat_ky(db, worker.id, ngay, THEM_PHEP, att=n.att, phep=p,
+                    moi=mo_ta(p, n.ca) + ("" if duyet_ngay else " (chờ duyệt)"), ly_do=ly_do, user=user, now=now)
         if duyet_ngay:  # phep cho duyet chua co tac dung: ngay cong khong doi
-            _tinh_lai(db, worker, ngay, att_cfg, now)
+            n.tinh_lai(db, att_cfg, now)
         db.commit()
     return p
 
@@ -124,10 +142,10 @@ def duyet_phep(db: Session, p: Phep, user: User, att_cfg: dict, now: datetime | 
     with khoa_cong_nhan(db, p.worker_id):
         _chi_khi_cho_duyet(p)
         p.trang_thai, p.nguoi_duyet, p.thoi_diem_duyet = DA_DUYET, user.id, now
-        att = tim_bang_cong(db, p.worker_id, p.ngay, ca_mac_dinh(db).id)
-        ghi_nhat_ky(db, p.worker_id, p.ngay, DUYET_PHEP, att=att, phep=p, cu=TEN_TRANG_THAI[CHO_DUYET], moi=mo_ta(p),
+        n = _doc_ngay(db, p.worker, p.ngay, att_cfg)
+        ghi_nhat_ky(db, p.worker_id, p.ngay, DUYET_PHEP, att=n.att, phep=p, cu=TEN_TRANG_THAI[CHO_DUYET], moi=mo_ta(p, n.ca),
                     ly_do="Duyệt phép", user=user, now=now)
-        _tinh_lai(db, p.worker, p.ngay, att_cfg, now)
+        n.tinh_lai(db, att_cfg, now)
         db.commit()
     return p
 
@@ -141,10 +159,10 @@ def tu_choi_phep(db: Session, p: Phep, ly_do: str | None, user: User, att_cfg: d
     with khoa_cong_nhan(db, p.worker_id):
         _chi_khi_cho_duyet(p)
         p.trang_thai, p.nguoi_duyet, p.thoi_diem_duyet, p.ly_do_tu_choi = TU_CHOI, user.id, now, ly_do
-        att = tim_bang_cong(db, p.worker_id, p.ngay, ca_mac_dinh(db).id)
-        ghi_nhat_ky(db, p.worker_id, p.ngay, TU_CHOI_PHEP, att=att, phep=p, cu=mo_ta(p) + " (chờ duyệt)",
+        n = _doc_ngay(db, p.worker, p.ngay, att_cfg)
+        ghi_nhat_ky(db, p.worker_id, p.ngay, TU_CHOI_PHEP, att=n.att, phep=p, cu=mo_ta(p, n.ca) + " (chờ duyệt)",
                     moi="(từ chối)", ly_do=ly_do, user=user, now=now)
-        _tinh_lai(db, p.worker, p.ngay, att_cfg, now)
+        n.tinh_lai(db, att_cfg, now)
         db.commit()
     return p
 
@@ -157,12 +175,12 @@ def huy_phep(db: Session, p: Phep, ly_do: str, user: User, att_cfg: dict, now: d
             raise ChamCongError("Phép này đã huỷ")
         if p.trang_thai == TU_CHOI:
             raise ChamCongError("Phép này đã bị từ chối, không cần huỷ")
-        cu = mo_ta(p) + (" (chờ duyệt)" if p.trang_thai == CHO_DUYET else "")
+        n = _doc_ngay(db, p.worker, p.ngay, att_cfg)
+        cu = mo_ta(p, n.ca) + (" (chờ duyệt)" if p.trang_thai == CHO_DUYET else "")
         p.trang_thai = HUY
-        att = tim_bang_cong(db, p.worker_id, p.ngay, ca_mac_dinh(db).id)
-        ghi_nhat_ky(db, p.worker_id, p.ngay, HUY_PHEP, att=att, phep=p, cu=cu, moi="(huỷ)", ly_do=ly_do,
+        ghi_nhat_ky(db, p.worker_id, p.ngay, HUY_PHEP, att=n.att, phep=p, cu=cu, moi="(huỷ)", ly_do=ly_do,
                     user=user, now=now)
-        _tinh_lai(db, p.worker, p.ngay, att_cfg, now)
+        n.tinh_lai(db, att_cfg, now)
         db.commit()
     return p
 

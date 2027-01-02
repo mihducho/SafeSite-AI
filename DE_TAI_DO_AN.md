@@ -152,8 +152,8 @@ Tổ trưởng đề nghị → ban chỉ huy / nhân sự / quản trị duyệ
 Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền duyệt.
 
 ### 6.5. Ca, phân ca, ca qua đêm, ngày lễ, tăng ca
-- **Ca của một công nhân trong một ngày:** `phan_ca` cá nhân của ngày đó → ca mặc định của tổ (`teams.ca_mac_dinh_id`) → ca mặc định hệ thống (ca `dang_dung` có id nhỏ nhất).
-- **Ca qua đêm** (`is_overnight`): giờ kết thúc nhỏ hơn giờ bắt đầu; **ngày công là ngày bắt đầu ca**. Mọi phép tính dùng mốc ngày-giờ tuyệt đối.
+- **Ca của một công nhân trong một ngày:** `phan_ca` cá nhân của ngày đó → ca mặc định của tổ mà người đó thuộc **ngày đó** (`teams.ca_mac_dinh_id`) → ca mặc định hệ thống (ca `dang_dung` có id nhỏ nhất).
+- **Ca qua đêm:** giờ kết thúc nhỏ hơn giờ bắt đầu; **ngày công là ngày bắt đầu ca**. Mọi phép tính dùng mốc ngày-giờ tuyệt đối, suy từ giờ của ca; cờ `is_overnight` do hệ thống tự đặt, không dùng khi tính.
 - **Làm đêm:** phút làm trong khung 22:00–06:00 (Điều 106 BLLĐ 2019) tính riêng thành `phut_lam_dem` để xuất cho kế toán.
 - **Ngày lễ** (`ngay_le`): không có phiên → `nghi_le`; có phiên → tính bình thường, cờ `lam_ngay_le`.
 - **Tăng ca:** tổ trưởng đăng ký theo khoảng giờ tuyệt đối → duyệt. Chỉ thời gian **nằm trong khoảng tăng ca đã duyệt** mới thành `phut_tang_ca`;
@@ -169,6 +169,18 @@ Quy tắc thêm ở DA7 bước 1 (02/01/2027), chi tiết: `docs/LOGIC_CHAM_CON
 - **Ngày công từ nửa ca:** ngày công là 1 khi ngày có công và phút làm + phút công tác + phút phép tính công ≥ `attendance.nguong_ngay_cong` (0,5) × phút chuẩn của ca; không thì 0. Công quy đổi vẫn theo phút thực tế.
 - **Công tác không qua cổng:** phép ra ngoài công việc có tính công, đã duyệt, phần trong giờ ca đạt ngưỡng trên → trạng thái `cong_tac`; hết ca mới tính công. Công tác ở đầu ca, cuối ca cũng tính vào phút công tác; đi muộn, về sớm vì công tác là có phép.
 - **Phép trùng giờ:** phép mới chồng lên phép đang chờ duyệt hoặc đã duyệt cùng ngày thì bị từ chối. Có phép nghỉ cả ngày mà vẫn đi làm thì người duyệt phép thấy việc `nghi_phep_van_di_lam`; công của ngày không đổi.
+
+Quy tắc thêm ở DA7 bước 2 (02/01/2027), chi tiết: `docs/LOGIC_CHAM_CONG.md`:
+- **Giờ ra và giờ vào ở cổng:** lượt là giờ ra của phiên đang mở nếu còn trong ngày công đó, hoặc chưa quá hết ca + `missing_checkout_hours`, kể cả khi đã sang ngày khác. Không có phiên mở thì xét giờ vào của ca hôm nay và ca hôm qua; cả hai cùng nhận thì lấy ca có giờ vào gần lượt quét hơn.
+- **Giờ nhập tay và giờ của phép** chỉ có giờ và phút. Với ca đêm, giờ trước điểm giữa của khoảng trống giữa hai ca là của sáng hôm sau (ca 22:00–06:00: trước 14:00).
+- **Ca chưa hết thì chưa tính vắng**, kể cả khi đã qua nửa đêm.
+- **Ngày ngừng việc** (`ngay_ngung_viec`: mưa bão…, cho một tổ hoặc cả công trường): không có phiên → `ngung_viec`; có phiên → đi muộn, về sớm coi là có phép, công vẫn theo phút làm thật.
+- **Nghỉ lễ và ngừng việc** có ngày công 0, không thành vắng, không vào Việc cần xử lý.
+- **Đổi tổ** tính từ ngày đổi. Bảng công lọc theo tổ dùng tổ của từng ngày: ngày ở tổ khác hiện `khac_to` ("Ở tổ khác") và không cộng vào tổng.
+- **Nghỉ việc rồi đi làm lại:** ngày vắng của đợt cũ vẫn là vắng và vẫn chấm bù được.
+- **Kiểm khi lưu ca:** giờ vào khác giờ hết ca, ca dài tối đa 16 giờ, giờ nghỉ nằm trong ca, giờ được vào sớm không lùi sang hôm trước.
+- **Ngày lễ dương lịch cố định** thêm bằng `scripts/khoi_tao_ngay_le.py`: 01/01, 30/04, 01/05, 02/09, 24/11 (từ 2026), 27/07 (từ 2027). Tết Âm lịch, Giỗ Tổ, ngày nghỉ thứ hai của Quốc khánh và ngày nghỉ bù thì nhập tay. **24/11 và 27/07 là ngày mới, phải đối chiếu văn bản luật trước khi đưa vào báo cáo.**
+- Bước 2 mới có phần lõi và số liệu JSON. API, trang web và cột Excel làm ở bước 3.
 
 ### 6.6. Giám sát phòng lab: danh tính
 1. Chỉ theo dõi lớp người (`Person`). Mỗi track có trạng thái bảo hộ riêng.
@@ -242,11 +254,14 @@ Mọi thay đổi qua Alembic. Không xoá cột cũ (chỉ thêm), trừ khi đ
 | `su_kien_vi_pham` (mới) | camera (rỗng khi ghi bằng tay), loại (`thieu_bao_ho` / `nguoi_la` / `chua_cham_cong` / `ghi_tay`), công nhân (có thể rỗng), danh tính (`da_xac_dinh` / `chua_ro`), điểm, người AI đoán, món thiếu, bắt đầu, kết thúc, ảnh, clip, trạng thái (`cho_xac_minh` / `dung` / `bao_nham`), người và lúc xác minh, chi tiết JSON. DA6 thêm: `loai_ghi_tay`, `mo_ta`, `nguoi_ghi`, `ly_do_xac_minh`, `bien_ban_id` | DA5, DA6 |
 | `bien_ban` (mới) | số (duy nhất, rỗng khi còn nháp), công nhân (xoá công nhân thì về rỗng), thời điểm vi phạm, lần thứ, mức xử lý, nội dung, ý kiến người lao động, người chứng kiến, trạng thái (`nhap` / `cho_ky` / `da_ky` / `huy`), lý do huỷ, người lập, lúc tạo, lúc chốt, lúc ký, `thong_tin` (JSON chụp mã, tên, tổ, nhà thầu, danh sách vi phạm lúc chốt), ảnh, tệp PDF, bản đã ký. Một biên bản gồm nhiều vi phạm qua `su_kien_vi_pham.bien_ban_id` | DA6 |
 | `thong_bao` (mới) | kênh (`web` / `zalo`), người nhận (`user_id` hoặc `chat_id`), loại, tiêu đề, nội dung, đường dẫn, sự kiện và biên bản (xoá theo), trạng thái, số lần thử, lúc thử lại, lỗi cuối, lúc tạo, lúc xong | DA6 |
-| `shifts` | thêm `dang_dung`; dùng thật `is_overnight` | DA7 |
-| `phan_ca` (mới) | công nhân, ngày, ca; duy nhất (công nhân, ngày) | DA7 |
-| `ngay_le` (mới) | ngày (duy nhất), tên | DA7 |
-| `dang_ky_tang_ca` (mới) | công nhân, ngày công, từ, đến (ngày-giờ), lý do, trạng thái duyệt, người đề nghị, người duyệt | DA7 |
-| `attendance` | thêm `phut_tang_ca`, `phut_lam_dem` | DA7 |
+| `shifts` | thêm `dang_dung`; `is_overnight` do hệ thống tự đặt theo giờ | DA7 bước 2 |
+| `phan_ca` (mới) | công nhân, ngày, ca, người tạo, lúc tạo; duy nhất (công nhân, ngày) | DA7 bước 2 |
+| `ngay_le` (mới) | ngày (duy nhất), tên | DA7 bước 2 |
+| `ngay_ngung_viec` (mới) | ngày, tổ (rỗng = cả công trường), lý do, người tạo, lúc tạo | DA7 bước 2 |
+| `lich_su_to` (mới) | công nhân, tổ (có thể rỗng), từ ngày, đến ngày, người đổi, lúc tạo. Chỉ giữ các đợt đã qua; tổ hiện tại vẫn ở `workers.team_id` | DA7 bước 2 |
+| `dot_lam_viec` (mới) | công nhân, ngày vào làm, ngày nghỉ việc. Chỉ giữ các đợt đã qua; đợt hiện tại vẫn ở `workers` | DA7 bước 2 |
+| `attendance` | thêm `phut_lam_dem`, `ca_nghi_tuan` (ngày nghỉ tuần chép từ ca); khoá duy nhất đổi thành (công nhân, ngày), một người một ngày một dòng. Bước 4 thêm `phut_tang_ca` | DA7 bước 2, 4 |
+| `dang_ky_tang_ca` (mới) | công nhân, ngày công, từ, đến (ngày-giờ), lý do, trạng thái duyệt, người đề nghị, người duyệt | DA7 bước 4 |
 
 ## 8. Tham số cấu hình mới (`configs/settings.yaml`, giá trị ban đầu)
 

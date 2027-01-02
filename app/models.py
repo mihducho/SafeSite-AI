@@ -23,12 +23,15 @@ vao git), cot anh / clip la duong dan tuong doi.
 
 DA6 (migration 0006_xu_ly_vi_pham): bien_ban, thong_bao; su_kien_vi_pham them cot cho xac minh va ghi bang tay;
 users.telegram_chat_id doi ten thanh zalo_chat_id.
+
+DA7 (migration 0007_ca_lam): nhieu ca. phan_ca, ngay_le, ngay_ngung_viec; lich_su_to, dot_lam_viec (CHI cac dot DA QUA: to va dot hien tai
+van o workers); shifts.dang_dung, teams.ca_mac_dinh_id; attendance mot dong / nguoi / ngay. Noi doc cac bang nay: app/services/ca.py.
 """
 import re
 from datetime import date, datetime, time
 
 from sqlalchemy import (JSON, Boolean, Date, Float, ForeignKey, Integer, LargeBinary, String, Text, Time, UniqueConstraint,
-                        event, false, inspect, text)
+                        event, false, inspect, text, true)
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db import Base, UTCDateTime, utcnow
@@ -78,6 +81,7 @@ class Team(Base):
     contractor: Mapped[str | None] = mapped_column(String(100))   # nha thau phu (chu, truoc DA3; giu, dong bo theo nha_thau)
     leader_name: Mapped[str | None] = mapped_column(String(100))  # to truong
     nha_thau_id: Mapped[int | None] = mapped_column(ForeignKey("nha_thau.id", name="fk_teams_nha_thau_id"))  # DA3
+    ca_mac_dinh_id: Mapped[int | None] = mapped_column(ForeignKey("shifts.id", name="fk_teams_ca_mac_dinh_id"))  # DA7; NULL = ca he thong
 
     nha_thau: Mapped[NhaThau | None] = relationship()
 
@@ -173,15 +177,16 @@ class Shift(Base):
     phut_chong_trung: Mapped[int] = mapped_column(Integer, default=10)  # sua o trang Cau hinh ca
     # ngay nghi hang tuan, vd "chu_nhat" / "thu_bay,chu_nhat" / "" (khong nghi); rong (NULL) = attendance.ngay_nghi_tuan
     ngay_nghi_tuan: Mapped[str | None] = mapped_column(String(60))
-    is_overnight: Mapped[bool] = mapped_column(Boolean, default=False)  # chua dung
+    is_overnight: Mapped[bool] = mapped_column(Boolean, default=False)  # dat khi luu ca (gio het <= gio vao); tinh toan luon suy tu gio
     is_overtime: Mapped[bool] = mapped_column(Boolean, default=False)   # chua dung
+    dang_dung: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())  # DA7: ngung dung thay vi xoa
 
 
 class Attendance(Base):
-    """Bang cong: 1 dong / cong nhan / ngay / ca. Tong hop tu cac phien (attendance_segments), tinh lai moi khi phien
-    hoac phep cua ngay do thay doi (services/cham_cong.py tinh_lai_ngay)."""
+    """Bang cong: 1 dong / cong nhan / ngay cong. Tong hop tu cac phien (attendance_segments), tinh lai moi khi phien
+    hoac phep cua ngay do thay doi (services/cham_cong.py tinh_lai_ngay). Ngay cong = ngay BAT DAU ca (DA7: ca qua dem)."""
     __tablename__ = "attendance"
-    __table_args__ = (UniqueConstraint("worker_id", "work_date", "shift_id", name="uq_attendance_worker_ngay_ca"),)
+    __table_args__ = (UniqueConstraint("worker_id", "work_date", name="uq_attendance_worker_ngay"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE"), index=True)
     work_date: Mapped[date] = mapped_column(Date, index=True)  # ngay theo gio Viet Nam
@@ -195,6 +200,7 @@ class Attendance(Base):
     so_lan_ra_ngoai: Mapped[int] = mapped_column(Integer, default=0)
     phut_ra_ngoai: Mapped[int] = mapped_column(Integer, default=0)
     phut_cong_tac: Mapped[int] = mapped_column(Integer, default=0)  # ra ngoai co phep cong tac (tinh cong)
+    phut_lam_dem: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # DA7: phan worked_minutes trong khung lam_dem
     da_xac_nhan_khong_phep: Mapped[bool] = mapped_column(Boolean, default=False)  # "Xac nhan khong phep" (Viec can xu ly)
     # gio ca da ap dung cho ngay nay (chep luc tao dong): sua ca sau do khong lam doi so lieu ngay cu
     ca_bat_dau: Mapped[time | None] = mapped_column(Time)
@@ -203,6 +209,7 @@ class Attendance(Base):
     ca_nghi_phut: Mapped[int | None] = mapped_column(Integer)
     ca_an_han: Mapped[int | None] = mapped_column(Integer)
     ca_vao_som: Mapped[int | None] = mapped_column(Integer)
+    ca_nghi_tuan: Mapped[str | None] = mapped_column(String(60))  # DA7: nhu shifts.ngay_nghi_tuan; NULL = lay cua ca hien tai
     status: Mapped[str] = mapped_column(String(20), default="binh_thuong")  # binh_thuong / cham_thu_cong (ngoai_ca: cu)
     note: Mapped[str | None] = mapped_column(Text)  # cham thu cong: ly do (lich su day du o nhat_ky_cham_cong)
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # lan sua tay gan nhat
@@ -256,6 +263,60 @@ class Phep(Base):
     worker: Mapped[Worker] = relationship()
     nguoi_tao_user: Mapped[User | None] = relationship(foreign_keys=[nguoi_tao])
     nguoi_duyet_user: Mapped[User | None] = relationship(foreign_keys=[nguoi_duyet])
+
+
+# --- Nhieu ca (DA7, DE_TAI_DO_AN.md muc 6.5, 7) ---
+class PhanCa(Base):
+    """Ca cua MOT nguoi trong MOT ngay, uu tien hon ca mac dinh cua to va ca he thong."""
+    __tablename__ = "phan_ca"
+    __table_args__ = (UniqueConstraint("worker_id", "ngay", name="uq_phan_ca_worker_ngay"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE", name="fk_phan_ca_worker_id"))
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    shift_id: Mapped[int] = mapped_column(ForeignKey("shifts.id", name="fk_phan_ca_shift_id"))
+    nguoi_tao: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_phan_ca_nguoi_tao"))
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class NgayLe(Base):
+    """Ngay le duoc nghi, ca cong truong."""
+    __tablename__ = "ngay_le"
+    __table_args__ = (UniqueConstraint("ngay", name="uq_ngay_le_ngay"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ngay: Mapped[date] = mapped_column(Date)
+    ten: Mapped[str] = mapped_column(String(100))
+
+
+class NgayNgungViec(Base):
+    """Ngay cong truong ngung viec (mua bao, mat dien...). team_id NULL = ca cong truong."""
+    __tablename__ = "ngay_ngung_viec"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ngay: Mapped[date] = mapped_column(Date, index=True)
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", name="fk_ngay_ngung_viec_team_id"))
+    ly_do: Mapped[str] = mapped_column(String(200))
+    nguoi_tao: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_ngay_ngung_viec_nguoi_tao"))
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class LichSuTo(Base):
+    """Mot dot DA QUA cua cong nhan o mot to (team_id NULL = khong thuoc to nao), ke ca hai dau. To hien tai: workers.team_id."""
+    __tablename__ = "lich_su_to"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE", name="fk_lich_su_to_worker_id"), index=True)
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", name="fk_lich_su_to_team_id"))
+    tu_ngay: Mapped[date] = mapped_column(Date)
+    den_ngay: Mapped[date] = mapped_column(Date)
+    nguoi_doi: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_lich_su_to_nguoi_doi"))
+    tao_luc: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class DotLamViec(Base):
+    """Mot dot lam viec DA QUA (nghi viec roi di lam lai), ke ca hai dau. Dot hien tai: workers.ngay_vao_lam, ngay_nghi_viec."""
+    __tablename__ = "dot_lam_viec"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    worker_id: Mapped[int] = mapped_column(ForeignKey("workers.id", ondelete="CASCADE", name="fk_dot_lam_viec_worker_id"), index=True)
+    vao_lam: Mapped[date] = mapped_column(Date)
+    nghi_viec: Mapped[date] = mapped_column(Date)
 
 
 class NhatKyChamCong(Base):

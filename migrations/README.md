@@ -26,6 +26,17 @@ Alembic, **không** dùng `create_all` trên CSDL thật nữa, và **không** x
     `ly_do_xac_minh`, `bien_ban_id` và cho `camera_id` rỗng; `users.telegram_chat_id` đổi tên thành `zalo_chat_id`, giá trị giữ
     nguyên. `downgrade` từ chối khi còn vi phạm ghi bằng tay hoặc biên bản, vì bản cũ không chứa được: khi đó quay lại bằng bản
     sao lưu. Hạ cấp được thì vi phạm và kết quả xác minh còn, lý do xác minh mất.
+  - `0007_ca_lam` (DA7 bước 2): nhiều ca, ca qua đêm, ngày lễ, ngày ngừng việc, lịch sử tổ và đợt làm việc.
+    - `attendance`: khoá duy nhất đổi từ (công nhân, ngày, ca) thành (công nhân, ngày), tức một người một ngày một dòng; thêm
+      `phut_lam_dem` (0) và `ca_nghi_tuan` (dòng cũ chép từ ca). Bước này làm đầu tiên: nếu có người có hai dòng công trong
+      một ngày thì **dừng, chưa đổi gì**, câu báo nêu mã công nhân và ngày. Gộp các dòng đó bằng tay rồi chạy lại.
+    - `shifts` thêm `dang_dung` (ca cũ: đang dùng); `teams` thêm `ca_mac_dinh_id` (NULL = theo ca của hệ thống).
+    - Năm bảng mới, để trống: `phan_ca`, `ngay_le`, `ngay_ngung_viec`, `lich_su_to`, `dot_lam_viec`. Hai bảng cuối chỉ giữ các
+      đợt **đã qua**; tổ và đợt làm việc hiện tại vẫn ở `workers`, nên không phải điền dữ liệu cũ.
+    - Ngày lễ không nằm trong migration: nâng cấp xong thì chạy `scripts/khoi_tao_ngay_le.py` (chạy lại không nhân đôi).
+    - `downgrade` từ chối, chưa đổi gì, khi bảng mới nào đã có dòng (kể cả ngày lễ vừa thêm bằng script), có tổ đặt ca riêng,
+      có từ hai ca trở lên, hoặc có ca qua đêm, vì bản cũ không chứa được: khi đó quay lại bằng bản sao lưu. Hạ cấp được thì
+      `phut_lam_dem` và `ca_nghi_tuan` mất.
 - Ứng dụng kiểm tra phiên bản lúc khởi động (`app/phien_ban_csdl.py`, C11 trong `docs/LOGIC_CHAM_CONG.md`): CSDL
   khác bản mới nhất (head) thì **không khởi động**, báo "CSDL đang ở phiên bản X, cần chạy alembic upgrade head
   (nhớ sao lưu trước)".

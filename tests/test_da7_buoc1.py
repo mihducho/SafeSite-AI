@@ -229,7 +229,7 @@ class NhacTuCongTest(B1Case):
                                   ("2026-10-15", "Quét ở cổng lúc 16:45, chưa có giờ vào"),
                                   ("2026-10-19", "Quét ở cổng lúc 16:45, chưa có giờ vào")])
         so, kq = self.dem_truy_van(lambda s: len(quet_cong_chua_cham_cong(s, ATT_VANG, now)))
-        self.assertEqual((so, kq), (7, 3))  # 1 truy van luot + 6 truy van gop; khong tang theo so nguoi: test so truy van o duoi
+        self.assertEqual((so, kq), (11, 3))  # 1 truy van luot + 10 truy van gop; khong tang theo so nguoi: test so truy van o duoi
         phep.duyet_phep(self.s, ds[15], self.admin, ATT, now=now)
         phep.huy_phep(self.s, ds[12], "Không đi nữa", self.admin, ATT, now=now)
         self.assertEqual([ngay for ngay, _ in nhac()], ["2026-10-12", "2026-10-14", "2026-10-19"])
@@ -764,7 +764,7 @@ class TatQuyTacTest(B1Case):
         return load_settings(path)
 
 
-del V2Case, VangCase, PhanQuyenCase, B1Case  # unittest khong chay lai lop nen nhap tu tep khac
+del V2Case, VangCase, PhanQuyenCase  # unittest khong chay lai lop nen nhap tu tep khac (B1Case: test_da7_buoc2.py dung tiep)
 
 if __name__ == "__main__":
     unittest.main()

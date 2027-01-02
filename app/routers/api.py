@@ -22,12 +22,13 @@ from app.auth import authenticate, current_user, login_session
 from app.db import get_db, utcnow
 from app.config import mask_source
 from app.models import DANG_LAM, Attendance, AttendanceSegment, FaceSample, Gate, NhatKyChamCong, NhatKyHeThong, Phep, \
-    PpeCheck, Shift, Team, User, Worker
+    PpeCheck, Team, User, Worker
 from app.quyen import (BAO_CAO, CAU_HINH, CHAM_CONG_SUA, CHAM_CONG_XEM, CHUNG_CHI_XEM, CONG_NHAN_SUA, CONG_NHAN_XEM,
                        DANG_NHAP, DIEU_KIEN_XEM, LUOT_DANH_GIA, LUOT_HOM_NAY, MAN_HINH_CONG, MAU_MAT, NHAT_KY_HE_THONG,
                        PHEP_DE_NGHI, PHEP_DUYET, SUC_KHOE, TAI_KHOAN, VAI_TRO, co_quyen, kiem_tra_cong_nhan, pham_vi_to,
                        quyen_cua, ten_vai_tro, to_duoc_xem, vai_tro, yeu_cau)
-from app.services import bao_cao, bao_ho, cham_cong, cong_nhan, dieu_kien, phep, tai_khoan
+from app.services import bao_cao, bao_ho, cham_cong, cong_nhan, dieu_kien, phep, quan_ly_ca, tai_khoan
+from app.services.ca import LichCa
 from app.services.tinh_cong import LOAI_PHEP, THU
 from app.services.dang_ky_mat import CAMERA, NOI_DUNG_DONG_Y, UPLOAD, DangKyMatError
 from src.zone.zone import zone_to_pixels
@@ -66,6 +67,14 @@ def _worker(db: Session, worker_id: int, user: User) -> Worker:
     """Cong nhan theo id; to truong mo cong nhan to khac -> 403."""
     w = _get(db, Worker, worker_id, "công nhân")
     kiem_tra_cong_nhan(user, w)
+    return w
+
+
+def _worker_ngay(db: Session, worker_id: int, ngay: date, user: User, att_cfg: dict) -> Worker:
+    """Nhu _worker, nhung to truong con mo duoc ngay ma cong nhan (nay da chuyen di) con o to minh (DA7 buoc 2)."""
+    w, to = _get(db, Worker, worker_id, "công nhân"), pham_vi_to(user)
+    if to is None or LichCa(db, att_cfg, ngay, ngay, [w.id]).to_id(w, ngay) != to:
+        kiem_tra_cong_nhan(user, w)
     return w
 
 
@@ -129,7 +138,8 @@ def attendance_json(a: Attendance, tz) -> dict:
     return {"id": a.id, "worker_id": a.worker_id, "ngay": a.work_date.isoformat(), "shift_id": a.shift_id,
             "gio_vao": _iso(a.check_in, tz), "gio_ra": _iso(a.check_out, tz), "ppe_check_id": a.ppe_check_id,
             "di_muon_phut": a.late_minutes, "ve_som_phut": a.early_leave_minutes, "so_phut_lam": a.worked_minutes,
-            "trang_thai": a.status, "ghi_chu": a.note, "updated_by": a.updated_by, "updated_at": _iso(a.updated_at, tz),
+            "phut_lam_dem": a.phut_lam_dem, "trang_thai": a.status, "ghi_chu": a.note,
+            "updated_by": a.updated_by, "updated_at": _iso(a.updated_at, tz),
             "so_lan_ra_ngoai": a.so_lan_ra_ngoai, "phut_ra_ngoai": a.phut_ra_ngoai, "phut_cong_tac": a.phut_cong_tac,
             "phien": [bao_cao.phien_json(s, tz) for s in sorted(a.segments, key=lambda s: s.vao_at)]}
 
@@ -297,11 +307,11 @@ def get_worker(worker_id: int, request: Request, db: Session = Depends(get_db),
 def update_worker(worker_id: int, body: WorkerPatch, request: Request, db: Session = Depends(get_db),
                   user: User = Depends(yeu_cau(CONG_NHAN_SUA))):
     """DA3: đổi nhóm huấn luyện / khám 6 tháng -> điều kiện vào làm tính lại, ghi nhật ký hệ thống. Đặt "khám 6
-    tháng" cần quyền xem sức khoẻ."""
+    tháng" cần quyền xem sức khoẻ. DA7: đổi tổ tính từ hôm nay, các ngày trước vẫn thuộc tổ cũ."""
     data = body.model_dump(exclude_unset=True)
     if "kham_6_thang" in data and not co_quyen(user, SUC_KHOE):
         raise HTTPException(403, "Bạn không có quyền xem, sửa chi tiết khám sức khoẻ (dữ liệu sức khoẻ)")
-    w = cong_nhan.sua_cong_nhan(db, _get(db, Worker, worker_id, "công nhân"), data, user)
+    w = cong_nhan.sua_cong_nhan(db, _get(db, Worker, worker_id, "công nhân"), data, user, _state(request).settings["attendance"])
     return worker_json(w, _tz(request), _sample_count(db, w.id, _phien_ban(request)), co_quyen(user, SUC_KHOE))
 
 
@@ -611,9 +621,9 @@ def manual_attendance(body: ManualIn, request: Request, db: Session = Depends(ge
 def day_detail(worker_id: int, ngay: date, request: Request, db: Session = Depends(get_db),
                user: User = Depends(yeu_cau(CHAM_CONG_XEM))):
     """Bảng công 1 ngày của 1 công nhân: trạng thái, các phiên, các phép (đã duyệt; phép chờ duyệt ở phep_cho_duyet),
-    nhật ký sửa."""
+    nhật ký sửa. Tổ trưởng xem được công nhân tổ mình, và ngày mà công nhân đã chuyển đi còn ở tổ mình."""
     st, tz = _state(request), _tz(request)
-    w = _worker(db, worker_id, user)
+    w = _worker_ngay(db, worker_id, ngay, user, st.settings["attendance"])
     row = bao_cao.chi_tiet_ngay(db, w, ngay, st.settings["attendance"], utcnow())
     logs = db.scalars(select(NhatKyChamCong).where(NhatKyChamCong.worker_id == w.id, NhatKyChamCong.ngay == ngay)
                       .order_by(NhatKyChamCong.thoi_diem, NhatKyChamCong.id)).all()
@@ -837,21 +847,9 @@ class ShiftPatch(BaseModel):
                                                              description="ngày nghỉ hằng tuần; [] = không nghỉ ngày nào")
 
 
-def shift_json(s: Shift, att_cfg: dict) -> dict:
-    return {"id": s.id, "name": s.name, "start_time": f"{s.start_time:%H:%M}", "end_time": f"{s.end_time:%H:%M}",
-            "break_start": f"{s.break_start:%H:%M}", "break_minutes": s.break_minutes, "grace_minutes": s.grace_minutes,
-            "early_checkin_minutes": s.early_checkin_minutes, "phut_chong_trung": s.phut_chong_trung,
-            "ngay_nghi_tuan": cham_cong.ngay_nghi_tuan(s, att_cfg)}
-
-
 @router.get("/ca-lam", tags=["ca lam"], dependencies=[Depends(yeu_cau(CHAM_CONG_XEM, CAU_HINH))])
 def get_shift(request: Request, db: Session = Depends(get_db)):
-    return shift_json(cham_cong.ca_mac_dinh(db), _state(request).settings["attendance"])
-
-
-NHAN_CA = {"name": "Tên ca", "start_time": "Bắt đầu", "end_time": "Kết thúc", "break_start": "Nghỉ từ",
-           "break_minutes": "Số phút nghỉ", "grace_minutes": "Ân hạn (phút)", "early_checkin_minutes": "Cho vào sớm (phút)",
-           "phut_chong_trung": "Chống quét trùng (phút)", "ngay_nghi_tuan": "Ngày nghỉ hằng tuần"}
+    return quan_ly_ca.ca_json(cham_cong.ca_mac_dinh(db), _state(request).settings["attendance"])
 
 
 @router.patch("/ca-lam", tags=["ca lam"])
@@ -859,14 +857,8 @@ def update_shift(body: ShiftPatch, request: Request, db: Session = Depends(get_d
     """Sửa ca mặc định. Bảng công HÔM NAY được tính lại theo ca mới; các ngày trước giữ nguyên. Ghi nhật ký hệ thống."""
     att_cfg = _state(request).settings["attendance"]
     shift = cham_cong.ca_mac_dinh(db)
-    cu = shift_json(shift, att_cfg)
-    n = cham_cong.sua_ca(db, shift, body.model_dump(exclude_unset=True), att_cfg)
-    moi = shift_json(shift, att_cfg)
-    c, m = tai_khoan.mo_ta_thay_doi(cu, moi, NHAN_CA)
-    if c is not None:
-        tai_khoan.ghi_nhat_ky_he_thong(db, user, tai_khoan.SUA_CA, "shifts", shift.id, cu=c, moi=m)
-        db.commit()
-    return {**moi, "so_dong_tinh_lai": n}
+    n = quan_ly_ca.sua_ca(db, shift, body.model_dump(exclude_unset=True), att_cfg, user, cho_qua_dem=False)
+    return {**quan_ly_ca.ca_json(shift, att_cfg), "so_dong_tinh_lai": n}
 
 
 # ---------- cong ----------

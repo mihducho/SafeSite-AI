@@ -22,7 +22,51 @@ Quy tắc đầy đủ: các chỗ ghi "DA7" trong `docs/LOGIC_CHAM_CONG.md`. Te
   - "Đang có mặt" phải gồm người làm ca đêm của hôm trước.
 - Ngày lễ dương lịch tự tạo: 01/01, 30/04, 01/05, 27/07, 02/09, 24/11. Tết, Giỗ Tổ và ngày nghỉ thứ hai của Quốc khánh nhập tay. **27/07 và 24/11 là ngày mới, phải đối chiếu văn bản luật trước khi đưa vào báo cáo.**
 
+**Bước 2 đã làm ngày 02/01/2027, đã duyệt 02/01/2027.** Prompt của bước 2 có những chỗ khác mục trên hoặc khác phần A, phần B cũ. Các chỗ đó theo cột "Nay":
+
+| Chỗ khác | Kế hoạch trên hoặc phần A, B cũ | Nay |
+|---|---|---|
+| Phạm vi | phần A gồm cả API, trang web, cột Excel | bước 2 chỉ có bảng, tính công, hàm nghiệp vụ, số liệu JSON, chữ và màu của trạng thái mới; phần còn lại ở bước 3 |
+| `attendance.phut_tang_ca` | thêm ở `0007` | thêm ở `0008` (bước 4) |
+| Khoá duy nhất của `attendance` | giữ (công nhân, ngày, ca) | (công nhân, ngày): một người một ngày một dòng |
+| `is_overnight` | bắt buộc bật cho ca qua đêm | hệ thống tự đặt; khi tính thì suy từ giờ, không dựa vào cờ |
+| Lịch sử tổ, đợt làm việc | lưu lịch sử | `lich_su_to`, `dot_lam_viec` chỉ giữ các đợt đã qua; đợt hiện tại vẫn ở `workers` |
+| Giờ ra ở cổng | phiên mở, chưa quá hết ca + `missing_checkout_hours` | thêm: còn trong cùng ngày lịch với ngày công thì vẫn là giờ ra, như trước |
+| Hai ca cùng nhận giờ vào | lấy ca bắt đầu gần nhất về phía sau | lấy ca có giờ vào gần lượt quét nhất, trước hay sau đều được |
+| Giờ nhập tay và giờ của phép ca đêm | "phải nhận giờ sáng hôm sau" | giờ trước điểm giữa của khoảng trống giữa hai ca là của hôm sau |
+| Trạng thái ngày không có phiên | thêm `nghi_le` | thêm cả `ngung_viec`, xét sau công tác, trước "chưa đến" |
+| Phân ca cho ngày đã có phiên | từ chối khi làm đổi số liệu | ca đổi là từ chối cả lệnh, nêu rõ người và ngày |
+| Ngưng dùng ca | từ chối khi ca đã phân cho ngày tương lai | từ chối cả khi phân cho hôm nay, khi là ca mặc định của tổ, khi là ca cuối cùng |
+| Sửa giờ của ca | chép lại cho các dòng hôm nay | chép lại cả dòng ca đêm hôm qua chưa hết ca, và chép cả ngày nghỉ tuần |
+| Ngày lễ dương lịch | trong `scripts/khoi_tao_danh_muc.py`, bốn ngày | script riêng `scripts/khoi_tao_ngay_le.py`, có thêm 24/11 (từ 2026) và 27/07 (từ 2027) |
+| Kỳ vọng của test cũ (CA1) | không sửa | sửa hai con số đếm truy vấn (`tests/test_da7_buoc1.py`, `tests/test_co_mat_chua_cham_cong.py`) và một dòng kiểm khoá của `attendance` (`tests/test_migrations.py`, chủ dự án đã duyệt) |
+
+Để lại cho bước 3, vì cần API: CA13 trả mã 400, CA14 (tổ trưởng phân ca tổ khác bị từ chối), cột Excel của CA15. Trang Cấu hình ca hiện nay vẫn từ chối ca qua đêm.
+
+Test: `tests/test_da7_buoc2.py`, 90 test. Số trong tên test là số tình huống dưới đây. Ca đêm mẫu: 22:00–06:00, nghỉ 02:00 trong 60 phút.
+
+1. Vào 21:55 ngày 10, ra 06:02 ngày 11: công ngày 10, làm 420 phút, đêm 420 phút, không muộn, không về sớm.
+2. Vào 22:20: muộn 20 phút. Ra 05:00: về sớm 60 phút, ghi vào ngày 10.
+3. Quên ra: tới 10:00 chưa bị, sau 10:00 thành thiếu giờ ra của ngày 10; 21:30 ngày 11 vẫn vào ca mới được.
+4. Đêm ngày 10, sáng ngày 11 (06:00–14:00): quét 05:30 là giờ vào của ngày 11, quét 04:30 là của ngày 10.
+5. Ra 06:02, ngày 11 làm ca 07:00: quét 06:05 là trùng, quét 06:30 là giờ vào của ngày 11.
+6. Quét 03:00, hôm trước làm ca ngày: ngoài giờ vào.
+7. Ca 14:00–22:30: 30 phút làm đêm.
+8. 02:00 ngày 11, ca đêm ngày 10 chưa quét: "chưa vào", không có ở Việc cần xử lý; sau 06:00 mới là vắng.
+9. 02:00 đang làm ca đêm: có trong "Đang có mặt".
+10. Chấm tay vào 22:10 ra 06:05; phép về sớm từ 03:00; phép ra ngoài 23:00–01:00; hai phép trùng giờ qua nửa đêm bị từ chối.
+11. Quét 05:40 không có phiên: lời nhắc thuộc ngày 10.
+12. Thứ tự chọn ca: phân ca, ca của tổ, ca mặc định. Hai ca khác nhau cùng hiện đủ trong bảng công.
+13. Lễ không đi làm, lễ có đi làm, lễ trùng Chủ nhật. Ngừng việc một tổ, cả công trường, người đã vào rồi về.
+14. Đổi tổ giữa tháng: bảng tổ cũ, bảng tổ mới, không lọc; tổ trưởng xem ngày cũ.
+15. Nghỉ việc rồi đi làm lại: ngày vắng cũ còn nguyên, chấm bù đợt cũ được.
+16. Đổi ngày nghỉ tuần: dòng công cũ không đổi cờ.
+17. Mọi trường hợp bị từ chối khi lưu ca, phân ca, thêm lễ, thêm ngừng việc.
+18. Số truy vấn không tăng theo số người hay số ngày.
+19. Migration lên và xuống trên SQLite và MariaDB; số liệu cũ giữ nguyên; có cặp trùng thì dừng, chưa đổi gì.
+
 **Bước 3. API và trang web:** ca, phân ca, ngày lễ, ngừng việc; phép từ ngày đến ngày; chấm bù cả tổ một lần; cảnh báo khi hai ca cách nhau dưới 12 giờ.
+- Ngưng ca mặc định của hệ thống: trang web phải hỏi lại trước khi ngưng, nêu rõ tên và giờ của ca sẽ thay (ca đang dùng có id nhỏ nhất kế tiếp; điểm N13 trong `docs/LOGIC_CHAM_CONG.md`).
 
 **Bước 4. Tăng ca (migration `0008`):** như phần B. Thêm: có tăng ca đã duyệt thì hạn "thiếu giờ ra" tính từ lúc hết tăng ca.
 
@@ -33,6 +77,8 @@ Quy tắc đầy đủ: các chỗ ghi "DA7" trong `docs/LOGIC_CHAM_CONG.md`. Te
 **Không làm:** tính lương, đếm ngày phép năm, chế độ ốm đau.
 
 > Ghi chú lúc làm bước 1: kịch bản 5, 20, 25, 28, 30 của `scripts/kich_ban_cham_cong.py` đã đổi kết quả. Từ bước 2, chỗ nào phần A yêu cầu "36 kịch bản giống hệt" thì so với `docs/bao_cao/ket_qua_goc/kich_ban_cham_cong_ket_qua_da7_b1.txt`, không so với bản cũ.
+>
+> Ghi chú lúc làm bước 2: script có thêm kịch bản 37 đến 44 (ca đêm, lễ, ngừng việc, đổi tổ), 36 kịch bản cũ không đổi kết quả. Từ bước 3 so với `docs/bao_cao/ket_qua_goc/kich_ban_cham_cong_ket_qua_da7_b2.txt`; kịch bản 23 có số ngẫu nhiên, mỗi lần chạy một khác.
 
 ---
 

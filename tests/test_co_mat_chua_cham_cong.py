@@ -533,7 +533,7 @@ class ViecCoMatTest(CoSuKien, VangCase):
         them(self.an)
         them(self.binh)
         rieng, ca_danh_sach, so_muc = dem()
-        self.assertEqual((rieng, so_muc), (3, 2 * 6))  # 8 ngay, 1 ngay co cong, 1 ngay da bo qua
+        self.assertEqual((rieng, so_muc), (9, 2 * 6))  # 8 ngay, 1 ngay co cong, 1 ngay da bo qua
         for i in range(18):
             them(add_worker(self.s, f"CN1{i:02d}", f"Công nhân {i}"))
         self.assertEqual(dem(), (rieng, ca_danh_sach, 20 * 6))
