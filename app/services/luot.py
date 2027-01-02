@@ -13,7 +13,8 @@ GateWorker (thread nen) xong 1 luot -> LuotKiemTra.tu_ket_qua_cong(ket_qua, luc 
   2. DUOI khoa theo cong nhan (cham_cong.khoa_cong_nhan): ghi ppe_checks (KHONG ghi vector), cham_cong.py quyet dinh
      vao / ra va ghi phien; commit. Loi IntegrityError (ghi dong thoi tu tien trinh khac): rollback, thu lai 1 lan;
   3. SAU khi commit thanh cong moi ghi anh minh chung paths.check_images/<ngay>/<gio>_<ma>.jpg (file tam roi doi ten):
-     loi CSDL thi khong de lai file mo coi;
+     loi CSDL thi khong de lai file mo coi. Luot bi tu choi chi vi gio (ngoai_gio_vao, sap_het_ca) lap lai trong
+     ANH_LAP_PHUT phut: van ghi ppe_checks nhung khong luu anh nua (DA7);
   4. tra ve SU KIEN cho man hinh cong: mau (xanh/do/vang, phan_loai_luot: dung chung voi trang Tong quan), cau thong
      bao (+ dong phu), cong nhan, hanh dong, gio, anh.
 DA3 (dieu kien vao lam, DE_TAI_DO_AN.md muc 6.3): luot VAO cua nguoi ho so do + che_do chan -> do, khong ghi, cau neu cu
@@ -25,7 +26,7 @@ import os
 import uuid
 from contextlib import nullcontext
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -34,8 +35,8 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.models import PpeCheck, Worker
-from app.services.cham_cong import (BO_QUA_TRUNG, GHI_RA, GHI_VAO, KHONG_GHI, NGOAI_GIO_VAO, VAO, KetQuaChamCong,
-                                    cham_cong_tu_dong, gio_phut, khoa_cong_nhan, mui_gio)
+from app.services.cham_cong import (BO_QUA_TRUNG, GHI_RA, GHI_VAO, KHONG_GHI, LY_DO_KHONG_DUNG_GIO, NGOAI_GIO_VAO, SAP_HET_CA,
+                                    VAO, KetQuaChamCong, cham_cong_tu_dong, gio_phut, khoa_cong_nhan, mui_gio)
 from app.services.dieu_kien import KHONG_DU_DIEU_KIEN, XANH as DK_XANH, cau_chan, cau_nhac, chi_tiet_luu
 from app.services.nhan_dien import NhanDien
 from src.checkpoint.evaluate import KHONG_CO_NGUOI, KHONG_DAT, NHIEU_NGUOI
@@ -47,6 +48,7 @@ NGHI_GIA_MAO = "NGHI_GIA_MAO"  # ppe_checks.face_status moi (DA1): luot nghi gia
 LY_DO_CHUA_XAC_THUC = "chua_xac_thuc"  # ppe_checks.action_reason moi (DA1)
 XANH, DO, VANG = "xanh", "do", "vang"
 TEN_THIEU = {"thieu_mu": "thiếu mũ bảo hộ", "thieu_ao": "thiếu áo phản quang"}
+ANH_LAP_PHUT = 10  # DA7: cung nguoi, cung ly do ve gio, da co luot kem anh chua qua bay nhieu phut -> khong luu anh nua
 
 
 def json_safe(v):
@@ -136,6 +138,14 @@ def ghi_anh(jpeg: bytes, image_dir: Path, rel: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def da_co_anh_gan_day(db: Session, check: PpeCheck) -> bool:
+    """Trong ANH_LAP_PHUT phut truoc luot nay, chinh nguoi do da co luot cung ly do va co anh (DA7, VIEC_TREO viec 23)."""
+    return db.scalar(select(PpeCheck.id).where(
+        PpeCheck.worker_id == check.worker_id, PpeCheck.action_reason == check.action_reason, PpeCheck.id != check.id,
+        PpeCheck.image_path.is_not(None), PpeCheck.checked_at > check.checked_at - timedelta(minutes=ANH_LAP_PHUT),
+        PpeCheck.checked_at <= check.checked_at).limit(1)) is not None
+
+
 def phan_loai_luot(ket_qua: str, nhan_ra: bool, hanh_dong: str, ly_do: str | None = None) -> str:
     """Mau cua 1 luot tren man hinh cong (xanh / do / vang). Dung chung voi trang Tong quan (Q14): "luot khong dat"
     = luot mau DO = luot VAO cua nguoi DA NHAN RA bi KHONG_DAT (trong gio vao ca). DA1: gia mao (ly do gia_mao, nghi
@@ -159,7 +169,9 @@ def thong_bao_cong(luot: LuotKiemTra, worker: Worker | None, kq: KetQuaChamCong,
         return mau, "Không xác thực được khuôn mặt. Mời gặp cán bộ", None
     if kq.ly_do == LY_DO_CHUA_XAC_THUC:
         return mau, "Chưa xác thực được khuôn mặt, mời nhìn thẳng camera", None
-    if worker is None or (kq.hanh_dong == KHONG_GHI and luot.ket_qua in (NHIEU_NGUOI, KHONG_CO_NGUOI)):
+    # bi tu choi vi gio thi noi ly do gio, khong moi dung lai vao vi tri: cong cho nguoi do roi di moi kiem tra tiep (DA7)
+    if worker is None or (kq.hanh_dong == KHONG_GHI and luot.ket_qua in (NHIEU_NGUOI, KHONG_CO_NGUOI)
+                          and kq.ly_do not in LY_DO_KHONG_DUNG_GIO):
         if luot.ket_qua == NHIEU_NGUOI:
             return mau, "Mời từng người một", None
         if luot.ket_qua == KHONG_CO_NGUOI:
@@ -180,6 +192,9 @@ def thong_bao_cong(luot: LuotKiemTra, worker: Worker | None, kq: KetQuaChamCong,
     if kq.ly_do == NGOAI_GIO_VAO:
         return mau, (f"Chưa đến giờ vào ca (từ {gio_phut(kq.moc, tz)})" if kq.som_qua
                      else "Đã hết giờ vào ca hôm nay"), None
+    if kq.ly_do == SAP_HET_CA:
+        return mau, (f"{ten}: đã ghi giờ ra {gio_phut(kq.moc, tz)}, sắp hết ca nên không ghi giờ vào nữa" if kq.moc is not None
+                     else f"{ten}: sắp hết ca, chưa ghi giờ vào. Mời gặp cán bộ"), None
     if kq.ly_do == KHONG_DU_DIEU_KIEN:  # khong neu chi tiet suc khoe o cong (du lieu nhay cam, DE_TAI_DO_AN.md muc 6.3)
         return mau, cau_chan(kq.dieu_kien, ten) if kq.dieu_kien is not None else \
             f"{ten}: hồ sơ an toàn chưa đủ, mời gặp cán bộ. Chưa ghi công", None
@@ -229,6 +244,8 @@ def xu_ly_luot(db: Session, luot: LuotKiemTra, *, settings: dict, nhan_dien: Nha
                     kq = cham_cong_tu_dong(db, worker, luot.ket_qua, luot.thoi_diem, check, settings["attendance"],
                                            settings.get("dieu_kien"))
                 check.direction, check.action, check.action_reason = kq.huong, kq.hanh_dong, kq.ly_do
+                if kq.ly_do in LY_DO_KHONG_DUNG_GIO and check.image_path and da_co_anh_gan_day(db, check):
+                    check.image_path = None
                 if kq.dieu_kien is not None:  # chi mau + ma ly do; ma suc khoe la ma chung (khong lo ket luan)
                     check.detail = {**check.detail, "dieu_kien": chi_tiet_luu(kq.dieu_kien)}
                 db.commit()
@@ -237,8 +254,8 @@ def xu_ly_luot(db: Session, luot: LuotKiemTra, *, settings: dict, nhan_dien: Nha
             db.rollback()
             if lan == 2:
                 raise
-    if rel:
-        ghi_anh(luot.anh_jpeg, Path(image_dir), rel)  # sau khi commit: loi CSDL thi khong co file mo coi
+    if check.image_path:
+        ghi_anh(luot.anh_jpeg, Path(image_dir), check.image_path)  # sau khi commit: loi CSDL thi khong co file mo coi
 
     mau, text, phu = thong_bao_cong(luot, worker, kq, tz)
     return {

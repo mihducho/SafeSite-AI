@@ -7,6 +7,7 @@ Tài liệu này mô tả **đúng những gì code làm** trên nhánh `main` (
 - **DA1 (23/12/2026, nhánh `do-an`)**: cổng chỉ khuôn mặt làm mặc định, chống giả mạo hai bước (đang tắt), điều kiện ghi công và câu thông báo mới ở mục 2; số đếm mới của Tổng quan ở mục 14.1.
 - **DA2 (23/12/2026, nhánh `do-an`)**: phép có duyệt (mục 12.2), Việc cần xử lý theo vai trò và tổ, loại mới "Phép chờ duyệt" (mục 14.2). Phân quyền: `docs/bao_cao/03_API_VA_GIAO_DIEN.md` mục 6.
 - **DA3 (23/12/2026, nhánh `do-an`)**: điều kiện vào làm cài thật (chứng chỉ, khám sức khoẻ, hợp đồng) trước khi ghi VÀO (mục 2.1, 2.4); Tổng quan đếm theo màu điều kiện (mục 14.1); Việc cần xử lý thêm loại hồ sơ an toàn (mục 14.2). Quy tắc chi tiết: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md). Khi duyệt DA3 (24/12/2026): Giám sát an toàn mở được Tổng quan (không có số liệu chấm công) và Việc cần xử lý; mục chứng chỉ cho người xem được chứng chỉ; thêm cấp phát đồ bảo hộ và loại việc "Đồ bảo hộ đến hạn thay".
+- **DA7 bước 1 (02/01/2027, nhánh `do-an`)**, chưa có nhiều ca: không tự ghi giờ vào ở cuối ca (mục 3.2) và nhắc từ lượt quét ở cổng (mục 14.2); ngày công chỉ tính khi làm từ nửa ca (mục 10); công tác không qua cổng (mục 6, 7, 8, 10); phép trùng giờ bị từ chối (mục 12.2); loại việc mới "Có phép nghỉ nhưng vẫn đi làm" (mục 14.2); cổng không lưu ảnh liên tục ngoài giờ (mục 3.6). Test: `tests/test_da7_buoc1.py`.
 - Bản mô tả logic cũ (trước v2): xem lịch sử git của file này (commit `4f4697f`).
 
 Mọi ví dụ đều đã chạy thật bằng [scripts/kich_ban_cham_cong.py](../scripts/kich_ban_cham_cong.py):
@@ -26,14 +27,15 @@ Mỗi quy tắc ghi theo thứ tự: **Lời** · **Điều kiện / công thứ
 - **Phiên.** Mỗi lần vào **mở một phiên**, mỗi lần ra **đóng phiên đang mở** (bảng `attendance_segments`). Vào lại không còn xoá giờ ra.
 - **Dòng công.** Dòng `attendance` (một dòng mỗi công nhân mỗi ngày) chỉ là **bảng tổng hợp**, tính lại từ các phiên mỗi khi phiên hoặc phép của ngày đó thay đổi.
 - **Hướng của lượt.** Trong ngày công của lượt mà có phiên đang mở → **RA**, không có → **VÀO**.
-- **Ghi VÀO** cần đủ: nhận ra mặt (không nghi giả mạo), kết quả lượt `KHONG_KIEM_TRA` (cổng chỉ khuôn mặt, mặc định từ DA1) hoặc bảo hộ `DAT` (chế độ cũ), công nhân đang làm và đã đồng ý, thời điểm trong cửa sổ `[bắt đầu − 60 phút, kết thúc]`. Ngoài cửa sổ thì không ghi.
+- **Ghi VÀO** cần đủ: nhận ra mặt (không nghi giả mạo), kết quả lượt `KHONG_KIEM_TRA` (cổng chỉ khuôn mặt, mặc định từ DA1) hoặc bảo hộ `DAT` (chế độ cũ), công nhân đang làm và đã đồng ý, thời điểm từ `bắt đầu − 60 phút` tới trước 30 phút cuối ca (DA7). Ngoài khoảng đó thì không ghi; người quét ở cuối ca hoặc sau giờ làm mà chưa có giờ công được nhắc ở Việc cần xử lý.
 - **Ghi RA** cần: nhận ra mặt (không nghi giả mạo), kết quả khác `NHIEU_NGUOI`. Không xét bảo hộ.
 - **Chống trùng hai chiều.** Chưa đủ 10 phút (sửa được trên trang Cấu hình ca) kể từ lần ghi công gần nhất → `bo_qua_trung`.
 - **Thiếu giờ ra được lưu.** Tác vụ nền đánh dấu phiên mở quá hạn. Ngày có phiên thiếu giờ ra **không được tính ngày công** cho tới khi cán bộ xử lý.
 - **Trạng thái ngày.** Một hàm backend duy nhất cho bảng công ngày, tháng, Excel và API. Vắng, nghỉ tuần, chưa đến, ngoài thời gian làm việc đều do backend tính.
 - **Chấm tay theo phiên.** Thêm, sửa, huỷ phiên; bắt buộc lý do; mỗi thao tác một dòng **nhật ký có giá trị cũ / mới**.
-- **Phép / giải trình.** Về sớm, đi muộn, ra ngoài công việc, nghỉ cả ngày. Có phép thì **không tính vi phạm**; ngày công vẫn là 1 như ngày không phép. Công quy đổi tính theo giờ làm thực tế, trừ khi phép có tích **"tính công"** (mục 8).
-- **Việc cần xử lý.** Ngày thiếu giờ ra; ngày đi muộn / về sớm không phép quá 15 phút.
+- **Ngày công** (DA7). Là 1 khi ngày có công **và** giờ làm + công tác + phép tính công từ nửa ca trở lên; ít hơn thì 0 (mục 10).
+- **Phép / giải trình.** Về sớm, đi muộn, ra ngoài công việc, nghỉ cả ngày. Có phép thì **không tính vi phạm**. Công quy đổi tính theo giờ làm thực tế, trừ khi phép có tích **"tính công"** (mục 8). Phép mới không được trùng giờ với phép đang có (DA7, mục 12.2).
+- **Việc cần xử lý.** Ngày thiếu giờ ra; ngày đi muộn / về sớm không phép quá 15 phút; ngày vắng chưa có phép; có mặt nhưng chưa chấm công; có phép nghỉ nhưng vẫn đi làm (DA7); các loại khác ở mục 14.2.
 - **Ghi đồng thời.** Khoá theo công nhân (trong tiến trình và `SELECT … FOR UPDATE`), thử lại một lần khi lỗi. Thời điểm lượt là **lúc bắt đầu lượt**. Ảnh chỉ ghi ra đĩa **sau khi commit**.
 
 ### Các lựa chọn khi cài đặt (chỗ quy tắc chưa nói rõ)
@@ -44,7 +46,7 @@ Mỗi quy tắc ghi theo thứ tự: **Lời** · **Điều kiện / công thứ
 | C2 | "Số lần ra ngoài" | Chỉ đếm khoảng trống **có phút ra ngoài > 0** | Ra ăn trưa đúng giờ nghỉ (T9) không bị tính là "ra ngoài" |
 | C3 | Phép `ra_ngoai_cong_viec` **không** tính công | Phần nằm trong phép không tính ra ngoài, cũng không cộng công tác | Đã có phép thì không phải vi phạm |
 | C4 | Vừa đi muộn có phép vừa về sớm có phép | Trạng thái `di_muon_co_phep`; cờ `muon_co_phep`, `som_co_phep` cho biết đủ cả hai | Q10 / Q21 chỉ có một mã trạng thái chính |
-| C5 | Thứ tự xét ngày không có phiên | Ngoài thời gian làm việc → nghỉ tuần → nghỉ phép → chưa đến → chưa vào (hôm nay) → vắng | Nghỉ phép rơi vào Chủ nhật vẫn là nghỉ tuần |
+| C5 | Thứ tự xét ngày không có phiên | Ngoài thời gian làm việc → nghỉ tuần → nghỉ phép → chưa đến → công tác (DA7) → chưa vào (hôm nay) → vắng | Nghỉ phép rơi vào Chủ nhật vẫn là nghỉ tuần |
 | C6 | Lượt VÀO ngoài cửa sổ mà KHONG_DAT | Báo "ngoài giờ vào" (vàng), không báo thiếu bảo hộ (đỏ) | Đằng nào cũng không vào được |
 | C7 | "Lượt VÀO đạt" để tính tỷ lệ | Lượt `ghi_vao` (đã ghi giờ vào) | Đối xứng với "lượt không đạt" = lượt màn hình đỏ |
 | C8 | Lời nhắc "Về sớm chưa có phép" | Không hiện khi lượt ra nằm trong giờ nghỉ (11:15–12:30) hoặc trong phép ra ngoài công việc | Tránh nhắc nhầm lúc đi ăn trưa |
@@ -54,6 +56,11 @@ Mỗi quy tắc ghi theo thứ tự: **Lời** · **Điều kiện / công thứ
 | C12 | Sửa ca làm đổi số liệu ngày cũ | **Cài trước phần chép giờ ca của Q19**: dòng công giữ giờ ca lúc tạo | Bản v2 tính lại khi đọc; không chép thì ngày cũ đổi theo ca mới (hồi quy so với bản cũ) |
 | C13 | P1 không nói giờ vào | Test dùng 07:02 (làm 420 khớp đề) | 07:00 sẽ cho 422 phút |
 | C14 | Phép đi muộn / về sớm có trả công cho giờ vắng không (chọn ngày 31/10) | Tuỳ từng phép: ô **"Có tính công"** (mặc định **không**). Có tích thì phần vắng nằm trong phép được cộng vào công quy đổi | Trả lương giờ vắng là chính sách của công ty; ghi rõ từng phép để kế toán thấy |
+| C15 | (DA7) Ngày có phiên **thiếu giờ ra**, người đó lại quét ở cuối ca | Không thêm lời nhắc quét cổng | Ngày đó đã có mục "Thiếu giờ ra", nhập giờ ra là đủ |
+| C16 | (DA7) Khi nào công tác làm cho đi muộn / về sớm thành "có phép" | Chỉ khi phép công tác thật sự nằm trong phần vắng đó | Chỉ xét "phần còn lại ≤ 15 phút" thì ai muộn tới 15 phút cũng thành có phép, dù không xin phép gì |
+| C17 | (DA7) Khi nào tính phút công tác cuối ca | Ngày có phiên: ngay khi đã có giờ ra. Ngày không có phiên: từ lúc hết ca | Ngày có phiên vẫn tính lại sau mỗi lượt như cũ; ngày không có phiên theo quy tắc `cong_tac` (mục 10) |
+| C18 | (DA7) "Bỏ qua" một lời nhắc có cả camera phòng lab và cổng | Một lần bỏ qua tắt cả hai nguồn của ngày đó | Mỗi người mỗi ngày chỉ có một mục |
+| C19 | (DA7) Đặt `khong_vao_cuoi_ca_phut` = 0 | Tắt luôn lời nhắc từ cổng | Để chạy đúng như trước DA7 |
 
 ---
 
@@ -74,13 +81,13 @@ flowchart TD
   G --> K["Ghi ảnh: file tạm → đổi tên (sau commit)"]
   I --> K
   K --> L["thong_bao_cong: màu + câu (+ dòng phụ) → WebSocket"]
-  L --> M{"ghi_vao / ghi_ra / bo_qua_trung?"}
+  L --> M{"ghi_vao / ghi_ra / bo_qua_trung,<br/>hoặc bị từ chối vì giờ (DA7)?"}
   M -- có --> N["CHO_ROI_DI: chờ ≥ 4 s VÀ vùng trống ≥ 1 s"]
   M -- không --> O["CHO_ROI_DI: chờ ≥ 4 s rồi kiểm tra lại tại chỗ"]
 ```
 
 - **Thời điểm lượt** (Q16) là lúc mặt ổn định đủ 3 khung, ghi vào `result["bat_dau_luc"]` ([src/gate/worker.py](../src/gate/worker.py) `step`). Trước đây là lúc lượt kết thúc, trễ khoảng 1,5 s. Test: T23 (hai test).
-- **Ảnh** (Q16): đường dẫn tính trước; tệp chỉ được ghi **sau khi commit thành công**, ghi vào tệp tạm `.tmp` rồi đổi tên ([luot.py](../app/services/luot.py) `ghi_anh`). Commit lỗi thì không có tệp mồ côi.
+- **Ảnh** (Q16): đường dẫn tính trước; tệp chỉ được ghi **sau khi commit thành công**, ghi vào tệp tạm `.tmp` rồi đổi tên ([luot.py](../app/services/luot.py) `ghi_anh`). Commit lỗi thì không có tệp mồ côi. Lượt lặp lại bị từ chối vì giờ thì không lưu ảnh nữa (mục 3.6).
 - **Lỗi khi ghi** (Q15): `IntegrityError` hoặc `OperationalError` (ví dụ deadlock trên MariaDB) → rollback, rồi thử lại **một lần** cả lượt (kể cả dòng `ppe_checks`). Lần hai vẫn lỗi thì báo lỗi; luồng cổng ghi lỗi và chạy tiếp.
 - Code: [luot.py](../app/services/luot.py) `xu_ly_luot`, [cham_cong.py](../app/services/cham_cong.py) `khoa_cong_nhan`, `cham_cong_tu_dong`.
 
@@ -96,7 +103,7 @@ Cổng có hai chế độ (`gate.che_do`, `DE_TAI_DO_AN.md` mục 6.1):
   trong `settings.yaml` thì chạy chế độ này.
 
 **Code:** `xu_ly_luot` (nhận diện, chống giả mạo) → `cham_cong_tu_dong` (thứ tự xét: NHIEU_NGUOI → chống trùng → có
-phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KHONG_KIEM_TRA` → đang làm và đã đồng ý → điều kiện vào làm).
+phiên mở thì RA → cửa sổ vào → cuối ca (DA7) → kết quả lượt `DAT` hoặc `KHONG_KIEM_TRA` → đang làm và đã đồng ý → điều kiện vào làm).
 
 ### 2.1. Cổng chỉ khuôn mặt (`chi_khuon_mat`)
 
@@ -104,12 +111,12 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 |---|---|---|
 | `KHONG_THAY_MAT` / `KHONG_NHAN_RA` | `khong_ghi` (vàng) | `khong_ghi` (vàng) |
 | `DA_NHAN_RA`, kết quả `NHIEU_NGUOI` | `khong_ghi`, hướng rỗng (vàng) | `khong_ghi`, hướng rỗng (vàng) |
-| `DA_NHAN_RA`, kết quả `KHONG_KIEM_TRA` | trong cửa sổ → **`ghi_vao`**; ngoài cửa sổ → `khong_ghi`, lý do `ngoai_gio_vao` (vàng) | **`ghi_ra`** |
+| `DA_NHAN_RA`, kết quả `KHONG_KIEM_TRA` | trong cửa sổ → **`ghi_vao`**; 30 phút cuối ca → `khong_ghi`, lý do `sap_het_ca` (vàng, DA7, mục 3.2); ngoài cửa sổ → `khong_ghi`, lý do `ngoai_gio_vao` (vàng) | **`ghi_ra`** |
 | `NGHI_GIA_MAO` (lần đầu nghi giả mạo) | `khong_ghi`, lý do `chua_xac_thuc` (**vàng**) | `khong_ghi`, lý do `chua_xac_thuc` (vàng) |
 | `GIA_MAO` (nghi giả mạo lần hai liền nhau) | `khong_ghi`, lý do `gia_mao` (**đỏ**), lưu ảnh | `khong_ghi`, lý do `gia_mao` (đỏ): **không ghi ra** dù có phiên mở |
 
 - **Điều kiện vào làm** (DA3, ở **cả hai chế độ cổng**; quy tắc màu: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md)).
-  Chỉ xét ở **lượt VÀO sắp được ghi**: sau chống trùng, sau cửa sổ vào, sau kết quả lượt, sau "đang làm và đã đồng ý".
+  Chỉ xét ở **lượt VÀO sắp được ghi**: sau chống trùng, sau cửa sổ vào và khung cuối ca, sau kết quả lượt, sau "đang làm và đã đồng ý".
   **Lượt RA không xét** (người đỏ vẫn ra được). `dieu_kien.kiem_tra_dieu_kien_vao_lam` cho màu xanh / vàng / đỏ:
   - đỏ + `dieu_kien.che_do = chan` → `khong_ghi`, lý do `khong_du_dieu_kien` (**đỏ**);
   - đỏ + `canh_bao` (**mặc định**), hoặc vàng → **vẫn `ghi_vao`** (màn hình xanh) + dòng phụ `thong_bao_phu` + cờ
@@ -137,6 +144,9 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 
 Ở cả hai chế độ: đã nhận ra mặt và khác `NHIEU_NGUOI`, nếu chưa đủ `phut_chong_trung` kể từ lần ghi công gần nhất →
 **`bo_qua_trung`** (xanh) trước mọi xét khác.
+
+Trong 30 phút cuối ca (DA7), người đã nhận ra mà không có phiên mở thì mọi kết quả khác `NHIEU_NGUOI` đều là `khong_ghi`, lý do
+`sap_het_ca` (vàng), không xét bảo hộ nữa.
 
 ### 2.3. Chống giả mạo hai bước (cổng chỉ khuôn mặt, khi `chong_gia_mao.bat`)
 
@@ -170,6 +180,8 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 | Trùng | "{tên}: đã ghi giờ vào HH:MM, không ghi lặp" hoặc "…đã ghi giờ ra HH:MM…" |
 | Trước cửa sổ vào | "Chưa đến giờ vào ca (từ 06:00)" |
 | Sau cửa sổ vào | "Đã hết giờ vào ca hôm nay" |
+| 30 phút cuối ca, chưa có giờ ra nào trong khung đó (DA7) | "{tên}: sắp hết ca, chưa ghi giờ vào. Mời gặp cán bộ" |
+| 30 phút cuối ca, đã có giờ ra trong khung đó (DA7) | "{tên}: đã ghi giờ ra HH:MM, sắp hết ca nên không ghi giờ vào nữa" |
 | Nghi giả mạo lần đầu (vàng) | "Chưa xác thực được khuôn mặt, mời nhìn thẳng camera" |
 | Giả mạo (đỏ) | "Không xác thực được khuôn mặt. Mời gặp cán bộ" |
 | Hồ sơ an toàn chưa đủ, chế độ chặn (đỏ), mọi lý do quyết định **không** nhạy cảm | "{tên}: {lý do, chữ đầu viết thường}. Chưa ghi công, mời gặp cán bộ an toàn", ví dụ "Nguyễn Văn An: huấn luyện an toàn nhóm 4 hết hạn ngày 31/12/2025. Chưa ghi công, mời gặp cán bộ an toàn" |
@@ -178,14 +190,14 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 | Đã ghi vào, hồ sơ vàng | câu "Xin chào…" + dòng phụ là lý do, ví dụ "Thẻ an toàn nhóm 3 còn 12 ngày (hết hạn 04/01/2027)"; chỉ có lý do sức khoẻ thì "Hồ sơ an toàn sắp hết hạn, mời gặp cán bộ"; dải vàng |
 | Không đạt bảo hộ, lượt vào (chỉ chế độ cũ) | "{tên}: thiếu mũ bảo hộ, …. Chưa ghi công" |
 | Nhiều người | "Mời từng người một" |
-| Không có người | "Mời đứng vào vị trí, nhìn vào camera" |
+| Không có người | "Mời đứng vào vị trí, nhìn vào camera"; đã nhận ra mặt mà bị từ chối vì giờ thì nói câu về giờ (DA7) |
 | Không thấy mặt / không nhận ra | "Chưa nhận diện được, mời nhìn thẳng camera" |
 | Không xác định (chế độ cũ) | "{tên}: mời đứng yên để kiểm tra lại" |
 
 - Màn hình cổng hiện cả **dòng phụ** `thong_bao_phu`. Ảnh chụp của lượt vừa xong chỉ hiện trong ô kết quả; danh sách hoạt
-  động gần nhất không hiện ảnh; không bao giờ hiện ảnh mặt mẫu đăng ký.
+  động gần nhất không hiện ảnh; không bao giờ hiện ảnh mặt mẫu đăng ký. Lượt `ngoai_gio_vao`, `sap_het_ca`, `khong_du_dieu_kien` có nhãn "Không ghi công".
 - **Test:** T6, T12, T13, T16, P1, P3, P4, `ThongBaoTest` (10 trường hợp); cổng chỉ khuôn mặt: K7–K10 và
-  `test_gia_mao_hai_buoc_*` trong `tests/test_cong_nhanh.py`.
+  `test_gia_mao_hai_buoc_*` trong `tests/test_cong_nhanh.py`; cuối ca: `CuoiCaTest` trong `tests/test_da7_buoc1.py`.
 - **Ví dụ:** [KB 15–17], [KB 31], [KB 33] (chế độ cũ).
 
 ---
@@ -202,12 +214,18 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
   1. đã nhận ra mặt;
   2. kết quả lượt `KHONG_KIEM_TRA` (cổng chỉ khuôn mặt) hoặc bảo hộ `DAT` (chế độ cũ);
   3. công nhân đang làm và đã đồng ý;
-  4. `bắt đầu ca − cho vào sớm ≤ t ≤ kết thúc ca` (tính cả hai biên, tới giây).
+  4. `bắt đầu ca − cho vào sớm ≤ t < kết thúc ca − khong_vao_cuoi_ca_phut` (tới giây; trước DA7 là tới hết ca).
 - Ngoài cửa sổ: `khong_ghi`, `ppe_checks.action_reason = "ngoai_gio_vao"`, màn hình vàng, **không tạo dòng công**.
+- **Cuối ca (DA7, sửa điểm N1):** không có phiên mở và `kết thúc ca − 30 phút ≤ t ≤ kết thúc ca` → `khong_ghi`, lý do `sap_het_ca`, màn hình vàng, không tạo dòng công. Với ca mẫu: 16:29:59 vẫn ghi VÀO, 16:30:00 thì không.
+  - **Vì sao:** người quét lúc này thường là đang ra về (sáng quên quét, hoặc đã có giờ ra). Mở phiên mới thì không ai đóng, ngày thành thiếu giờ ra.
+  - Chống trùng và lượt RA vẫn xét trước như cũ. Cán bộ thêm phiên bằng tay không bị chặn.
+  - Ngày đó chưa có giờ công tới lúc quét thì lượt bị từ chối thành lời nhắc ở Việc cần xử lý (mục 14.2).
+  - **Tham số:** `attendance.khong_vao_cuoi_ca_phut` = 30; đặt 0 là tắt, chạy như trước DA7.
+- Sau giờ kết thúc ca: vẫn là `ngoai_gio_vao`, câu "Đã hết giờ vào ca hôm nay".
 - **Không còn sinh `ngoai_ca`** (giá trị vẫn giữ trong danh sách để tương thích).
 - **Mở phiên:** `mo`, `nguon_vao = tu_dong`, `vao_check_id` = lượt này. Chưa có dòng ngày thì tạo dòng mới (kèm bản chép giờ ca).
-- **Test:** T6 (05:30 bị từ chối; đúng 06:00:00 được ghi), T15, `test_ngoai_cua_so_vao_khong_ghi`.
-- **Ví dụ:** [KB 5], [KB 13], [KB 22].
+- **Test:** T6 (05:30 bị từ chối; đúng 06:00:00 được ghi), T15, `test_ngoai_cua_so_vao_khong_ghi`, `CuoiCaTest` (DA7).
+- **Ví dụ:** [KB 5], [KB 13], [KB 22], [KB 25].
 
 ### 3.3. Vào lại (Q1)
 - **Lời:** mở **phiên mới**; các phiên trước giữ nguyên giờ ra.
@@ -228,14 +246,18 @@ phiên mở thì RA → cửa sổ vào → kết quả lượt `DAT` hoặc `KH
 - **Ví dụ:** [KB 11], [KB 26], [KB 30], [KB 31].
 
 ### 3.6. Máy trạng thái cổng
-Không đổi. Sau lượt đã ghi, cổng chờ vùng trống ≥ 1 s. Quét lại sau vài phút chỉ xảy ra khi người đó bước ra rồi quay lại.
+- Sau lượt đã ghi, cổng chờ vùng trống ≥ 1 s. Quét lại sau vài phút chỉ xảy ra khi người đó bước ra rồi quay lại.
+- **Bị từ chối vì giờ (DA7):** lượt có lý do `ngoai_gio_vao` hoặc `sap_het_ca` cũng chờ như vậy (`GateService._on_result` trả `True`), vì quét lại ngay tại chỗ vẫn không ghi được. Người chưa nhận ra, nghi giả mạo, thiếu hồ sơ vẫn được thử lại tại chỗ như cũ.
+  - Hệ quả: người đến trước giờ mở cửa (06:00) mà đứng chờ sẵn trước camera thì phải bước ra rồi vào lại khi tới giờ.
+- **Ảnh lặp (DA7):** cùng người, cùng lý do đó, trong 10 phút trước đã có lượt kèm ảnh (`ANH_LAP_PHUT` trong [luot.py](../app/services/luot.py)) → vẫn ghi dòng `ppe_checks` nhưng `image_path` để trống, không ghi tệp. Ảnh đã lưu trong `data/anh_luot/` chưa tự xoá theo hạn (`docs/VIEC_TREO.md` việc 23).
+- **Test:** `CongKhongLuuAnhTest`.
 
 ---
 
 ## 4. Ngày công và múi giờ
 
 - **Ngày công** = ngày lịch theo giờ Việt Nam của thời điểm lượt (`ngay_cong`). Không đổi so với bản cũ.
-- Vì chỉ ghi VÀO trong cửa sổ `[06:00, 17:00]`, **không còn phiên nào bắt đầu quanh nửa đêm**: 23:50 và 00:20 đều bị từ chối.
+- Vì chỉ ghi VÀO từ 06:00 tới trước 16:30 (trước DA7: tới 17:00), **không còn phiên nào bắt đầu quanh nửa đêm**: 23:50 và 00:20 đều bị từ chối.
 - **Ca qua đêm:** chưa hỗ trợ (`sua_ca` chặn giờ kết thúc ≤ giờ bắt đầu).
 - **Test:** `test_ngay_cong_tinh_theo_gio_viet_nam`, T15. **Ví dụ:** [KB 22].
 
@@ -263,8 +285,10 @@ Không đổi. Sau lượt đã ghi, cổng chờ vùng trống ≥ 1 s. Quét l
 - **Giờ vào** = lượt `DAT` đầu tiên (chưa đủ bảo hộ thì chưa tính là đã vào làm), hoặc giờ vào do chấm tay.
 - **Vào lại** không ảnh hưởng: thời gian ra quá giờ nghỉ được tính vào phút ra ngoài (mục 8).
 - **Phép đi muộn** (`den_gio`): muộn > 0 và giờ vào ≤ `den_gio + 15 phút` → `di_muon_co_phep`. Phút muộn vẫn ghi đúng thực tế.
+- **Đi công tác đầu ca (DA7):** lấy khoảng từ đầu ca đến giờ vào, trừ giờ nghỉ, trừ phần nằm trong phép ra ngoài công việc **đã duyệt**; còn lại ≤ 15 phút thì cũng là `di_muon_co_phep` (lựa chọn C16). Xét thêm bên cạnh phép đi muộn, không thay. Ví dụ công tác 07:00–11:30, vào 12:30 → `di_muon_co_phep`, muộn 330, công tác 270, công quy đổi 1,00.
+  - **Hai phép nối nhau** (sửa điểm N9): khi đã có phép ra ngoài công việc nằm trong phần vắng thì trừ thêm phép đi muộn (đầu ca đến `den_gio`) và phép về sớm (`tu_gio` đến hết ca) đã duyệt. Ví dụ đi muộn đến 09:00 và công tác 09:00–11:00, vào 11:00 → `di_muon_co_phep`. Công tác 09:30–11:00 thì còn hở 30 phút → vẫn là `di_muon`. Phút công tác và công quy đổi không đổi vì quy tắc này.
 - **Tham số:** ân hạn 5, `dung_sai_phep_phut` 15.
-- **Test:** T2 (07:04 → 0), T3 (07:05:59 → **6**), T3b (07:05:00 → 0), T4, T5, P7 (phép đến 09:00, vào 08:50 → `di_muon_co_phep`, muộn 110).
+- **Test:** T2 (07:04 → 0), T3 (07:05:59 → **6**), T3b (07:05:00 → 0), T4, T5, P7 (phép đến 09:00, vào 08:50 → `di_muon_co_phep`, muộn 110), `CongTacTest` (DA7).
 - **Ví dụ:** [KB 2]–[KB 4].
 
 ---
@@ -274,8 +298,9 @@ Không đổi. Sau lượt đã ghi, cổng chờ vùng trống ≥ 1 s. Quét l
 - **Điều kiện:** **phiên cuối đã đóng** và giờ ra < kết thúc ca → về sớm = **làm tròn lên** của (kết thúc − giờ ra). Không có ân hạn.
 - Phiên cuối đang mở hoặc thiếu giờ ra → về sớm = 0.
 - **Phép về sớm** (`tu_gio`): giờ ra ≥ `tu_gio − 15 phút` → `ve_som_co_phep` (phút về sớm vẫn ghi thực tế). Ra sớm hơn mức đó vẫn là `ve_som`.
+- **Đi công tác cuối ca (DA7):** như mục 6, với khoảng từ giờ ra đến hết ca → `ve_som_co_phep`. Ví dụ vào 07:00, ra 13:00, công tác 13:00–17:00 → `ve_som_co_phep`, về sớm 240, công tác 240, công quy đổi 1,00. Công tác 14:00–16:00 nối với phép về sớm từ 16:00, ra 14:00 → cũng là `ve_som_co_phep`.
 - **Lúc ra ở cổng:** có phép thì thêm "(về sớm có phép)". Không phép và quá 15 phút thì có dòng phụ nhắc (trừ giờ nghỉ và phép công tác, lựa chọn C8).
-- **Test:** T7 (16:30 → 30, `ve_som`), P1 (phép 15:00, ra 15:02 → `ve_som_co_phep`, về sớm 118, làm 420), P2 (ra 13:00 → vẫn `ve_som`), P3, P4, `test_ra_nghi_trua_khong_nhac_ve_som`.
+- **Test:** T7 (16:30 → 30, `ve_som`), P1 (phép 15:00, ra 15:02 → `ve_som_co_phep`, về sớm 118, làm 420), P2 (ra 13:00 → vẫn `ve_som`), P3, P4, `test_ra_nghi_trua_khong_nhac_ve_som`, `CongTacTest` (DA7).
 - **Ví dụ:** [KB 7], [KB 33].
 
 ---
@@ -286,11 +311,13 @@ Không đổi. Sau lượt đã ghi, cổng chờ vùng trống ≥ 1 s. Quét l
 phút làm   = ⌊ Σ trên các phiên ĐÃ ĐÓNG của (phiên ∩ giờ ca − phần giao với giờ nghỉ) ⌋
 khoảng trống = [giờ ra phiên i, giờ vào phiên i+1] ∩ giờ ca − giờ nghỉ
 phút ra ngoài = ⌊ Σ (khoảng trống − phần nằm trong phép ra_ngoai_cong_viec) ⌋
-phút công tác = ⌊ Σ (khoảng trống ∩ phép ra_ngoai_cong_viec có tinh_cong) ⌋
+vắng đầu ca  = [bắt đầu ca, giờ vào đầu] − giờ nghỉ       (DA7; chỉ khi phiên đầu đã đóng)
+vắng cuối ca = [giờ ra cuối, kết thúc ca] − giờ nghỉ      (DA7; chỉ khi phiên cuối đã đóng)
+phút công tác = ⌊ Σ ((khoảng trống, vắng đầu ca, vắng cuối ca) ∩ phép ra_ngoai_cong_viec có tinh_cong) ⌋
 số lần ra ngoài = số khoảng trống có phút ra ngoài > 0         (lựa chọn C2)
 phần vắng trong phép = [bắt đầu ca, min(giờ vào đầu, giờ được phép đến)]   (phép di_muon có tinh_cong)
                      + [max(giờ ra cuối, giờ được phép về), kết thúc ca]   (phép ve_som có tinh_cong)
-                     − giờ nghỉ
+                     − giờ nghỉ − phần đã tính là công tác      (phần trừ sau: DA7)
 phút phép tính công = ⌊ phần làm + phần vắng trong phép ⌋ − phút làm      (làm tròn chung, lựa chọn C14)
 công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác + phút phép tính công) / phút chuẩn,
                phút chuẩn = giờ ca − giờ nghỉ (540)
@@ -299,8 +326,10 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
 - Phiên đang mở hoặc thiếu giờ ra **không cộng** vào phút làm. Phép tính công cũng chỉ cộng khi phiên liền kề đã đóng (phiên đầu cho phép đi muộn, phiên cuối cho phép về sớm).
 - Phép **không** tích "tính công" (mặc định cho đi muộn / về sớm): chỉ đổi trạng thái thành "có phép", công quy đổi theo giờ làm thực tế.
 - Chỉ phần **nằm trong phép** được cộng. Ví dụ phép về sớm từ 15:00, ra 14:50 (vẫn trong dung sai nên là có phép): 14:50–15:00 không được cộng.
+- **Ngày không có phiên, đi công tác (DA7):** phút công tác = phần của phép nằm trong giờ ca, trừ giờ nghỉ; chỉ tính từ lúc hết ca (trạng thái `cong_tac`, mục 10).
+- **Hai phép chồng nhau** (chỉ còn ở dữ liệu cũ, mục 12.2): phần giao chỉ tính một lần.
 - Ngoài giờ ca (đến sớm, ở lại muộn) không tính. Chưa có tăng ca.
-- **Test:** T1 (540), T2 (536), T8 (19:30 → 540), T9 (540, ra ngoài 0), T10 (450, ra ngoài 90, 1 lần), T11 (510, ra ngoài 30), P5 (420 + công tác 120, ra ngoài 0, công quy đổi 1,00), P1 (phép về sớm không tính công: 420, 0,78), P8 (phép về sớm 15:00 có tính công: ra 15:00 → 420 + 120 = 1,00; ra 14:50 → 410 + 120 = 0,98), P9 (phép đi muộn 09:00 có tính công: vào 08:50:30 → 429 + 111 = 1,00; phiên còn mở → 0; vào 09:10 → 410 + 120 = 0,98), `GioNghiTest`.
+- **Test:** T1 (540), T2 (536), T8 (19:30 → 540), T9 (540, ra ngoài 0), T10 (450, ra ngoài 90, 1 lần), T11 (510, ra ngoài 30), P5 (420 + công tác 120, ra ngoài 0, công quy đổi 1,00), P1 (phép về sớm không tính công: 420, 0,78), P8 (phép về sớm 15:00 có tính công: ra 15:00 → 420 + 120 = 1,00; ra 14:50 → 410 + 120 = 0,98), P9 (phép đi muộn 09:00 có tính công: vào 08:50:30 → 429 + 111 = 1,00; phiên còn mở → 0; vào 09:10 → 410 + 120 = 0,98), `GioNghiTest`; DA7: `CongTacTest` (công tác cả ngày, đầu ca, cuối ca, hai phép chồng nhau).
 - **Ví dụ:** [KB 9], [KB 10] (vào lại 12:35 → làm 535, ra ngoài 5), [KB 14], [KB 29], [KB 34], [KB 35].
 
 ---
@@ -341,10 +370,16 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
 | thứ trong `attendance.ngay_nghi_tuan` (Chủ nhật) | `nghi_tuan` |
 | có phép `nghi_ca_ngay` | `nghi_phep` |
 | sau hôm nay | `chua_den` |
+| có phép `ra_ngoai_cong_viec` **tính công** đã duyệt, phần nằm trong giờ ca (trừ giờ nghỉ) đạt `nguong_ngay_cong` (DA7) | `cong_tac` |
 | hôm nay | `chua_vao` |
 | đã qua | `vang` |
 
-- **Ngày công = 1** khi trạng thái là `du_cong`, `di_muon`, `ve_som`, `di_muon_ve_som`, `di_muon_co_phep` hoặc `ve_som_co_phep`; các trạng thái khác là 0.
+- **Ngày công = 1** khi đủ cả hai điều kiện, không thì 0:
+  1. trạng thái là `du_cong`, `di_muon`, `ve_som`, `di_muon_ve_som`, `di_muon_co_phep`, `ve_som_co_phep` hoặc `cong_tac`;
+  2. (DA7, sửa điểm N2) `phút làm + phút công tác + phút phép tính công ≥ nguong_ngay_cong × phút chuẩn`, ca mẫu là 0,5 × 540 = 270 phút.
+- So sánh bằng **phút**, không dùng công quy đổi đã làm tròn: làm 269 phút thì công quy đổi hiện 0,50 nhưng ngày công là 0; 270 phút thì là 1. Quy tắc này không đổi trạng thái ngày, số phút và công quy đổi.
+- **Công tác (DA7):** người đi công tác cả ngày không qua cổng. Trước giờ kết thúc ca của chính ngày đó, trạng thái đã là `cong_tac` nhưng ngày công, công quy đổi, phút công tác đều 0; hết ca mới tính. Phép không tích "tính công", phép chờ duyệt, hoặc phần trong ca chưa tới nửa ca: giữ như cũ (`chua_vao`, `vang`).
+- **Tham số:** `attendance.nguong_ngay_cong` = 0,5; đặt 0 là làm bao nhiêu cũng tính, như trước DA7.
 - **Cờ phụ:**
   - `co_sua_tay`: có phiên nguồn thủ công hoặc phiên bị huỷ;
   - `co_ra_ngoai`: phút ra ngoài > 0;
@@ -360,13 +395,14 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
   - hôm nay 29/10 → `chua_vao`;
   - 30/10 → `chua_den`;
   - 15 ngày vắng; P6 (`nghi_phep`).
+- **Test DA7:** `NuaCaTest` (11, 240, 269 phút → 0; 270 phút → 1), `CongTacTest`. **Ví dụ:** [KB 20], [KB 30] (ngày công 0).
 
 ---
 
 ## 11. Ngày nghỉ, ngày lễ, Chủ nhật
 
 - **Nghỉ tuần:** `attendance.ngay_nghi_tuan` = `[chu_nhat]`.
-  - Không có phiên → `nghi_tuan` (không tính vắng).
+  - Không có phiên → `nghi_tuan` (không tính vắng), kể cả khi có phép công tác.
   - Có phiên → tính bình thường, kèm cờ `lam_ngay_nghi`.
 - **Ngày lễ:** **chưa có** (Q18, đợt 2). Ngày 02/09 vẫn tính như ngày thường; không có phiên thì là `vang`.
 - **Ví dụ:** [KB 21].
@@ -408,6 +444,10 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
   - lý do bắt buộc;
   - ngày ≤ hôm nay + `phep_toi_da_truoc_ngay` (30); không giới hạn quá khứ;
   - ngày nằm trong khoảng làm việc.
+- **Không trùng giờ (DA7):** mỗi phép là một khoảng giờ trong ngày: nghỉ cả ngày = cả ngày; đi muộn = đầu ngày đến `den_gio`; về sớm = `tu_gio` đến hết ngày; ra ngoài = `tu_gio` đến `den_gio`. Phép mới chồng lên phép `cho_duyet` hoặc `da_duyet` khác cùng ngày của người đó → lỗi 400, ví dụ `Ngày 30/10/2026 đã có phép trùng giờ: Đi muộn đến 09:00 (đã duyệt). Chọn giờ khác, hoặc huỷ phép đó trước`.
+  - Hai khoảng chỉ chạm nhau thì được: đi muộn đến 09:00 cùng ra ngoài 09:00–11:00. Hôm đó vào lúc 11:00 là đi muộn **có phép**, vì hai phép nối nhau che hết phần vắng (mục 6, 7).
+  - Kiểm tra bên trong `khoa_cong_nhan`, chỉ lúc **thêm** phép. Phép đã huỷ, bị từ chối không tính. Phép cũ đã chồng nhau giữ nguyên.
+- **Công tác cả ngày (DA7):** nhập phép "Ra ngoài vì công việc" theo giờ ca, ví dụ 07:00–17:00, có tích "Có tính công". Không cần quét cổng (mục 10); lúc về có đi ngang cổng ở cuối ca thì cũng không bị nhắc (mục 14.2). Ngày đó hiện "Công tác" ở bảng công ngày và tab Bảng công của trang chi tiết công nhân, hiện "CT" ở bảng công tháng và Excel.
 - **Trạng thái (DA2):** `cho_duyet` → `da_duyet` hoặc `tu_choi`; `cho_duyet` hoặc `da_duyet` → `huy`.
   - Người tạo có quyền `phep.duyet` (Quản trị, Nhân sự): phép là `da_duyet` ngay, như trước DA2 (P1–P9 không đổi).
   - Người tạo chỉ có `phep.de_nghi` (Tổ trưởng, chỉ công nhân tổ mình): phép là `cho_duyet`.
@@ -419,7 +459,7 @@ công quy đổi = làm tròn 2 chữ số của (phút làm + phút công tác 
 - **Nhật ký:** mỗi bước một dòng `nhat_ky_cham_cong` (`them_phep`, `duyet_phep`, `tu_choi_phep`, `huy_phep`), phép chờ duyệt ghi thêm "(chờ duyệt)"; sau đó tính lại ngày đó nếu đã có dòng công.
 - **API:** `POST /api/phep`, `POST /api/phep/{id}/huy`, `POST /api/phep/{id}/duyet`, `POST /api/phep/{id}/tu-choi` {ly_do}, `GET /api/phep?worker_id=&ngay=&tu=&den=&trang_thai=` (không gửi `trang_thai`: mọi trạng thái trừ đã huỷ).
 - **Ảnh hưởng:** mục 6, 7, 8, 10.
-- **Test:** P1–P9, `test_huy_phep_va_kiem_tra`, `test_bao_cao_thang_tach_co_phep_khong_phep`; DA2: Q10–Q13 trong `tests/test_phan_quyen.py` (phép chờ duyệt không tính công, duyệt thì vắng thành nghỉ phép, từ chối bắt buộc lý do, tổ trưởng không huỷ được phép đã duyệt). **Ví dụ:** [KB 33], [KB 34], [KB 35].
+- **Test:** P1–P9, `test_huy_phep_va_kiem_tra`, `test_bao_cao_thang_tach_co_phep_khong_phep`; DA2: Q10–Q13 trong `tests/test_phan_quyen.py` (phép chờ duyệt không tính công, duyệt thì vắng thành nghỉ phép, từ chối bắt buộc lý do, tổ trưởng không huỷ được phép đã duyệt); DA7: `PhepTrungTest`, `CongTacTest`. **Ví dụ:** [KB 33], [KB 34], [KB 35].
 
 ### 12.3. Xác nhận không phép
 `POST /api/viec-can-xu-ly/xac-nhan-khong-phep` có hai cách gọi, lý do đều không bắt buộc.
@@ -451,7 +491,7 @@ Test: `test_xac_nhan_khong_phep_roi_khoi_danh_sach`, V6, V7, V9, V11. **Ví dụ
   - lưu `ngay_nghi_viec` = hôm nay;
   - **đóng mọi phiên đang mở tại thời điểm thao tác** (`nguon_ra = thu_cong`, nhật ký `dong_khi_nghi_viec`);
   - xoá mẫu khuôn mặt.
-- Các ngày sau ngày nghỉ việc → `ngoai_thoi_gian_lam_viec`. Ngày nghỉ việc **không** bị đưa vào Việc cần xử lý vì "về sớm" (lựa chọn C9).
+- Các ngày sau ngày nghỉ việc → `ngoai_thoi_gian_lam_viec`. Ngày nghỉ việc **không** bị đưa vào Việc cần xử lý vì "về sớm" (lựa chọn C9). Ngày đó làm chưa tới nửa ca thì ngày công 0 (DA7, mục 10), công quy đổi vẫn theo phút thực tế.
 - **Đi làm lại:** xoá `ngay_nghi_viec`, `ngay_vao_lam` = hôm nay, xoá thông tin đồng ý (phải đồng ý và đăng ký mặt lại).
 - **So khớp mặt** (Q13): chỉ công nhân **đang làm + đã đồng ý + ≥ 3 mẫu**. Ghi nhận đồng ý thì xoá bộ nhớ đệm nhận diện.
 - **Test:** T20 (đóng phiên lúc 10:00, làm 180, lượt sau `KHONG_NHAN_RA`, không có Việc cần xử lý), T21. **Ví dụ:** [KB 20].
@@ -499,6 +539,12 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   - Mỗi lần thấy được bỏ ra khi có phiên chưa huỷ, vào trước khi hết ngày đó, và ra **sau** lúc bắt đầu thấy hoặc chưa có giờ ra. Mô tả chỉ kể các lần còn lại; không còn lần nào thì mục biến mất.
   - Phiên của **ngày khác** không làm mất mục, trừ phiên còn mở hoặc kéo dài qua lúc đó (ca đêm).
   - Mục vắng cùng người, cùng ngày có thêm " (camera phòng lab có thấy trong ngày)" để cán bộ không xác nhận nhầm.
+  - **Nguồn thứ hai (DA7): lượt quét ở cổng** (`cham_cong.quet_cong_chua_cham_cong`). Lấy lượt `ppe_checks` đã nhận ra công nhân nhưng bị từ chối với lý do `sap_het_ca` hoặc `ngoai_gio_vao`, thời điểm từ `kết thúc ca − khong_vao_cuoi_ca_phut` đến `kết thúc ca + missing_checkout_hours` (ca mẫu: 16:30–21:00), trong cùng cửa sổ ngày.
+    - Không nhắc khi ngày đó có phiên chưa huỷ đang mở (hoặc thiếu giờ ra), hoặc có giờ ra từ 16:30 trở đi. Vì vậy người quét lúc 17:00:23, cán bộ nhập giờ ra 17:00 là mục mất.
+    - Cũng không nhắc khi ngày đó có phép ra ngoài công việc **đã duyệt** mà `den_gio` từ 16:30 trở đi: người đó đi công tác tới cuối ca, coi như đã có giờ cuối ca. Ví dụ công tác 07:00–17:00, hoặc làm sáng rồi công tác 13:00–17:00, quét lúc 16:45. Công tác 08:00–10:00, hoặc phép còn chờ duyệt, thì vẫn nhắc.
+    - Mô tả: `Quét ở cổng lúc 17:00, chưa có giờ vào`; ngày đã có phiên: `Quét ở cổng lúc 17:00, sau giờ ra 11:30`. Có cả hai nguồn thì gộp vào một mục: `Camera phòng lab thấy lúc 08:12, quét ở cổng lúc 17:00, chưa có giờ vào`.
+    - Mục vắng và mục về sớm cùng người, cùng ngày có thêm " (có quét ở cổng lúc 17:00)".
+- `nghi_phep_van_di_lam` (DA7), tên "Có phép nghỉ nhưng vẫn đi làm": phép nghỉ cả ngày **đã duyệt** mà ngày đó có giờ vào, từ `hôm nay − vang_xet_toi_da_ngay` đến hôm nay. Mô tả `Có phép nghỉ cả ngày, nhưng đã vào làm lúc 07:02`, kèm `phep_id`. Công của ngày vẫn tính theo phiên, không đổi.
 - `phep_cho_duyet` (DA2): mỗi phép đang chờ duyệt một mục, mô tả `<mô tả phép>. Lý do: <lý do>`, kèm `phep_id`, `nguoi_de_nghi`. Giao diện có nút Duyệt, Từ chối.
 - **Phép chờ duyệt chưa có tác dụng:** ngày vắng, đi muộn, về sớm có phép chờ duyệt **vẫn** là mục cần xử lý, mô tả thêm " (có phép đang chờ duyệt)". Duyệt phép thì mục biến mất (ngày thành nghỉ phép hoặc có phép); từ chối thì mục còn nguyên, bỏ phần ghi thêm.
 - **Theo vai trò (DA2):** mỗi người chỉ nhận loại việc mình xử lý được; tổ trưởng chỉ công nhân tổ mình.
@@ -509,6 +555,7 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
   | `di_muon_khong_phep`, `ve_som_khong_phep`, `vang_khong_phep` | `cham_cong.sua` hoặc `phep.de_nghi` | Quản trị, Nhân sự, Tổ trưởng (để đề nghị phép) |
   | `co_mat_chua_cham_cong` (DA5a) | `cham_cong.sua` hoặc `phep.de_nghi` | Quản trị, Nhân sự; Tổ trưởng chỉ xem để nhắc người của tổ |
   | `phep_cho_duyet` | `phep.duyet` | Quản trị, Ban chỉ huy, Nhân sự |
+  | `nghi_phep_van_di_lam` (DA7) | `phep.duyet` | Quản trị, Ban chỉ huy, Nhân sự |
 
   Không có quyền nào ở trên và không có `chung_chi.xem` (từ DA3 chỉ còn Bảo vệ): API trả 403, menu không có trang Việc cần xử lý. Gọi hàm không truyền người xem (`nguoi_xem=None`): mọi mục, mọi tổ, như trước DA2.
 - **Hồ sơ an toàn (DA3):** chỉ công nhân **đang làm**, xét **hôm nay**, bằng truy vấn gộp (`dieu_kien.danh_gia_nhieu`, tối đa 5 truy vấn cho mọi người). Mỗi lý do của điều kiện vào làm thành một mục; `ngay` = hạn liên quan (không có hạn thì hôm nay), kèm `han`, `muc` (do / vang), `tab` (tab cần mở ở trang chi tiết công nhân). Giao diện có nút "Mở hồ sơ an toàn" (hoặc "Mở hồ sơ sức khoẻ", "Mở hợp đồng", "Mở đồ bảo hộ"); người chỉ xem chứng chỉ (Ban chỉ huy, Tổ trưởng) thấy "Xem hồ sơ an toàn", "Xem đồ bảo hộ", tab không có nút thêm, sửa, thu hồi.
@@ -522,16 +569,17 @@ Mỗi mục gồm: loại, công nhân, ngày, mô tả, `attendance_id`.
 
   Người không có quyền xem sức khoẻ **không** nhận mục sức khoẻ (hàm bỏ hẳn phần xét khám cho người đó). Quyết định duyệt DA3: mục chứng chỉ và đồ bảo hộ hiện với người **xem** được chứng chỉ (tổ trưởng: tổ mình), Giám sát an toàn mở được trang này (trước đó 403, Q14 đã sửa theo). `kham_khong_du` là loại thêm so với prompt DA3, đã được duyệt (khám mới nhất kết luận không đủ sức khoẻ).
 - **Cách xử lý có mặt nhưng chưa chấm công** (cần `cham_cong.sua`):
-  - "Thêm giờ công": thêm phiên cho ngày đó như chấm công tay, mục tự biến mất;
+  - "Thêm giờ công": thêm phiên (ngày đã có phiên thì sửa giờ ra) như chấm công tay, mục tự biến mất;
   - "Bỏ qua" (`POST /api/viec-can-xu-ly/bo-qua-chua-cham-cong`, bắt buộc lý do): chỉ ghi một dòng nhật ký `bo_qua_chua_cham_cong`, bảng công không đổi, ngày đó không nhắc lại nữa.
+- **Cách xử lý có phép nghỉ nhưng vẫn đi làm (DA7):** nút "Huỷ phép" (`POST /api/phep/{id}/huy`, bắt buộc lý do). Huỷ phép, hoặc huỷ hết phiên của ngày đó, thì mục tự mất.
 - **Cách xử lý ngày vắng:**
   - thêm phép nghỉ cả ngày (đã duyệt): ngày thành `nghi_phep`, mục biến mất; huỷ phép khi ngày chưa được xác nhận thì mục **hiện lại**. Tổ trưởng thêm phép thì phép chờ duyệt, mục còn đến khi được duyệt;
   - xác nhận không phép (mục 12.3);
   - mở ngày công và thêm phiên: ngày có phiên nên rời danh sách.
-- **Hiệu năng:** API này được gọi ở mọi trang (số trên menu), nên phiên, phép, nhật ký xác nhận của cả cửa sổ được đọc bằng các truy vấn gộp; mỗi công nhân × mỗi ngày chỉ còn tính trong bộ nhớ. Số truy vấn không tăng theo số công nhân và số ngày (V12). DA2 thêm một truy vấn phép chờ duyệt; để giữ giới hạn của V12, hai truy vấn ngày công (thiếu giờ ra; đi muộn, về sớm) gộp làm một. `selectinload` của SQLAlchemy gộp 500 khoá một lần, nên trên 500 dòng công mỗi 500 dòng thêm một truy vấn nạp phiên. Thời gian đo: `docs/bao_cao/05_KIEM_THU.md` mục 6.
+- **Hiệu năng:** API này được gọi ở mọi trang (số trên menu), nên phiên, phép, nhật ký xác nhận của cả cửa sổ được đọc bằng các truy vấn gộp; mỗi công nhân × mỗi ngày chỉ còn tính trong bộ nhớ. Số truy vấn không tăng theo số công nhân và số ngày (V12). DA2 thêm một truy vấn phép chờ duyệt; để giữ giới hạn của V12, hai truy vấn ngày công (thiếu giờ ra; đi muộn, về sớm) gộp làm một. `selectinload` của SQLAlchemy gộp 500 khoá một lần, nên trên 500 dòng công mỗi 500 dòng thêm một truy vấn nạp phiên. DA7 thêm lượt quét ở cổng (1 truy vấn, có lượt nào thì thêm 6) và phép nghỉ vẫn đi làm (1 truy vấn), đều cố định. Thời gian đo: `docs/bao_cao/05_KIEM_THU.md` mục 6.
 - Báo nhầm (Q17) chưa có.
 
-Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`); DA3: H18. **Ví dụ:** [KB 36].
+Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`); DA3: H18; DA7: `NhacTuCongTest`, `QuyenVaToTest`. **Ví dụ:** [KB 36].
 
 ### 14.3. Bảng công ngày / tháng / Excel
 
@@ -540,15 +588,15 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`);
   - thêm `attendance_id`, `trang_thai_ngay`, `ten_trang_thai`, `ngay_cong`, `cong_quy_doi`, `so_lan_ra_ngoai`, `phut_ra_ngoai`, `phut_cong_tac`, `phut_phep_tinh_cong`, các cờ, `phien` (danh sách phiên), `phep`.
   - Danh sách công nhân: đang làm, cộng thêm người có công trong ngày, cộng thêm người nghỉ việc từ ngày đó trở đi.
 - **Bảng công tháng** (`GET /api/bang-cong/thang`):
-  - `ngay` giữ như cũ (chỉ các ngày có dòng công);
+  - `ngay` giữ như cũ (các ngày có dòng công), cộng các ngày `cong_tac` (DA7: thường không có dòng công);
   - **mới** `trang_thai_ngay` {ngày: mã} cho **mọi ngày** trong tháng;
   - **mới** `da_xac_nhan_vang` [các ngày]: ngày vắng đã xác nhận không phép, chỉ để hiện trên ô ngày; vẫn đếm là vắng;
   - cột tổng: `so_ngay_cong` (theo quy tắc mục 10), `tong_phut`, `so_lan_muon`, và các cột mới `so_lan_muon_khong_phep`, `so_lan_muon_co_phep`, `so_lan_ve_som_khong_phep`, `so_lan_ve_som_co_phep`, `so_ngay_nghi_phep`, `so_ngay_vang`, `so_ngay_thieu_gio_ra`, `tong_phut_ra_ngoai`, `tong_phut_cong_tac`, `tong_phut_phep_tinh_cong`, `tong_cong_quy_doi`.
 - **Excel:**
-  - sheet "Bang cong": giữ vị trí các cột ngày, thêm 14 cột tổng (từ "Số ngày công" tới "Công quy đổi", có "Giờ phép tính công");
-  - sheet "Chi tiet": trạng thái **bằng chữ tiếng Việt**, thêm Số phiên, Ra ngoài, Công tác, Phép tính công, Công quy đổi;
+  - sheet "Bang cong": giữ vị trí các cột ngày, thêm 14 cột tổng (từ "Số ngày công" tới "Công quy đổi", có "Giờ phép tính công"); ô ngày công tác ghi "CT" (DA7);
+  - sheet "Chi tiet": trạng thái **bằng chữ tiếng Việt**, thêm Số phiên, Ra ngoài, Công tác, Phép tính công, Công quy đổi; ngày công tác cũng có một dòng (DA7);
   - tô màu ô và ô vắng (Q20) chưa làm.
-- **Test:** T25, P6, `test_bao_cao_thang_tach_co_phep_khong_phep`, `test_bang_cong_thang_va_excel`. **Ví dụ:** [KB 28].
+- **Test:** T25, P6, `test_bao_cao_thang_tach_co_phep_khong_phep`, `test_bang_cong_thang_va_excel`, `BangThangTest` (DA7). **Ví dụ:** [KB 28].
 
 ---
 
@@ -580,14 +628,16 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`);
 
 | Tham số | Giá trị | Nơi đặt | Dùng ở |
 |---|---|---|---|
-| `attendance.missing_checkout_hours` | 4 | settings.yaml | hạn thiếu giờ ra (9) |
+| `attendance.missing_checkout_hours` | 4 | settings.yaml | hạn thiếu giờ ra (9); giờ muộn nhất của lời nhắc quét cổng (14.2) |
 | `attendance.quet_thieu_gio_ra_phut` | 5 | settings.yaml | chu kỳ tác vụ nền (9) |
 | `attendance.timezone` | Asia/Ho_Chi_Minh | settings.yaml | ngày công (4) |
 | `attendance.ngay_nghi_tuan` | [chu_nhat] | settings.yaml | trạng thái `nghi_tuan` (10, 11) |
 | `attendance.dung_sai_phep_phut` | 15 | settings.yaml | phép về sớm / đi muộn, lời nhắc lúc ra (6, 7) |
 | `attendance.nguong_can_giai_trinh_phut` | 15 | settings.yaml | Việc cần xử lý, lời nhắc lúc ra (7, 14) |
 | `attendance.phep_toi_da_truoc_ngay` | 30 | settings.yaml | tạo phép trước (12.2) |
-| `attendance.vang_xet_toi_da_ngay` | 31 (0 = tắt) | settings.yaml | cửa sổ xét "Vắng chưa có phép" (12.3, 14.2) |
+| `attendance.vang_xet_toi_da_ngay` | 31 (0 = tắt) | settings.yaml | cửa sổ xét "Vắng chưa có phép" (12.3, 14.2), các lời nhắc và "Có phép nghỉ nhưng vẫn đi làm" (14.2) |
+| `attendance.khong_vao_cuoi_ca_phut` (DA7) | 30 (0 = tắt; số nguyên 0–240) | settings.yaml | không tự ghi VÀO ở cuối ca, lời nhắc quét cổng (3.2, 14.2) |
+| `attendance.nguong_ngay_cong` (DA7) | 0,5 (0 = như trước DA7; từ 0 đến 1) | settings.yaml | ngày công, trạng thái `cong_tac` (10) |
 | `attendance.default_shift.*` (gồm `phut_chong_trung` 10) | 07:00–17:00, nghỉ 11:30 / 60, ân hạn 5, vào sớm 60, chống trùng 10 | settings.yaml | chỉ khi `seed_demo.py` tạo ca |
 | `shifts.*` | như trên | CSDL, trang Cấu hình ca | mọi phép tính; được **chép vào dòng công** lúc tạo |
 | `shifts.phut_chong_trung` | 10 (sửa 1–120) | CSDL, `PATCH /api/ca-lam` | chống trùng (3.5) |
@@ -599,7 +649,7 @@ Test: V1–V5, V8–V10, V12; DA2: Q14 (`test_q14_viec_can_xu_ly_theo_vai_tro`);
 | `cap_phat_bao_ho.bat` | true | settings.yaml | tab Đồ bảo hộ, API cấp phát, loại việc `bao_ho_den_han_thay` (14.2); tắt: API 404, không có mục |
 | `DATABASE_URL` | MariaDB | `.env` | khoá `FOR UPDATE` |
 
-`duplicate_minutes` đã **bỏ** (thay bằng `shifts.phut_chong_trung`).
+`duplicate_minutes` đã **bỏ** (thay bằng `shifts.phut_chong_trung`). Tệp cấu hình cũ thiếu hai khoá DA7 thì `src/config.py` dùng 0, tức cách tính trước DA7.
 
 ---
 
@@ -610,6 +660,10 @@ khi đóng DA3 (24/12/2026): **527 test** đạt trên SQLite (12 bỏ qua: test
 Hai test cũ đôi khi không đạt (K15 trên MariaDB, Q3 chạy ngay sau nửa đêm) đã sửa ngày 27/12/2026 (`docs/VIEC_TREO.md`
 mục 7, 8): K15 do chỉ mục vector bỏ sót (sửa mã, `face.ef_search`), Q3 và Q5 do test tạo lượt theo giờ thật (cố định giờ
 trong test). Sau đó: **528 test** (thêm test kiểm tra `face.ef_search`).
+
+DA7 bước 1 (02/01/2027, nhánh `do-an`): **1144 test** (1096 có từ trước, 48 mới) đạt trên SQLite (21 bỏ qua). Trên MariaDB
+`test_safegate`: cả bộ 1141 test đạt (1 bỏ qua) trước khi sửa N9, N10 và lời nhắc của người đi công tác; sửa xong chạy lại sáu
+tệp liên quan, 185 test đạt. Giao diện: 98 bài Playwright đạt.
 
 | Nhóm | Test |
 |---|---|
@@ -627,6 +681,7 @@ trong test). Sau đó: **528 test** (thêm test kiểm tra `face.ef_search`).
 | Phiên bản CSDL (Alembic) | M1–M5 (`tests/test_migrations.py`) |
 | Hồ sơ an toàn, điều kiện vào làm (DA3) | H1–H22 (`tests/test_ho_so_an_toan.py`); ví dụ H1–H14: [NGHIEP_VU_HO_SO_AN_TOAN.md](NGHIEP_VU_HO_SO_AN_TOAN.md) mục 6 |
 | Cấp phát đồ bảo hộ (DA3 mục 5) | B1–B7 (`tests/test_cap_phat_bao_ho.py`) |
+| Cuối ca, nửa ca, công tác, phép trùng, cổng không lưu ảnh lặp (DA7 bước 1) | 48 test trong `tests/test_da7_buoc1.py`; giao diện: `frontend/tests/cham_cong.spec.js` |
 | Script khôi phục CSDL in tiếng Việt | `tests/test_sao_luu_csdl.py` |
 | Giao diện hiện tại (Playwright, bản build giao diện v2) | đạt trên máy chủ thử của nhánh này |
 
@@ -667,6 +722,7 @@ các test cũ không sửa. Test DA3 tự bật lại khám sức khoẻ khi c�
 | `test_luot_vao_ghi_cong_va_phat_su_kien`, `test_tong_quan_co_ty_le_dat_…`, `test_cong_nhan_co_ten_…` | dùng ca cả ngày (test chạy theo **giờ thật**, cửa sổ vào làm kết quả phụ thuộc giờ chạy) | Q3 |
 | `app_helpers.add_worker` | ngày vào làm cố định 01/01/2026 | Q10, Q11 |
 | `test_q2_moi_vai_tro_goi_api_dai_dien_dung_ma_tran` (bảng API đại diện), `test_q14_viec_can_xu_ly_theo_vai_tro` | `/api/tong-quan`, `/api/viec-can-xu-ly` thêm `chung_chi.xem`; Giám sát an toàn ở Q14: 403 → danh sách rỗng | quyết định duyệt DA3 (DE_TAI_DO_AN.md mục 13) |
+| `test_bang_cong_thang_va_excel` | `so_ngay_cong` 2 → 1: một trong hai ngày chỉ làm 240 / 540 phút | DA7 bước 1, mục 10 |
 
 ---
 
@@ -697,18 +753,20 @@ các test cũ không sửa. Test DA3 tự bật lại khám sức khoẻ khi c�
 | 19 | Thời điểm lượt | **Đã sửa** (Q16) | T23 |
 | 20 | Cột thừa `is_overnight` / `is_overtime` | **Chưa** | — |
 
-### 18.2. Điểm còn lại hoặc mới phát hiện (**chưa sửa**)
+### 18.2. Điểm còn lại hoặc mới phát hiện (**chưa sửa**, trừ dòng ghi "Đã sửa")
 
 | # | Vấn đề | Mức | Bằng chứng | Hướng sửa |
 |---|---|---|---|---|
-| N1 | **Lượt VÀO muộn trong ngày sau khi người đó đã rời đi** mở phiên mới, rồi thành thiếu giờ ra, **ngày công 0** cho tới khi cán bộ xử lý. Ví dụ: đến 05:30 bị từ chối, 17:00 ra về lại được ghi là VÀO; hoặc đã chấm tay giờ ra 16:30, 16:40 đi ngang camera | Trung bình | [KB 5], [KB 25] | Không mở phiên mới khi còn < N phút tới kết thúc ca (ví dụ 30); hoặc phiên phụ thiếu giờ ra sau một phiên đã đóng thì gợi ý huỷ, không làm mất ngày công |
-| N2 | **Ngày công = 1 cho mọi ngày về sớm**, kể cả chỉ làm 11 phút (đúng Q10) | Trung bình | [KB 30] | Ngưỡng tối thiểu (ví dụ ≥ 50% phút chuẩn), hoặc dùng công quy đổi làm số chính |
+| N1 | **Lượt VÀO muộn trong ngày sau khi người đó đã rời đi** mở phiên mới, rồi thành thiếu giờ ra, **ngày công 0** cho tới khi cán bộ xử lý. Ví dụ: đến 05:30 bị từ chối, 17:00 ra về lại được ghi là VÀO; hoặc đã chấm tay giờ ra 16:30, 16:40 đi ngang camera | Trung bình | [KB 5], [KB 25] | **Đã sửa 02/01/2027 (DA7 bước 1):** 30 phút cuối ca không tự ghi giờ vào (mục 3.2), lượt đó thành lời nhắc ở Việc cần xử lý (mục 14.2) |
+| N2 | **Ngày công = 1 cho mọi ngày về sớm**, kể cả chỉ làm 11 phút (đúng Q10) | Trung bình | [KB 30] | **Đã sửa 02/01/2027 (DA7 bước 1):** ngày công chỉ tính khi làm từ nửa ca (mục 10) |
 | N3 | Trong ngày, lúc đang ra ăn trưa (đã quét ra), trạng thái hiện "Về sớm" | Thấp | [KB 28] (04/11) | Hôm nay trước giờ kết thúc ca, các phiên đều đóng → "đang ra ngoài" |
 | N4 | Thiếu giờ ra được lưu trễ tối đa 5 phút (chu kỳ tác vụ nền) | Thấp | mục 9 | Chấp nhận, hoặc giảm chu kỳ |
 | N5 | Lời nhắc "Về sớm chưa có phép" hiện cả khi chỉ ra ngoài một lát (ví dụ 07:30) | Thấp | [KB 14] | Chấp nhận (chỉ là lời nhắc), hoặc chỉ nhắc sau 15:00 |
 | N6 | API cũ `/api/cham-cong-thu-cong` chỉ sửa phiên đầu / cuối | Thấp | mục 12.1 | Giao diện Phần B dùng API theo phiên |
 | N7 | Màn hình cổng (frontend) chưa hiện `thong_bao_phu` | Thấp | — | Phần B |
 | N8 | Chưa có: Q17, Q18, Q19 ("từ ngày mai"), Q20, tăng ca, ca đêm, chống giả mạo | — | — | Đợt 2 / đồ án |
+| N9 | (DA7) Phép đi muộn và phép công tác **nối nhau** không cộng dồn: phép đi muộn đến 09:00, công tác 09:00–11:00, đến lúc 11:00 thì ngày vẫn là "Đi muộn" không phép. Mỗi loại phép xét riêng | Thấp | mục 6 | **Đã sửa 02/01/2027 (DA7 bước 1):** trừ cả phép đi muộn, về sớm khỏi phần vắng rồi mới so với 15 phút (mục 6, 7) |
+| N10 | (DA7) Tab "Bảng công 30 ngày" ở trang chi tiết công nhân chỉ liệt kê ngày có dòng công, nên **không có ngày công tác**. Bảng công ngày, bảng công tháng, Excel có đủ | Thấp | — | **Đã sửa 02/01/2027 (DA7 bước 1):** tab liệt kê thêm ngày công tác (`bao_cao.bang_cong_gan_day`); ngày vắng, ngày chỉ có phép nghỉ vẫn không liệt kê |
 
 ---
 
@@ -728,11 +786,12 @@ các test cũ không sửa. Test DA3 tự bật lại khám sức khoẻ khi c�
 - Ngày chính là Thứ Hai 02/11/2026. Mỗi kịch bản dùng một CSDL SQLite mới trong bộ nhớ; [KB 23] dùng tệp SQLite tạm.
 - [KB 1]–[KB 35] là bản chạy ngày 31/10, đặt `vang_xet_toi_da_ngay = 0` để danh sách chỉ hiện việc của ngày đang minh hoạ; chạy lại ngày 03/11/2026 vẫn giống hệt. [KB 36] thêm ngày 03/11/2026, dùng giá trị của `settings.yaml`.
 - Mỗi lần chạy lại, kết quả giống hệt, **trừ [KB 23]**: thread nào thắng là ngẫu nhiên. Luôn 1 `ghi_vao` + 1 `bo_qua_trung`, nhưng số lần mỗi bên thắng thay đổi.
+- **DA7 bước 1 (02/01/2027):** [KB 5], [KB 20], [KB 25], [KB 28], [KB 30] và dòng tên trạng thái ở dưới đã thay bằng kết quả chạy lại sau khi sửa. Các kịch bản khác chạy lại không đổi nên giữ bản cũ. Bản chạy lại đầy đủ (có thêm dòng nhắc hồ sơ an toàn của DA3): [kich_ban_cham_cong_ket_qua_da7_b1.txt](bao_cao/ket_qua_goc/kich_ban_cham_cong_ket_qua_da7_b1.txt).
 
 ```
 Ca: Ca hành chính 07:00–17:00, nghỉ 11:30 (60 phút), ân hạn 5 phút, cho vào sớm 60 phút, chống quét trùng 10 phút | missing_checkout_hours 4 | nghỉ tuần ['chu_nhat'] | Asia/Ho_Chi_Minh
 Ngày chính: 02/11/2026 (Thứ Hai). Cột: [thời điểm] người đứng trước camera | kết quả bảo hộ | kết quả nhận diện | hướng | hành động | màu + câu trên màn hình cổng; ↳ = dòng công sau lượt.
-Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_cong = Đủ công, di_muon = Đi muộn, ve_som = Về sớm, di_muon_ve_som = Đi muộn, về sớm, di_muon_co_phep = Đi muộn có phép, ve_som_co_phep = Về sớm có phép, chua_vao = Chưa vào, vang = Vắng, nghi_tuan = Nghỉ tuần, chua_den = Chưa đến, ngoai_thoi_gian_lam_viec = Ngoài thời gian làm việc, nghi_phep = Nghỉ phép
+Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_cong = Đủ công, di_muon = Đi muộn, ve_som = Về sớm, di_muon_ve_som = Đi muộn, về sớm, di_muon_co_phep = Đi muộn có phép, ve_som_co_phep = Về sớm có phép, chua_vao = Chưa vào, vang = Vắng, nghi_tuan = Nghỉ tuần, chua_den = Chưa đến, ngoai_thoi_gian_lam_viec = Ngoài thời gian làm việc, nghi_phep = Nghỉ phép, cong_tac = Công tác
 
 === #1. Vào 06:55 đạt, ra 17:00 (T1) ===
   [02/11 06:55:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Xin chào Nguyễn Văn An. Đã ghi giờ vào 06:55"
@@ -786,13 +845,12 @@ Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_
 === #5. Vào 05:30 (sớm hơn cửa sổ cho vào sớm), ra 17:00 (T6) ===
   [02/11 05:30:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | khong_ghi    | VÀNG: "Chưa đến giờ vào ca (từ 06:00)"
                 ↳ bảng công CN001 02/11: chưa có bản ghi
-  [02/11 17:00:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Xin chào Nguyễn Văn An. Đã ghi giờ vào 17:00"
-                ↳ bảng công CN001 02/11: phiên [17:00–– mo] · muộn 600 · về sớm 0 · làm 0 · ra ngoài 0
-  [02/11 21:00:01] TÁC VỤ NỀN đánh dấu thiếu giờ ra → 1 phiên
-  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: THIẾU GIỜ RA (thieu_gio_ra), ngày công 0, công quy đổi 0.0
-      vào 17:00 | ra – | muộn 600 | về sớm 0 | làm 0 phút (0:00) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: CÓ
-      phiên: 17:00–? (thieu_gio_ra, vào tu_dong)
-  ! GHI CHÚ: 05:30 bị từ chối (chưa đến giờ vào) là đúng, nhưng lượt lúc 17:00 (người đó ra về) lại được ghi là VÀO (17:00 vẫn trong cửa sổ vào) → phiên mới không bao giờ đóng → 'Thiếu giờ ra', ngày công 0, phải chờ cán bộ xử lý.
+  [02/11 17:00:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | khong_ghi    | VÀNG: "Nguyễn Văn An: sắp hết ca, chưa ghi giờ vào. Mời gặp cán bộ"
+                ↳ bảng công CN001 02/11: chưa có bản ghi
+  [02/11 21:00:01] TÁC VỤ NỀN đánh dấu thiếu giờ ra → 0 phiên
+  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: CHƯA VÀO (chua_vao), ngày công 0, công quy đổi 0.0
+      vào – | ra – | muộn 0 | về sớm 0 | làm 0 phút (0:00) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: không
+  (không có gì bất thường)
 
 === #6. Vào 06:10 (trong cửa sổ cho vào sớm), ra 17:00 ===
   [02/11 06:10:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Xin chào Nguyễn Văn An. Đã ghi giờ vào 06:10"
@@ -988,7 +1046,7 @@ Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_
   [02/11 10:00] CHO NGHỈ VIỆC CN001 → status=nghi_viec, ngày nghỉ việc 02/11, đã xoá 3 mẫu khuôn mặt
                 ↳ bảng công CN001 02/11: phiên [07:00–10:00 dong] · muộn 0 · về sớm 420 · làm 180 · ra ngoài 0
   [02/11 17:00:00]          CN001 | bảo hộ DAT                        | mặt → KHONG_NHAN_RA  | hướng –   | khong_ghi    | VÀNG: "Chưa nhận diện được, mời nhìn thẳng camera"
-  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: VỀ SỚM (ve_som), ngày công 1, công quy đổi 0.33
+  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: VỀ SỚM (ve_som), ngày công 0, công quy đổi 0.33
       vào 07:00 | ra 10:00 | muộn 0 | về sớm 420 | làm 180 phút (3:00) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: không | sửa tay
       phiên: 07:00–10:00 (dong, vào tu_dong, ra thu_cong)
   → BẢNG CÔNG CN001 ngày 03/11 (Thứ Ba), xem lúc 03/11 23:59: không có dòng nào (không hiện trong bảng công ngày)
@@ -1045,13 +1103,13 @@ Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_
                 ↳ bảng công CN001 02/11: phiên [07:00–16:30 dong] · muộn 0 · về sớm 30 · làm 510 · ra ngoài 0
   [02/11 16:35:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | bo_qua_trung | XANH: "Nguyễn Văn An: đã ghi giờ ra 16:30, không ghi lặp"
                 ↳ bảng công CN001 02/11: phiên [07:00–16:30 dong] · muộn 0 · về sớm 30 · làm 510 · ra ngoài 0
-  [02/11 16:40:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Chào mừng trở lại Nguyễn Văn An. Đã ghi giờ vào 16:40"
-                ↳ bảng công CN001 02/11: phiên [07:00–16:30 dong, 16:40–– mo] · muộn 0 · về sớm 0 · làm 510 · ra ngoài 10
-  [02/11 21:01:00] TÁC VỤ NỀN đánh dấu thiếu giờ ra → 1 phiên
-  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: THIẾU GIỜ RA (thieu_gio_ra), ngày công 0, công quy đổi 0.94
-      vào 07:00 | ra – | muộn 0 | về sớm 0 | làm 510 phút (8:30) | ra ngoài 10 phút (1 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: CÓ | sửa tay
-      phiên: 07:00–16:30 (dong, vào tu_dong, ra thu_cong); 16:40–? (thieu_gio_ra, vào tu_dong)
-  ! GHI CHÚ: Giờ ra chấm tay 16:30 được giữ (không bị xoá như trước), nhưng lượt đi ngang camera lúc 16:40 (đủ 10 phút, còn trong cửa sổ vào) mở 1 phiên mới → ngày thành 'Thiếu giờ ra', ngày công 0 cho tới khi cán bộ huỷ phiên đó.
+  [02/11 16:40:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | khong_ghi    | VÀNG: "Nguyễn Văn An: đã ghi giờ ra 16:30, sắp hết ca nên không ghi giờ vào nữa"
+                ↳ bảng công CN001 02/11: phiên [07:00–16:30 dong] · muộn 0 · về sớm 30 · làm 510 · ra ngoài 0
+  [02/11 21:01:00] TÁC VỤ NỀN đánh dấu thiếu giờ ra → 0 phiên
+  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: VỀ SỚM (ve_som), ngày công 1, công quy đổi 0.94
+      vào 07:00 | ra 16:30 | muộn 0 | về sớm 30 | làm 510 phút (8:30) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: không | sửa tay
+      phiên: 07:00–16:30 (dong, vào tu_dong, ra thu_cong)
+  (không có gì bất thường)
 
 === #26. Ra 17:00 rồi 17:01 quay lại đứng trước camera ===
   [02/11 07:00:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Xin chào Nguyễn Văn An. Đã ghi giờ vào 07:00"
@@ -1114,11 +1172,11 @@ Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_
     lượt theo giờ (xanh, đỏ, vàng): {6: (0, 1, 0), 7: (2, 0, 2), 9: (1, 0, 0)}
   → VIỆC CẦN XỬ LÝ (lúc 04/11 10:00): CN001 2026-11-03 Phiên vào 07:00 chưa có giờ ra; CN002 2026-11-02 Đi muộn 20 phút, chưa có phép
   → BẢNG CÔNG THÁNG 11/2026 (xem 04/11 10:00):
-    CN001: ngày công 2 | tổng phút 660 | muộn không phép 0 | vắng 0 | thiếu giờ ra 1 | công quy đổi 1.22 | ngày 1–5: 1:nghi_tuan 2:du_cong 3:thieu_gio_ra 4:ve_som 5:chua_den
+    CN001: ngày công 1 | tổng phút 660 | muộn không phép 0 | vắng 0 | thiếu giờ ra 1 | công quy đổi 1.22 | ngày 1–5: 1:nghi_tuan 2:du_cong 3:thieu_gio_ra 4:ve_som 5:chua_den
     CN002: ngày công 2 | tổng phút 1060 | muộn không phép 2 | vắng 0 | thiếu giờ ra 0 | công quy đổi 1.96 | ngày 1–5: 1:nghi_tuan 2:di_muon 3:du_cong 4:dang_lam 5:chua_den
     CN003: ngày công 0 | tổng phút 0 | muộn không phép 0 | vắng 1 | thiếu giờ ra 0 | công quy đổi 0.0 | ngày 1–5: 1:ngoai_thoi_gian_lam_viec 2:ngoai_thoi_gian_lam_viec 3:vang 4:chua_vao 5:chua_den
   → EXCEL sheet 'Bang cong': 47 cột = Mã, Họ tên, Tổ đội, 1..30, Số ngày công, Tổng giờ làm, Số lần đi muộn, Muộn không phép, Muộn có phép, Về sớm không phép, Về sớm có phép, Ngày nghỉ phép, Ngày vắng, Ngày thiếu giờ ra, Giờ ra ngoài, Giờ công tác, Giờ phép tính công, Công quy đổi
-    CN001: ngày 1–4 = [None, '9:00', '0:00', '2:00'] | tổng = [2, '11:00', 0, 0, 0, 1, 0, 0, 0, 1, '0:00', '0:00', '0:00', 1.22]
+    CN001: ngày 1–4 = [None, '9:00', '0:00', '2:00'] | tổng = [1, '11:00', 0, 0, 0, 1, 0, 0, 0, 1, '0:00', '0:00', '0:00', 1.22]
     CN002: ngày 1–4 = [None, '8:40', '9:00', '0:00'] | tổng = [2, '17:40', 2, 2, 0, 0, 0, 0, 0, 0, '0:00', '0:00', '0:00', 1.96]
     CN003: ngày 1–4 = [None, None, None, None] | tổng = [0, '0:00', 0, 0, 0, 0, 0, 0, 1, 0, '0:00', '0:00', '0:00', 0]
   → EXCEL sheet 'Chi tiet': cột ['Ngày', 'Mã', 'Họ tên', 'Tổ đội', 'Giờ vào', 'Giờ ra', 'Đi muộn (phút)', 'Về sớm (phút)', 'Số giờ làm', 'Trạng thái', 'Số phiên', 'Ra ngoài (phút)', 'Công tác (phút)', 'Phép tính công (phút)', 'Công quy đổi', 'Ghi chú']
@@ -1152,10 +1210,10 @@ Trạng thái ngày: dang_lam = Đang làm, thieu_gio_ra = Thiếu giờ ra, du_
                 ↳ bảng công CN001 02/11: phiên [07:00–– mo] · muộn 0 · về sớm 0 · làm 0 · ra ngoài 0
   [02/11 07:11:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng ra  | ghi_ra       | XANH: "Tạm biệt Nguyễn Văn An. Đã ghi giờ ra 07:11" + "Về sớm chưa có phép, vui lòng báo tổ trưởng"
                 ↳ bảng công CN001 02/11: phiên [07:00–07:11 dong] · muộn 0 · về sớm 589 · làm 11 · ra ngoài 0
-  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: VỀ SỚM (ve_som), ngày công 1, công quy đổi 0.02
+  → BẢNG CÔNG CN001 ngày 02/11 (Thứ Hai), xem lúc 02/11 23:59: VỀ SỚM (ve_som), ngày công 0, công quy đổi 0.02
       vào 07:00 | ra 07:11 | muộn 0 | về sớm 589 | làm 11 phút (0:11) | ra ngoài 0 phút (0 lần) | công tác 0 | phép tính công 0 | thiếu giờ ra: không
       phiên: 07:00–07:11 (dong, vào tu_dong, ra tu_dong)
-  ! GHI CHÚ: Quét lại lúc 07:11 (đã quá 10 phút) là RA (đúng quy tắc). Ngày đó 'Về sớm' vẫn được tính ngày công = 1 dù chỉ làm 11 phút (Q10); công quy đổi 0.02 phản ánh đúng hơn. Có trong Việc cần xử lý sau khi hết ca.
+  (không có gì bất thường)
 
 === #31. (v2) Ra 17:00, quét lại 17:01 và 17:20 (T13) ===
   [02/11 07:00:00]          CN001 | bảo hộ DAT                        | mặt → CN001          | hướng vao | ghi_vao      | XANH: "Xin chào Nguyễn Văn An. Đã ghi giờ vào 07:00"

@@ -3,8 +3,8 @@
   CHO / CHO_ROI_DI: lay khung moi nhat, tim mat tren khung thu nho (idle_long_side), toi da idle_max_fps lan/giay,
                     dua "co mat trong vung khong" vao may trang thai (state.py).
   KIEM_TRA:         chay 1 luot roi goi on_result(ket_qua). ket_qua["bat_dau_luc"] = luc bat dau luot (gio UTC): thoi diem
-                    ghi cong cua luot. on_result tra ve True neu luot nay da ghi cong (de may trang thai biet co cho nguoi
-                    roi di khong).
+                    ghi cong cua luot. on_result tra ve True neu luot nay da xong viec: da ghi cong, hoac bi tu choi vi gio
+                    (de may trang thai biet co cho nguoi roi di khong).
 Hai che do (gate.che_do, DE_TAI_DO_AN.md muc 6.1), cung may trang thai (state.py), chi khac tham so va loai luot:
   khuon_mat_bao_ho (cu)  GateRound (YOLO + YuNet + SFace), run_round trong checkpoint.timeout_s giay; gate.trigger_frames,
                          gate.cooldown_seconds

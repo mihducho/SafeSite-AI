@@ -144,7 +144,7 @@ export default function AttendancePage() {
                         <td className="nowrap">{r.ve_som_phut > 0 && r.gio_ra ? `${r.ve_som_phut} phút` : ''}</td>
                         <td className="nowrap">{r.so_phut_lam ? gioPhutChu(r.so_phut_lam) : ''}</td>
                         <td className="nowrap">{r.so_lan_ra_ngoai > 0 ? `${r.so_lan_ra_ngoai} lần · ${r.phut_ra_ngoai} phút` : ''}</td>
-                        <td className="right num">{hasSegs ? soVN(r.cong_quy_doi) : ''}</td>
+                        <td className="right num">{hasSegs || r.trang_thai_ngay === 'cong_tac' ? soVN(r.cong_quy_doi) : ''}</td>
                         <td><DayStatus r={r} /></td>
                         <td className="shrink">
                           <RowMenu items={[

@@ -33,6 +33,7 @@ export const MAT = {
 /** Lý do không ghi công của lượt (ly_do_ghi). Mã khác: không hiện thêm gì. */
 export const LY_DO_GHI = {
   ngoai_gio_vao: 'Ngoài giờ vào ca',
+  sap_het_ca: 'Sắp hết ca, không ghi giờ vào',
   chua_xac_thuc: 'Chưa xác thực được khuôn mặt, chờ thử lại',
   gia_mao: 'Nghi giả mạo khuôn mặt',
   khong_du_dieu_kien: 'Hồ sơ an toàn chưa đủ',
@@ -80,6 +81,7 @@ export const TRANG_THAI_NGAY = {
   vang: ['Vắng', 'bad', 'vang'],
   nghi_tuan: ['Nghỉ tuần', 'neutral', 'nghi'],
   nghi_phep: ['Nghỉ phép', 'info', 'nghiphep'],
+  cong_tac: ['Công tác', 'ok', 'congtac'],   // DA7: đi công tác có phép, không qua cổng
   chua_den: ['Chưa đến', 'neutral', 'trong'],
   ngoai_thoi_gian_lam_viec: ['Ngoài thời gian làm việc', 'neutral', 'ngoai'],
 }
@@ -129,7 +131,9 @@ export const VIEC = {
   di_muon_khong_phep: ['Đi muộn chưa có phép', 'warn'],
   ve_som_khong_phep: ['Về sớm chưa có phép', 'warn'],
   vang_khong_phep: ['Vắng chưa có phép', 'bad'],
-  co_mat_chua_cham_cong: ['Có mặt nhưng chưa chấm công', 'info'],   // DA5: lời nhắc từ camera phòng lab, KHÔNG phải vi phạm
+  // lời nhắc, KHÔNG phải vi phạm: camera phòng lab thấy (DA5), hoặc quét ở cổng lúc cuối ca / sau giờ làm (DA7)
+  co_mat_chua_cham_cong: ['Có mặt nhưng chưa chấm công', 'info'],
+  nghi_phep_van_di_lam: ['Có phép nghỉ nhưng vẫn đi làm', 'warn'],   // DA7
   phep_cho_duyet: ['Phép chờ duyệt', 'info'],
   // DA3: hồ sơ an toàn (backend chỉ trả mục người xem xử lý được; mục sức khoẻ chỉ người xem được sức khoẻ)
   chung_chi_het_han: ['Chứng chỉ hết hạn', 'bad'],

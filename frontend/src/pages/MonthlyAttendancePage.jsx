@@ -14,8 +14,14 @@ import { Q, useQuyen } from '../lib/quyen.js'
 // Màu ô ngày theo TRẠNG THÁI BACKEND (chú thích ngay trên bảng). Giao diện không tự tính "Vắng".
 const LEGEND = [
   ['du', 'Đủ công'], ['muon', 'Đi muộn / về sớm'], ['phep', 'Có phép'], ['thieu', 'Thiếu giờ ra'], ['vang', 'Vắng'],
-  ['nghi', 'Nghỉ tuần'], ['nghiphep', 'Nghỉ phép'], ['dang', 'Đang làm'], ['sua', 'Can thiệp thủ công'],
+  ['nghi', 'Nghỉ tuần'], ['nghiphep', 'Nghỉ phép'], ['congtac', 'Công tác'], ['dang', 'Đang làm'], ['sua', 'Can thiệp thủ công'],
 ]
+const CHU_O = { nghi_phep: 'P', cong_tac: 'CT' }   // ngày không có giờ làm nhưng cần ghi chữ
+
+/** Chú thích cột Ngày công (DA7), nguong = phần ca tối thiểu, lấy từ máy chủ */
+const quyTacNgayCong = (nguong) => (nguong > 0
+  ? `Một ngày được tính 1 ngày công khi giờ làm, giờ công tác và phép tính công cộng lại từ ${soVN(nguong * 100, 1).replace(/,0$/, '')}% giờ chuẩn của ca; ít hơn thì tính 0`
+  : 'Số ngày được tính công')
 
 function doiThang(ym, n) {
   const [y, m] = ym.split('-').map(Number)
@@ -38,13 +44,14 @@ function DayCell({ code, c, iso, daXacNhanVang }) {
     c?.ve_som_phut > 0 && c?.gio_ra ? `Về sớm ${c.ve_som_phut} phút${c.som_co_phep ? ' (có phép)' : ''}` : '',
     c?.phut_ra_ngoai > 0 ? `Ra ngoài ${c.phut_ra_ngoai} phút` : '',
     c?.phut_cong_tac > 0 ? `Công tác ${c.phut_cong_tac} phút` : '',
+    code === 'cong_tac' && c && !c.ngay_cong ? 'Hết ca mới tính công' : '',
     c?.phut_phep_tinh_cong > 0 ? `Phép tính công ${c.phut_phep_tinh_cong} phút` : '',
     ...(c?.phep ?? []).map((p) => `Phép: ${p.mo_ta}`),
     c?.co_sua_tay ? `Có can thiệp thủ công${soHuy ? ` (đã huỷ ${soHuy} phiên)` : ''}, xem Nhật ký sửa` : '',
   ].filter(Boolean).join('\n')
   return (
     <span className={`mcell ${kind}${c?.co_sua_tay ? ' sua' : ''}`} title={tip}>
-      {hours || (code === 'nghi_phep' ? 'P' : '')}
+      {hours || (CHU_O[code] ?? '')}
     </span>
   )
 }
@@ -130,7 +137,7 @@ export default function MonthlyAttendancePage() {
                           </th>
                         )
                       })}
-                      <th className="mstick-r r6" title="Số ngày được tính công">Ngày công</th>
+                      <th className="mstick-r r6" title={quyTacNgayCong(cfg.nguongNgayCong)}>Ngày công</th>
                       <th className="mstick-r r5" title="Tổng giờ làm (giờ:phút)">Tổng giờ</th>
                       <th className="mstick-r r4" title="(Phút làm + phút công tác + phút phép tính công) / phút chuẩn của ca">Công quy đổi</th>
                       <th className="mstick-r r3">Vắng</th>
@@ -171,7 +178,7 @@ export default function MonthlyAttendancePage() {
                 </table>
               </div>
             )}
-        <div className="sg-card__foot"><span>Mỗi ô ghi số giờ làm (P: nghỉ phép; chấm đen ở góc: có can thiệp thủ công, tức là thêm, sửa hoặc huỷ phiên). Rê chuột lên ô để xem các phiên và phép; bấm vào ô để mở ngày công đó.</span></div>
+        <div className="sg-card__foot"><span>Mỗi ô ghi số giờ làm (P: nghỉ phép; CT: công tác; chấm đen ở góc: có can thiệp thủ công, tức là thêm, sửa hoặc huỷ phiên). Rê chuột lên ô để xem các phiên và phép; bấm vào ô để mở ngày công đó. {cfg.nguongNgayCong > 0 && `${quyTacNgayCong(cfg.nguongNgayCong)}. Công quy đổi vẫn tính theo số phút thực tế.`}</span></div>
       </Card>
     </div>
   )

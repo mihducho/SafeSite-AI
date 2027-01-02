@@ -151,8 +151,9 @@ class PpeCheck(Base):
     duration_ms: Mapped[float | None] = mapped_column(Float)
     direction: Mapped[str | None] = mapped_column(String(5))  # vao / ra / None
     action: Mapped[str] = mapped_column(String(20))  # ghi_vao / ghi_ra / khong_ghi / bo_qua_trung
-    action_reason: Mapped[str | None] = mapped_column(String(30))  # vd ngoai_gio_vao, chua_xac_thuc, gia_mao, khong_du_dieu_kien
-    image_path: Mapped[str | None] = mapped_column(String(255))  # tinh tu paths.check_images
+    action_reason: Mapped[str | None] = mapped_column(String(30))  # vd ngoai_gio_vao, sap_het_ca (DA7), chua_xac_thuc, gia_mao,
+                                                                   # khong_du_dieu_kien
+    image_path: Mapped[str | None] = mapped_column(String(255))  # tinh tu paths.check_images; rong = khong luu anh
     review_status: Mapped[str | None] = mapped_column(String(20))  # F3/F4: dung / bao_nham
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
 

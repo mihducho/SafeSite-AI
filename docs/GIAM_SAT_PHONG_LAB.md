@@ -677,4 +677,4 @@ Chủ dự án tự thử trên ứng dụng web, với camera Imou và Zalo th�
 
 ## Chưa làm
 
-Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); trang cấu hình camera (việc 24, làm ngay sau DA6); `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).
+Thử thêm với người lạ khác (việc 22 trong `VIEC_TREO.md`); trang cấu hình camera (việc 24, làm sau DA7 và sau một ngày dùng thử cả web); `scripts/danh_gia_giam_sat.py` để chấm bằng video có đáp án (cần cho DA8). Tốc độ khi có người xem trang Giám sát trên cùng máy vẫn chưa kết luận, đã quyết định không đo lại (việc 12 trong `VIEC_TREO.md`).

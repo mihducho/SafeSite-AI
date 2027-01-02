@@ -108,7 +108,7 @@ gate:
   idle_max_fps: 10            # CHO: toi da bay nhieu lan tim mat moi giay
   trigger_frames: 3           # so khung lien tiep co mat trong vung de bat dau 1 luot
   cooldown_seconds: 4         # CHO_ROI_DI: toi thieu bay nhieu giay truoc luot moi
-  empty_seconds: 1.0          # ... va vung phai trong lien tuc bay nhieu giay (neu luot truoc da ghi cong)
+  empty_seconds: 1.0          # ... va vung phai trong lien tuc bay nhieu giay (neu luot truoc da ghi cong, hoac bi tu choi vi gio)
   result_display_seconds: 4   # run_gate.py: hien ket qua tren cua so bao lau
   # Ung dung web (F2): cong mac dinh khi tao bang seed_demo.py. Nguon hinh luu trong bang gates; GATE_SOURCE trong .env ghi de
   source: "0"                 # so webcam, URL camera dien thoai, hoac file video (lap lai theo camera.loop_video)
@@ -127,6 +127,8 @@ attendance:
   nguong_can_giai_trinh_phut: 15  # di muon / ve som KHONG phep hon 15 phut -> vao danh sach "Viec can xu ly"
   phep_toi_da_truoc_ngay: 30  # tao phep cho ngay trong tuong lai toi da 30 ngay
   vang_xet_toi_da_ngay: 31    # ngay vang chua co phep vao "Viec can xu ly" neu trong 31 ngay gan nhat (den hom qua); 0 = tat
+  khong_vao_cuoi_ca_phut: 30  # DA7: 30 phut cuoi ca cong khong tu ghi gio VAO, chi nhac o "Viec can xu ly"; 0 = tat
+  nguong_ngay_cong: 0.5       # DA7: phut lam + cong tac + phep tinh cong tu 0.5 ca tro len moi la 1 ngay cong; 0 = lam bao nhieu cung tinh
   default_shift:              # ca mac dinh tao boi seed_demo.py (bang shifts); sua o trang Cau hinh ca
     name: Ca hành chính
     start: "07:00"
@@ -134,7 +136,7 @@ attendance:
     break_start: "11:30"      # nghi trua 11:30-12:30: tru phan giao voi cac phien lam viec
     break_minutes: 60
     grace_minutes: 5          # vao sau 07:05:00 (tinh ca giay) -> muon, so phut muon tinh tu 07:00, lam tron len
-    early_checkin_minutes: 60 # chi ghi VAO trong [bat dau - 60 phut, ket thuc]; ngoai khung -> khong ghi
+    early_checkin_minutes: 60 # chi ghi VAO tu (bat dau - 60 phut) den truoc khong_vao_cuoi_ca_phut cuoi ca; ngoai khung -> khong ghi
     phut_chong_trung: 10      # 2 lan ghi cong (vao / ra) cua 1 nguoi cach nhau duoi 10 phut -> bo_qua_trung
 
 # ===== Giai doan do an (DE_TAI_DO_AN.md muc 8). Thieu khoi nao thi src/config.py dung gia tri mac dinh giu hanh vi cu.

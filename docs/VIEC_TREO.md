@@ -340,15 +340,21 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   31/12: 9 vi phạm thiếu đồ trong 7 phút). Không sửa phần giám sát; DA6 gộp thông báo và cho xác minh nhiều vi phạm một lần.
 - Test: `tests/test_su_kien_nguoi.py`, `tests/test_co_mat_chua_cham_cong.py`, `tests/test_vung_dau_giam_sat.py`, `frontend/tests/giam_sat.spec.js`.
 
-### 23. Cổng: ngoài giờ cho vào, người ngồi trước webcam sinh một lượt kèm ảnh khoảng mỗi 4 giây (30/12/2026)
+### 23. Cổng: ngoài giờ cho vào, người ngồi trước webcam sinh một lượt kèm ảnh khoảng mỗi 4 giây: **đã sửa ở DA7 bước 1 (02/01/2027); còn treo việc tự xoá ảnh lượt**
 
 - **Thấy ngày 30/12/2026:** CN008 ngồi trước webcam cổng từ 23:20 đến 23:40. CSDL có 291 lượt trong 20 phút đó, lý do `ngoai_gio_vao`, lượt nào cũng có ảnh
   (47 MB). Không lượt nào ghi công.
-- **Ảnh lượt cổng (`data/anh_luot/`) chưa tự xoá theo hạn.** Việc xoá theo `giam_sat.luu_anh_ngay` chỉ áp dụng cho `data/giam_sat/`.
-- **Khi nào làm:** cùng phần sửa chấm công, trước DA7. Bây giờ chỉ ghi lại, chưa sửa gì.
+- **Đã sửa ở DA7 bước 1:**
+  - lượt bị từ chối vì giờ (`ngoai_gio_vao`, `sap_het_ca`): cổng chờ người đó rời khỏi vùng rồi mới kiểm tra lượt mới, nên ngồi yên trước camera thì
+    không sinh thêm lượt;
+  - cùng người, cùng lý do, trong 10 phút đã có lượt kèm ảnh: vẫn ghi dòng lượt, nhưng không lưu ảnh.
+- **Quy tắc:** `docs/LOGIC_CHAM_CONG.md` mục 3.6. Test: `CongKhongLuuAnhTest` trong `tests/test_da7_buoc1.py`. Chưa thử với webcam thật.
+- **Còn treo: ảnh lượt cổng (`data/anh_luot/`) chưa tự xoá theo hạn.** Việc xoá theo `giam_sat.luu_anh_ngay` chỉ áp dụng cho `data/giam_sat/`. Bước 1
+  không xoá ảnh cũ nào. Cần chốt giữ ảnh bao nhiêu ngày rồi mới làm.
 
-### 24. Trang cấu hình camera, làm ngay sau DA6 (02/01/2027)
+### 24. Trang cấu hình camera, làm sau DA7 và sau một ngày dùng thử cả web (đổi thứ tự ngày 02/01/2027)
 
+- **Thứ tự đã chốt:** xong DA7 → chủ dự án dùng thử cả web một ngày → họp sắp xếp lại giao diện, làm trang cấu hình camera cùng lúc → DA8.
 - **Hiện nay:** cổng có trang Cấu hình cổng, camera giám sát chưa có trang nào. Nguồn hình đặt ở `GIAM_SAT_SOURCE` trong `.env`, vùng và tham số ở
   `configs/settings.yaml`; đổi xong phải khởi động lại ứng dụng.
 - **Hướng làm:** một trang chung cho cả hai camera: nguồn hình, xoay, vùng; giám sát có thêm đồ bắt buộc và bật, tắt. Bảng `camera_giam_sat` đã có

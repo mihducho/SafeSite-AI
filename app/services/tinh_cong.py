@@ -7,8 +7,12 @@ thoi diem hien tai. Dau ra: TongHopNgay. Moi thoi diem co mui gio; so sanh chinh
   - Phut lam: tong phan giao cua cac phien DA DONG voi gio ca, tru phan giao voi gio nghi, lam tron XUONG.
   - Ra ngoai: khoang trong giua 2 phien lien tiep, trong gio ca, khong tinh gio nghi. Phan nam trong phep
     ra_ngoai_cong_viec khong tinh ra ngoai; phep co tinh_cong thi cong phan do vao phut cong tac.
+  - Cong tac o dau ca (truoc gio vao dau tien) va cuoi ca (sau gio ra cuoi cung) cung tinh vao phut cong tac (DA7).
+    Hai phep chong nhau (du lieu cu): phan giao chi tinh 1 lan.
   - Phep di muon / ve som CO tinh_cong: phan vang dau ca (truoc gio duoc phep den) / cuoi ca (tu gio duoc phep ve)
     cong vao phut phep tinh cong. Cong quy doi = (phut lam + cong tac + phep tinh cong) / phut chuan.
+  - Ngay cong (0 / 1, DA7): trang thai thuoc CO_CONG va phut lam + cong tac + phep tinh cong >= nguong_ngay_cong x phut
+    chuan (so bang phut, khong dung cong quy doi da lam tron). Nguong 0 = lam bao nhieu cung tinh.
   - Trang thai ngay (1 ham duy nhat cho bang cong ngay, thang, Excel, API): xem trang_thai_ngay().
 """
 import math
@@ -29,12 +33,15 @@ TT_DU_CONG, TT_DI_MUON, TT_VE_SOM, TT_DI_MUON_VE_SOM = "du_cong", "di_muon", "ve
 TT_DI_MUON_CO_PHEP, TT_VE_SOM_CO_PHEP = "di_muon_co_phep", "ve_som_co_phep"
 TT_CHUA_VAO, TT_VANG, TT_NGHI_TUAN, TT_CHUA_DEN = "chua_vao", "vang", "nghi_tuan", "chua_den"
 TT_NGOAI_THOI_GIAN, TT_NGHI_PHEP = "ngoai_thoi_gian_lam_viec", "nghi_phep"
-CO_CONG = frozenset({TT_DU_CONG, TT_DI_MUON, TT_VE_SOM, TT_DI_MUON_VE_SOM, TT_DI_MUON_CO_PHEP, TT_VE_SOM_CO_PHEP})
+TT_CONG_TAC = "cong_tac"  # DA7: khong qua cong, phep ra ngoai cong viec (tinh cong) du nguong ngay cong
+CO_CONG = frozenset({TT_DU_CONG, TT_DI_MUON, TT_VE_SOM, TT_DI_MUON_VE_SOM, TT_DI_MUON_CO_PHEP, TT_VE_SOM_CO_PHEP,
+                     TT_CONG_TAC})
 TEN_TRANG_THAI = {
     TT_DANG_LAM: "Đang làm", TT_THIEU_GIO_RA: "Thiếu giờ ra", TT_DU_CONG: "Đủ công", TT_DI_MUON: "Đi muộn",
     TT_VE_SOM: "Về sớm", TT_DI_MUON_VE_SOM: "Đi muộn, về sớm", TT_DI_MUON_CO_PHEP: "Đi muộn có phép",
     TT_VE_SOM_CO_PHEP: "Về sớm có phép", TT_CHUA_VAO: "Chưa vào", TT_VANG: "Vắng", TT_NGHI_TUAN: "Nghỉ tuần",
     TT_CHUA_DEN: "Chưa đến", TT_NGOAI_THOI_GIAN: "Ngoài thời gian làm việc", TT_NGHI_PHEP: "Nghỉ phép",
+    TT_CONG_TAC: "Công tác",
 }
 THU = {"thu_hai": 0, "thu_ba": 1, "thu_tu": 2, "thu_nam": 3, "thu_sau": 4, "thu_bay": 5, "chu_nhat": 6}
 
@@ -145,17 +152,50 @@ def _do_dai(ds: list[tuple]) -> timedelta:
     return sum((b - a for a, b in ds), timedelta(0))
 
 
+def _hop(ds: list[tuple]) -> list[tuple]:
+    """Gop cac khoang chong nhau hoac cham nhau, de phan giao khong bi tinh 2 lan."""
+    out = []
+    for a, b in sorted(ds):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _trong_ca(tu: datetime, den: datetime, ca: GioCa) -> list[tuple]:
+    """Cac phan cua [tu, den] nam trong gio ca va ngoai gio nghi."""
+    return _tru(_giao([(tu, den)], [(ca.bat_dau, ca.ket_thuc)]), [(ca.nghi_tu, ca.nghi_den)])
+
+
 def thoi_gian_lam(tu: datetime, den: datetime, ca: GioCa) -> timedelta:
-    """Phan cua [tu, den] nam trong gio ca va ngoai gio nghi."""
-    return _do_dai(_tru(_giao([(tu, den)], [(ca.bat_dau, ca.ket_thuc)]), [(ca.nghi_tu, ca.nghi_den)]))
+    """Do dai phan cua [tu, den] nam trong gio ca va ngoai gio nghi."""
+    return _do_dai(_trong_ca(tu, den, ca))
+
+
+def _khoang_cong_tac(phep, chi_tinh_cong: bool) -> list[tuple]:
+    """Khoang gio cua cac phep ra ngoai cong viec (chi_tinh_cong: chi phep co tinh cong), da gop phan chong nhau."""
+    return _hop([(p.tu, p.den) for p in phep if p.loai == RA_NGOAI_CONG_VIEC and p.tu and p.den
+                 and (p.tinh_cong or not chi_tinh_cong)])
+
+
+def phut_cong_tac_trong_ca(phep, ca: GioCa) -> int:
+    """So phut cong tac co tinh cong nam trong gio ca, tru gio nghi (dung cho ngay khong co phien nao)."""
+    return phut_xuong(sum((thoi_gian_lam(a, b, ca) for a, b in _khoang_cong_tac(phep, True)), timedelta(0)))
+
+
+def du_ngay_cong(phut: int, ca: GioCa, nguong: float) -> bool:
+    """phut >= nguong x phut chuan cua ca. Phan cong 1e-6: phep nhan so thuc co the lon hon so dung mot chut."""
+    return phut + 1e-6 >= nguong * ca.phut_chuan
 
 
 # --- tong hop 1 ngay ---
 def tong_hop(ngay: date, ca: GioCa, phien: list[Phien], phep: list[PhepNgay] = (), *, now: datetime,
              ngay_vao_lam: date | None = None, ngay_nghi_viec: date | None = None, nghi_tuan=frozenset({6}),
-             dung_sai_phut: int = 15, nguong_phut: int = 15, da_xac_nhan_khong_phep: bool = False) -> TongHopNgay:
+             dung_sai_phut: int = 15, nguong_phut: int = 15, da_xac_nhan_khong_phep: bool = False,
+             nguong_ngay_cong: float = 0) -> TongHopNgay:
     """Tinh cong 1 ngay. phien: moi phien cua ngay (ke ca phien huy, de biet co sua tay). nghi_tuan: cac thu trong tuan
-    (0 = thu Hai ... 6 = Chu nhat) la ngay nghi hang tuan."""
+    (0 = thu Hai ... 6 = Chu nhat) la ngay nghi hang tuan. nguong_ngay_cong: phan ca toi thieu de ngay la ngay cong."""
     r = TongHopNgay()
     r.co_sua_tay = any(p.nguon_vao == THU_CONG or p.nguon_ra == THU_CONG or p.trang_thai == HUY for p in phien)
     ps = sorted((p for p in phien if p.trang_thai != HUY), key=lambda p: p.vao)
@@ -172,43 +212,63 @@ def tong_hop(ngay: date, ca: GioCa, phien: list[Phien], phep: list[PhepNgay] = (
         lam = sum((thoi_gian_lam(p.vao, p.ra, ca) for p in ps if p.trang_thai == DONG and p.ra), timedelta(0))
         r.worked_minutes = phut_xuong(lam)
         # ra ngoai / cong tac: khoang trong giua 2 phien lien tiep (phien truoc phai co gio ra)
-        cong_tac = [(p.tu, p.den) for p in phep if p.loai == RA_NGOAI_CONG_VIEC and p.tinh_cong and p.tu and p.den]
-        co_phep = [(p.tu, p.den) for p in phep if p.loai == RA_NGOAI_CONG_VIEC and p.tu and p.den]
+        cong_tac, co_phep = _khoang_cong_tac(phep, True), _khoang_cong_tac(phep, False)
         ra_ngoai, phut_ct = timedelta(0), timedelta(0)
         for a, b in zip(ps, ps[1:]):
             if a.ra is None or b.vao <= a.ra:
                 continue
-            trong_ca = _tru(_giao([(a.ra, b.vao)], [(ca.bat_dau, ca.ket_thuc)]), [(ca.nghi_tu, ca.nghi_den)])
+            trong_ca = _trong_ca(a.ra, b.vao, ca)
             phut_ct += _do_dai(_giao(trong_ca, cong_tac))
             con_lai = _do_dai(_tru(trong_ca, co_phep))
             if con_lai > timedelta(0):
                 ra_ngoai += con_lai
                 r.so_lan_ra_ngoai += 1
+        # DA7: phan vang dau ca (truoc gio vao dau tien) va cuoi ca (sau gio ra cuoi cung), tru gio nghi. Cong tac trong phan
+        # do cung la phut cong tac; dau ca chi tinh khi phien dau da dong (nhu phut lam).
+        vang_dau = _trong_ca(ca.bat_dau, first.vao, ca)
+        vang_cuoi = _trong_ca(r.check_out, ca.ket_thuc, ca) if r.check_out is not None else []
+        if first.trang_thai == DONG:
+            phut_ct += _do_dai(_giao(vang_dau, cong_tac))
+        phut_ct += _do_dai(_giao(vang_cuoi, cong_tac))
         r.phut_ra_ngoai, r.phut_cong_tac = phut_xuong(ra_ngoai), phut_xuong(phut_ct)
         r.co_ra_ngoai = r.phut_ra_ngoai > 0
-        # phep di muon / ve som (dung sai: vao toi da den + dung sai; ra som nhat tu - dung sai)
-        r.muon_co_phep = r.late_minutes > 0 and any(
-            p.loai == DI_MUON and p.den and r.check_in <= p.den + dung_sai for p in phep)
-        r.som_co_phep = r.early_leave_minutes > 0 and any(
-            p.loai == VE_SOM and p.tu and r.check_out >= p.tu - dung_sai for p in phep)
+
+        # phep di muon (dau ca -> gio duoc den), ve som (gio duoc ve -> het ca) noi voi phep ra ngoai cong viec: cung che phan vang
+        muon_som = [(ca.bat_dau, p.den) for p in phep if p.loai == DI_MUON and p.den] \
+            + [(p.tu, ca.ket_thuc) for p in phep if p.loai == VE_SOM and p.tu]
+
+        def di_cong_tac(vang: list[tuple]) -> bool:
+            """Phep ra ngoai cong viec, ke ca phep di muon / ve som noi voi no, che phan vang, con thua khong qua dung sai. Phep ra
+            ngoai phai that su nam trong phan vang: khong thi ai muon / ve som duoi dung sai cung thanh co phep."""
+            return bool(_giao(vang, co_phep)) and _do_dai(_tru(vang, co_phep + muon_som)) <= dung_sai
+
+        # co phep: phep di muon / ve som (dung sai: vao toi da den + dung sai; ra som nhat tu - dung sai), hoac di cong tac
+        r.muon_co_phep = r.late_minutes > 0 and (di_cong_tac(vang_dau) or any(
+            p.loai == DI_MUON and p.den and r.check_in <= p.den + dung_sai for p in phep))
+        r.som_co_phep = r.early_leave_minutes > 0 and (di_cong_tac(vang_cuoi) or any(
+            p.loai == VE_SOM and p.tu and r.check_out >= p.tu - dung_sai for p in phep))
         # phep di muon / ve som CO tinh cong: chi phan vang nam trong phep (dau ca -> gio duoc phep den, gio duoc phep
         # ve -> het ca), tru gio nghi; chi tinh khi phien lien ke da dong (nhu phut lam). Lam tron chung voi phut lam
-        # de vao 08:50:30 + phep den 09:00 van du 540.
+        # de vao 08:50:30 + phep den 09:00 van du 540. Tru phan da tinh la cong tac (du lieu cu co 2 phep chong nhau).
         den_phep = max((p.den for p in phep if p.loai == DI_MUON and p.tinh_cong and p.den), default=None)
         tu_phep = min((p.tu for p in phep if p.loai == VE_SOM and p.tinh_cong and p.tu), default=None)
         vang = timedelta(0)
         if den_phep is not None and first.trang_thai == DONG:
-            vang += thoi_gian_lam(ca.bat_dau, min(first.vao, den_phep), ca)
+            vang += _do_dai(_tru(_trong_ca(ca.bat_dau, min(first.vao, den_phep), ca), cong_tac))
         if tu_phep is not None and r.check_out is not None:
-            vang += thoi_gian_lam(max(r.check_out, tu_phep), ca.ket_thuc, ca)
+            vang += _do_dai(_tru(_trong_ca(max(r.check_out, tu_phep), ca.ket_thuc, ca), cong_tac))
         r.phut_phep_tinh_cong = phut_xuong(lam + vang) - r.worked_minutes
         r.thieu_gio_ra = any(p.trang_thai == THIEU_GIO_RA for p in ps)
         r.lam_ngay_nghi = ngay.weekday() in nghi_tuan
-    if ca.phut_chuan > 0:
-        r.cong_quy_doi = round((r.worked_minutes + r.phut_cong_tac + r.phut_phep_tinh_cong) / ca.phut_chuan, 2)
     r.trang_thai_ngay = trang_thai_ngay(ngay, r, phep, now=now, ca=ca, ngay_vao_lam=ngay_vao_lam,
-                                        ngay_nghi_viec=ngay_nghi_viec, nghi_tuan=nghi_tuan)
-    r.ngay_cong = 1 if r.trang_thai_ngay in CO_CONG else 0
+                                        ngay_nghi_viec=ngay_nghi_viec, nghi_tuan=nghi_tuan,
+                                        nguong_ngay_cong=nguong_ngay_cong)
+    if r.trang_thai_ngay == TT_CONG_TAC and now >= ca.ket_thuc:  # chua het ca thi chua tinh cong
+        r.phut_cong_tac = phut_cong_tac_trong_ca(phep, ca)
+    phut = r.worked_minutes + r.phut_cong_tac + r.phut_phep_tinh_cong
+    if ca.phut_chuan > 0:
+        r.cong_quy_doi = round(phut / ca.phut_chuan, 2)
+    r.ngay_cong = int(r.trang_thai_ngay in CO_CONG and (bool(ps) or phut > 0) and du_ngay_cong(phut, ca, nguong_ngay_cong))
     # can giai trinh: muon / ve som KHONG phep qua nguong. Ve som chi xet khi ca cua ngay do da ket thuc (truoc do co
     # the chi la ra an trua / ra ngoai roi vao lai).
     muon = r.late_minutes > nguong_phut and not r.muon_co_phep
@@ -219,9 +279,10 @@ def tong_hop(ngay: date, ca: GioCa, phien: list[Phien], phep: list[PhepNgay] = (
 
 
 def trang_thai_ngay(ngay: date, r: TongHopNgay, phep: list[PhepNgay], *, now: datetime, ca: GioCa,
-                    ngay_vao_lam: date | None, ngay_nghi_viec: date | None, nghi_tuan) -> str:
+                    ngay_vao_lam: date | None, ngay_nghi_viec: date | None, nghi_tuan, nguong_ngay_cong: float = 0) -> str:
     """Trang thai chinh cua 1 ngay (Q10, Q21). Ngay co phien: dang_lam > thieu_gio_ra > muon/ve som/du cong.
-    Ngay khong co phien: ngoai thoi gian lam viec > nghi tuan > nghi phep > chua den > chua vao (hom nay) > vang."""
+    Ngay khong co phien: ngoai thoi gian lam viec > nghi tuan > nghi phep > chua den > cong tac (phep ra ngoai cong viec
+    co tinh cong, phan trong gio ca du nguong_ngay_cong) > chua vao (hom nay) > vang."""
     if r.phien:
         if any(p.trang_thai == MO for p in r.phien):
             return TT_DANG_LAM
@@ -249,6 +310,9 @@ def trang_thai_ngay(ngay: date, r: TongHopNgay, phep: list[PhepNgay], *, now: da
     hom_nay = now.astimezone(ca.bat_dau.tzinfo).date()
     if ngay > hom_nay:
         return TT_CHUA_DEN
+    cong_tac = phut_cong_tac_trong_ca(phep, ca)
+    if cong_tac > 0 and du_ngay_cong(cong_tac, ca, nguong_ngay_cong):
+        return TT_CONG_TAC
     if ngay == hom_nay:
         return TT_CHUA_VAO
     return TT_VANG

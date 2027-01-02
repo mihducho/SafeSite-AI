@@ -5,7 +5,7 @@ import { Pill } from './ui.jsx'
 export default function DayStatus({ r }) {
   const [text, tone] = trangThaiNgay(r)
   const coPhep = r.muon_co_phep || r.som_co_phep || (r.phep?.length ?? 0) > 0
-  const daNoiPhep = r.trang_thai_ngay === 'nghi_phep' || r.trang_thai_ngay?.endsWith('co_phep')
+  const daNoiPhep = ['nghi_phep', 'cong_tac'].includes(r.trang_thai_ngay) || r.trang_thai_ngay?.endsWith('co_phep')
   return (
     <span className="d-inline-flex gap-1 flex-wrap">
       <Pill tone={tone}>{text}</Pill>

@@ -68,7 +68,7 @@ function tachThongBao(ev) {
     msg = msg.replace(/, không ghi lặp$/, '')
     nhan.push({ icon: History, text: 'Đã ghi trước đó, không ghi lặp' })
   }
-  if (ev.ly_do_ghi === 'ngoai_gio_vao' || ev.ly_do_ghi === 'khong_du_dieu_kien') nhan.push({ icon: X, text: 'Không ghi công' })
+  if (['ngoai_gio_vao', 'sap_het_ca', 'khong_du_dieu_kien'].includes(ev.ly_do_ghi)) nhan.push({ icon: X, text: 'Không ghi công' })
   const dai = ev.canh_bao_dieu_kien ? (ev.thong_bao_phu ?? 'Hồ sơ an toàn cần cập nhật, mời gặp cán bộ an toàn') : null
   return { chao, msg: msg.charAt(0).toUpperCase() + msg.slice(1), nhan, phu: dai ? null : ev.thong_bao_phu ?? null, dai }
 }

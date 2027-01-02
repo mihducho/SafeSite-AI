@@ -1,3 +1,41 @@
+## Kế hoạch đã duyệt 02/01/2027
+
+DA7 làm theo 5 bước dưới đây, thay cho cách chia hai phần A, B. **Chỗ nào khác phần A, phần B cũ thì theo mục này.**
+
+**Bước 1. Sửa các chỗ tính công chưa chặt** (không migration, không thêm ca, không thêm tăng ca):
+1. Không tự ghi giờ vào trong 30 phút cuối ca; lượt quét đó thành lời nhắc ở Việc cần xử lý.
+2. Ngày công chỉ tính khi làm từ nửa ca.
+3. Công tác không qua cổng: trạng thái mới "Công tác".
+4. Phép trùng giờ bị từ chối; loại việc mới "Có phép nghỉ nhưng vẫn đi làm".
+5. Cổng không lưu ảnh liên tục ngoài giờ.
+
+Quy tắc đầy đủ: các chỗ ghi "DA7" trong `docs/LOGIC_CHAM_CONG.md`. Test: `tests/test_da7_buoc1.py`.
+
+**Bước 2. Lõi (migration `0007`):**
+- Nhiều ca, phân ca, ca đêm, phút làm đêm, ngày lễ, ngày ngừng việc do mưa bão cho một tổ hoặc cả công trường.
+- Lưu lịch sử tổ và các đợt làm việc của công nhân, để đổi tổ không kéo công cũ sang tổ mới, đi làm lại không làm mất ngày vắng cũ và vẫn chấm bù được đợt trước.
+- Lưu ngày nghỉ tuần theo từng ngày công.
+- Những chỗ prompt cũ chưa nói:
+  - mọi nơi tìm công theo `ca_mac_dinh(db).id` phải tìm theo công nhân và ngày;
+  - chấm tay và phép của ca đêm phải nhận giờ sáng hôm sau;
+  - qua nửa đêm, ca đêm chưa hết thì chưa được tính vắng;
+  - "Đang có mặt" phải gồm người làm ca đêm của hôm trước.
+- Ngày lễ dương lịch tự tạo: 01/01, 30/04, 01/05, 27/07, 02/09, 24/11. Tết, Giỗ Tổ và ngày nghỉ thứ hai của Quốc khánh nhập tay. **27/07 và 24/11 là ngày mới, phải đối chiếu văn bản luật trước khi đưa vào báo cáo.**
+
+**Bước 3. API và trang web:** ca, phân ca, ngày lễ, ngừng việc; phép từ ngày đến ngày; chấm bù cả tổ một lần; cảnh báo khi hai ca cách nhau dưới 12 giờ.
+
+**Bước 4. Tăng ca (migration `0008`):** như phần B. Thêm: có tăng ca đã duyệt thì hạn "thiếu giờ ra" tính từ lúc hết tăng ca.
+
+**Bước 5. Chốt bảng công tháng, đóng DA7:**
+- Nhân sự hoặc quản trị chốt tháng đã qua, lưu bản sao số liệu. Chốt rồi không sửa công, phép của tháng đó. Chỉ quản trị mở lại, bắt buộc lý do, có nhật ký. Trước khi chốt liệt kê việc còn sót.
+- Dữ liệu demo, tài liệu, đóng DA7.
+
+**Không làm:** tính lương, đếm ngày phép năm, chế độ ốm đau.
+
+> Ghi chú lúc làm bước 1: kịch bản 5, 20, 25, 28, 30 của `scripts/kich_ban_cham_cong.py` đã đổi kết quả. Từ bước 2, chỗ nào phần A yêu cầu "36 kịch bản giống hệt" thì so với `docs/bao_cao/ket_qua_goc/kich_ban_cham_cong_ket_qua_da7_b1.txt`, không so với bản cũ.
+
+---
+
 **DA7: nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca theo giới hạn luật.** Hiện hệ thống chỉ có **một ca** (`ca_mac_dinh`), chưa có ca đêm, ngày lễ, tăng ca (`docs/LOGIC_CHAM_CONG.md` mục 5, 11, điểm N8). Công trường thật làm theo ca, có đổ bê tông ban đêm, có tăng ca; luật giới hạn số giờ tăng ca. Đây là phần nghiệp vụ chấm công chuyên sâu.
 
 Giai đoạn này đụng vào **lõi tính công** đang chạy đúng với 350 test và 36 kịch bản. Làm **hai phần, dừng giữa hai phần**:

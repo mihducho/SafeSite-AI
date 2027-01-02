@@ -595,6 +595,7 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
 .mcell.vang { background: var(--bad-bg); border: 1px dashed var(--bad-border); }
 .mcell.phep { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-border); }
 .mcell.nghiphep { background: var(--info-dot); color: #FFFFFF; border: 1px solid var(--info-dot); }
+.mcell.congtac { background: var(--ok); color: #FFFFFF; border: 1px solid var(--ok); }
 .mcell.dang { background: #FFFFFF; color: var(--info); border: 1px solid var(--info-dot); }
 .mcell.nghi { background: repeating-linear-gradient(135deg, #F4F4F5 0 3px, #E4E4E7 3px 5px); border: 1px solid #E4E4E7; }
 .mcell.trong, .mcell.ngoai { background: transparent; }
@@ -607,7 +608,7 @@ a.person:hover .person__name { color: var(--text); text-decoration: underline; t
 .mcell-dot.du { background: var(--ok-dot); } .mcell-dot.muon { background: var(--warn-dot); } .mcell-dot.tay { background: var(--info-dot); }
 .mcell-dot.thieu { background: var(--bad-dot); } .mcell-dot.vang { background: var(--bad-bg); border: 1px dashed var(--bad-dot); }
 .mcell-dot.phep { background: var(--info-bg); border: 1px solid var(--info-dot); } .mcell-dot.nghiphep { background: var(--info-dot); }
-.mcell-dot.dang { background: #FFFFFF; border: 1px solid var(--info-dot); }
+.mcell-dot.dang { background: #FFFFFF; border: 1px solid var(--info-dot); } .mcell-dot.congtac { background: var(--ok); }
 .mcell-dot.sua { width: 8px !important; height: 8px !important; border-radius: 50%; background: var(--text); }
 .mcell-dot.nghi { background: repeating-linear-gradient(135deg, #F4F4F5 0 2px, #D4D4D8 2px 3px); border: 1px solid #D4D4D8; }
 

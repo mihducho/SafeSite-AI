@@ -4,6 +4,7 @@ import { Button, Form, Spinner } from 'react-bootstrap'
 import { CalendarOff, CircleAlert, Clock, Coffee, Info, Repeat, ShieldCheck } from 'lucide-react'
 import { capNhatCaLam, layCaLam } from '../api/endpoints.js'
 import { Card, PageHead, Skeleton, TimeInput } from '../components/common/ui.jsx'
+import { useWebConfig } from '../hooks/useWebConfig.js'
 import { hhmm } from '../lib/format.js'
 import { THU_TUAN } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
@@ -58,6 +59,7 @@ function ShiftTimeline({ form }) {
 
 /** Ca làm (bản demo có 1 ca mặc định). Lưu xong, bảng công HÔM NAY được tính lại theo ca mới. */
 export default function ShiftConfigPage() {
+  const cfg = useWebConfig()
   const qc = useQueryClient()
   const { data: ca, isLoading } = useQuery({ queryKey: ['ca-lam'], queryFn: layCaLam })
   const [form, setForm] = useState(toForm(null))
@@ -166,7 +168,7 @@ export default function ShiftConfigPage() {
                 <div>
                   Giờ nhập dạng 24 giờ HH:MM, ví dụ 07:00. Vào sau giờ bắt đầu + ân hạn (tính cả giây) là đi muộn, số phút tính từ giờ
                   bắt đầu ca. Chỉ ghi giờ vào trong khoảng từ (giờ bắt đầu − cho vào sớm) tới giờ kết thúc; ngoài khoảng đó màn hình cổng
-                  báo "chưa đến giờ" / "đã hết giờ vào ca". Số giờ làm cộng các phiên vào – ra, trừ phần trùng giờ nghỉ.
+                  báo "chưa đến giờ" / "đã hết giờ vào ca".{cfg.khongVaoCuoiCa > 0 && ` Trong ${cfg.khongVaoCuoiCa} phút cuối ca cổng cũng không tự ghi giờ vào, lượt quét đó được nhắc ở Việc cần xử lý.`} Số giờ làm cộng các phiên vào – ra, trừ phần trùng giờ nghỉ.
                 </div>
               </div>
             </Form>

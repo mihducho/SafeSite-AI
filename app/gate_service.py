@@ -26,7 +26,7 @@ from app.config import AppConfig, mask_source
 from app.db import Database, utcnow
 from app.events import Broadcaster
 from app.models import Gate
-from app.services.cham_cong import BO_QUA_TRUNG, GHI_RA, GHI_VAO
+from app.services.cham_cong import BO_QUA_TRUNG, GHI_RA, GHI_VAO, LY_DO_KHONG_DUNG_GIO
 from app.services.luot import LuotKiemTra, xu_ly_luot
 from app.services.nhan_dien import NhanDien
 from src.checkpoint.camera import CameraError, CameraReader
@@ -175,7 +175,8 @@ class GateService:
                                gate_id=self.gate_id)
         self.last_event = event
         self.events.publish_threadsafe(event)
-        return event["hanh_dong"] in DA_XONG
+        # DA7: bi tu choi vi gio thi quet lai ngay cung khong ghi duoc -> cung cho nguoi do roi khoi vung, khong luu luot lien tuc
+        return event["hanh_dong"] in DA_XONG or event.get("ly_do_ghi") in LY_DO_KHONG_DUNG_GIO
 
     # --- trang thai ---
     def camera_lost(self) -> bool:

@@ -164,6 +164,12 @@ Việc cần xử lý có thêm loại `phep_cho_duyet` cho người có quyền
   - đạt `tang_ca.canh_bao_ty_le` (80%) giới hạn → cảnh báo; vượt → **không cho duyệt**, nêu rõ số giờ đã dùng và giới hạn.
 - Hệ thống **không tính tiền** tăng ca, làm đêm, ngày lễ; chỉ xuất số phút trong bảng công và Excel.
 
+Quy tắc thêm ở DA7 bước 1 (02/01/2027), chi tiết: `docs/LOGIC_CHAM_CONG.md`:
+- **Cuối ca:** trong `attendance.khong_vao_cuoi_ca_phut` (30) phút cuối ca, cổng không tự ghi giờ VÀO (lý do `sap_het_ca`). Người quét lúc đó hoặc sau giờ làm mà chưa có giờ công thì được nhắc ở Việc cần xử lý, cán bộ thêm giờ bằng tay.
+- **Ngày công từ nửa ca:** ngày công là 1 khi ngày có công và phút làm + phút công tác + phút phép tính công ≥ `attendance.nguong_ngay_cong` (0,5) × phút chuẩn của ca; không thì 0. Công quy đổi vẫn theo phút thực tế.
+- **Công tác không qua cổng:** phép ra ngoài công việc có tính công, đã duyệt, phần trong giờ ca đạt ngưỡng trên → trạng thái `cong_tac`; hết ca mới tính công. Công tác ở đầu ca, cuối ca cũng tính vào phút công tác; đi muộn, về sớm vì công tác là có phép.
+- **Phép trùng giờ:** phép mới chồng lên phép đang chờ duyệt hoặc đã duyệt cùng ngày thì bị từ chối. Có phép nghỉ cả ngày mà vẫn đi làm thì người duyệt phép thấy việc `nghi_phep_van_di_lam`; công của ngày không đổi.
+
 ### 6.6. Giám sát phòng lab: danh tính
 1. Chỉ theo dõi lớp người (`Person`). Mỗi track có trạng thái bảo hộ riêng.
 2. **Ứng viên** để gắn tên: trước hết là công nhân **đang có phiên mở** (đã chấm công vào ở cổng). Phòng lab giới hạn tối đa 5 người cùng lúc.
@@ -346,7 +352,7 @@ Làm lần lượt. **Hết mỗi giai đoạn: chạy toàn bộ test, báo cá
 | DA7 | Nhiều ca, phân ca, ca qua đêm, ngày lễ, tăng ca | `PROMPT_DA7_CA_TANG_CA.md` |
 | DA8 | Đánh giá, tài liệu báo cáo, kịch bản demo | `PROMPT_DA8_DANH_GIA_TAI_LIEU.md` |
 
-Tình trạng ngày 02/01/2027: **DA0 đến DA6 đã đóng**. Làm tiếp trang cấu hình camera (`docs/VIEC_TREO.md` việc 24), rồi DA7.
+Tình trạng ngày 02/01/2027: **DA0 đến DA6 đã đóng**. Thứ tự làm tiếp: DA7 → dùng thử cả web một ngày → họp sắp xếp lại giao diện, làm trang cấu hình camera (`docs/VIEC_TREO.md` việc 24) → DA8.
 
 ## 10. Đánh giá (số liệu cho báo cáo)
 
@@ -552,4 +558,4 @@ Dự phòng: cả hai camera chạy từ file video quay sẵn.
 - **Thử thật 02/01/2027, camera Imou và Zalo thật, đạt:** CN008 thiếu mũ lúc 04:33:08, tới 04:33:24 gửi xong tin Zalo kèm ảnh, đúng tên. Chốt biên bản lần 2 lúc 04:40:10, khoảng 1 giây sau gửi xong tin Zalo, chuông của tổ trưởng cũng có. Chi tiết: `docs/GIAM_SAT_PHONG_LAB.md`.
 - **Chưa thử thật:** biên bản lần 3 và tin cho ban chỉ huy; mất mạng; mở đường dẫn trong tin từ điện thoại.
 - **Căn cứ pháp lý** ở mục 6.8: cần đối chiếu văn bản gốc.
-- **Để lại:** trang cấu hình camera, làm ngay sau DA6 (`docs/VIEC_TREO.md` việc 24); sao lưu phải chép kèm `data/bien_ban` (việc 25).
+- **Để lại:** trang cấu hình camera, làm sau DA7 và sau một ngày dùng thử cả web (`docs/VIEC_TREO.md` việc 24); sao lưu phải chép kèm `data/bien_ban` (việc 25).

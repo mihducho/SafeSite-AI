@@ -41,6 +41,7 @@ ITEM_KEYS = ["class_name", "region", "missing_code"]  # moi mon trong ppe.items
 # giam sat, Zalo; dieu kien vao lam chi canh bao. Chuc nang moi (DA1-DA7) chi doc cac khoa nay.
 MAC_DINH_DO_AN = {
     "gate": {"che_do": "khuon_mat_bao_ho"},
+    "attendance": {"khong_vao_cuoi_ca_phut": 0, "nguong_ngay_cong": 0},  # DA7: 0 = cach tinh truoc DA7
     # ty_le_tim_mat: chi dung o luot cong chi_khuon_mat (che do cu khong doi)
     "cong_nhanh": {"trigger_frames": 2, "thoi_gian_toi_da_s": 0.8, "so_khung_toi_da": 6, "so_khung_nhan_dang": 3,
                    "dung_som": True, "cooldown_seconds": 3, "ty_le_tim_mat": 0.5},
@@ -137,6 +138,11 @@ def kiem_tra_tham_so_do_an(settings: dict, path) -> None:
                              "dùng recognizer: sface")
         if not face.get(f"{ten}_model"):
             raise ValueError(f"Cấu hình sai ({path}): face.recognizer = '{ten}' nhưng chưa đặt face.{ten}_model")
+    for khoa, kieu, cao in (("khong_vao_cuoi_ca_phut", int, 240), ("nguong_ngay_cong", (int, float), 1)):
+        v = settings["attendance"][khoa]
+        if isinstance(v, bool) or not isinstance(v, kieu) or not 0 <= v <= cao:
+            raise ValueError(f"Cấu hình sai ({path}): attendance.{khoa} = {v!r}. Giá trị hợp lệ: "
+                             f"{'số nguyên' if kieu is int else 'số'} từ 0 đến {cao}")
     ty_le = settings["cong_nhanh"]["ty_le_tim_mat"]
     if isinstance(ty_le, bool) or not isinstance(ty_le, (int, float)) or not 0 < ty_le <= 1:
         raise ValueError(f"Cấu hình sai ({path}): cong_nhanh.ty_le_tim_mat = {ty_le!r}. Giá trị hợp lệ: số trong khoảng "

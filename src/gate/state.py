@@ -6,7 +6,8 @@ moi. Khong doc camera, khong doc dong ho -> test duoc tung tinh huong bang cach 
 - CHO: moi khung tim mat (khung thu nho). Co mat du lon trong vung lien tiep trigger_frames khung -> bat dau luot.
 - KIEM_TRA: chay 1 luot (khoang timeout giay, xem round.py). Xong goi on_round_done(..., recorded).
 - CHO_ROI_DI: chua bat dau luot moi cho toi khi da qua cooldown_seconds VA
-      (vung da trong lien tuc empty_seconds  HOAC  luot truoc KHONG ghi cong).
+      (vung da trong lien tuc empty_seconds  HOAC  luot truoc CHUA xong viec).
+  Xong viec = da ghi cong, hoac bi tu choi vi gio (ngoai gio vao ca, sap het ca: quet lai ngay cung khong ghi duoc).
   Nho vay nguoi khong dat co the chinh lai mu, ao roi duoc kiem tra lai ngay tai cho; nguoi da ghi cong khong bi ghi lap.
 """
 from dataclasses import dataclass, replace
@@ -22,7 +23,7 @@ class GateState:
     streak: int = 0                   # CHO: so khung lien tiep co mat trong vung
     since: float = 0.0                # thoi diem vao trang thai hien tai
     empty_since: float | None = None  # CHO_ROI_DI: vung bat dau trong tu luc nao (None = dang co mat)
-    recorded: bool = False            # luot truoc da ghi cong chua
+    recorded: bool = False            # luot truoc da xong viec chua (da ghi cong, hoac bi tu choi vi gio)
 
 
 def on_idle_frame(state: GateState, now: float, face_present: bool, cfg: dict) -> tuple[GateState, bool]:
@@ -44,5 +45,5 @@ def on_idle_frame(state: GateState, now: float, face_present: bool, cfg: dict) -
 
 
 def on_round_done(state: GateState, now: float, recorded: bool) -> GateState:
-    """Ket thuc luot: sang CHO_ROI_DI. recorded: luot nay da ghi cong (vao/ra) chua."""
+    """Ket thuc luot: sang CHO_ROI_DI. recorded: luot nay da xong viec chua (da ghi vao/ra, hoac bi tu choi vi gio)."""
     return GateState(CHO_ROI_DI, 0, now, None, recorded)

@@ -203,6 +203,9 @@ def web_config(request: Request):
             "tai_len_toi_da_mb": s["web"]["max_upload_mb"],
             "nguong_giai_trinh_phut": s["attendance"]["nguong_can_giai_trinh_phut"],
             "vang_xet_toi_da_ngay": s["attendance"]["vang_xet_toi_da_ngay"],
+            # DA7: ngay cong = 1 tu bao nhieu phan cua ca; may phut cuoi ca cong khong tu ghi gio vao (0 = tat)
+            "nguong_ngay_cong": s["attendance"]["nguong_ngay_cong"],
+            "khong_vao_cuoi_ca_phut": s["attendance"]["khong_vao_cuoi_ca_phut"],
             # DA1: che do cong (khuon_mat_bao_ho / chi_khuon_mat) va so mau "du" khi dang ky
             "che_do_cong": s["gate"].get("che_do", "khuon_mat_bao_ho"),
             "mau_dang_ky_toi_thieu": (s.get("dang_ky_mat") or {}).get("so_mau_toi_thieu", s["face"]["min_samples"]),
@@ -755,8 +758,9 @@ def reject_leave(phep_id: int, request: Request, body: TuChoiIn | None = None, d
 def todo_list(request: Request, db: Session = Depends(get_db),
               user: User = Depends(yeu_cau(CHAM_CONG_SUA, PHEP_DE_NGHI, PHEP_DUYET, CHUNG_CHI_XEM))):
     """Ngày thiếu giờ ra; ngày đi muộn / về sớm KHÔNG phép quá ngưỡng (attendance.nguong_can_giai_trinh_phut); ngày vắng
-    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; có mặt nhưng chưa chấm công (camera phòng lab, DA5);
-    phép chờ duyệt; hồ sơ an toàn (DA3). Mỗi loại chỉ hiện với người có quyền tương ứng, trong tổ của họ (tổ trưởng)."""
+    chưa có phép trong attendance.vang_xet_toi_da_ngay ngày gần nhất; có mặt nhưng chưa chấm công (camera phòng lab, DA5;
+    quét ở cổng lúc cuối ca hoặc sau giờ làm, DA7); phép chờ duyệt; có phép nghỉ nhưng vẫn đi làm (DA7); hồ sơ an toàn
+    (DA3). Mỗi loại chỉ hiện với người có quyền tương ứng, trong tổ của họ (tổ trưởng)."""
     st = _state(request)
     ds = bao_cao.viec_can_xu_ly(db, st.settings["attendance"], utcnow(), nguoi_xem=user,
                                 dk_cfg=st.settings.get("dieu_kien"), bh_cfg=bao_ho.cau_hinh(st.settings))

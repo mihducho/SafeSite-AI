@@ -112,7 +112,8 @@ class UiApiTest(AppCase):
         d = self.client.get("/api/bang-cong/thang", params={"thang": "2026-10"}).json()
         self.assertEqual((d["thang"], d["so_ngay"]), ("2026-10", 31))
         row = d["ds"][0]
-        self.assertEqual((row["ma"], row["so_ngay_cong"], row["tong_phut"], row["so_lan_muon"]), ("CN001", 2, 520 + 240, 1))
+        # DA7: ngay lam 240 / 540 phut chua toi nua ca nen khong tinh la ngay cong (truoc DA7: 2)
+        self.assertEqual((row["ma"], row["so_ngay_cong"], row["tong_phut"], row["so_lan_muon"]), ("CN001", 1, 520 + 240, 1))
         self.assertEqual(row["ngay"]["28"]["so_phut_lam"], 520)  # 07:20-17:00 = 580 - 60 nghi
         self.assertEqual(self.client.get("/api/bang-cong/thang", params={"thang": "2026-13"}).status_code, 422)
         r = self.client.get("/api/bang-cong/thang/excel", params={"thang": "2026-10"})

@@ -9,6 +9,8 @@ ngay, so phut, cong quy doi (cham_cong.phep_cua_ngay, bao_cao._phep).
   - them_phep: nguoi tao co quyen phep.duyet (quan tri, nhan su) -> da_duyet ngay (giu hanh vi cu, test P1-P9 khong
     doi); chi co phep.de_nghi (to truong) -> cho_duyet. Phan quyen va pham vi to kiem o API (app/routers/api.py).
   - duyet_phep / tu_choi_phep (bat buoc ly do) chi cho phep cho_duyet.
+  - DA7: phep moi khong duoc chong gio len phep cho_duyet / da_duyet khac cua cung ngay (_kiem_tra_trung). Chi kiem khi them;
+    phep cu da chong nhau thi giu nguyen, tinh_cong.py khong tinh hai lan phan giao.
 Moi buoc 1 dong nhat_ky_cham_cong (them_phep / duyet_phep / tu_choi_phep / huy_phep) va tinh lai ngay cong do (neu da
 co dong cong).
 """
@@ -41,6 +43,29 @@ def mo_ta(p: Phep) -> str:
     if p.loai == RA_NGOAI_CONG_VIEC:
         return f"{ten} {p.tu_gio:%H:%M}–{p.den_gio:%H:%M}" + ("" if p.tinh_cong else " (không tính công)")
     return ten
+
+
+def _khoang_giay(p: Phep) -> tuple[int, int]:
+    """Khoang [tu, den) cua phep trong ngay, tinh bang giay: nghi ca ngay = ca ngay; di muon = dau ngay den den_gio; ve som =
+    tu_gio den het ngay; ra ngoai = tu_gio den den_gio."""
+    tu, den = (None if g is None else g.hour * 3600 + g.minute * 60 + g.second for g in (p.tu_gio, p.den_gio))
+    if p.loai == NGHI_CA_NGAY:
+        tu = den = None
+    return 0 if tu is None else tu, 86400 if den is None else den
+
+
+def _kiem_tra_trung(db: Session, moi: Phep) -> None:
+    """Goi DUOI khoa_cong_nhan, truoc khi them `moi` vao session. Hai phep chi cham nhau (den 09:00 va tu 09:00) thi duoc."""
+    a1, a2 = _khoang_giay(moi)
+    trung = []
+    for p in db.scalars(select(Phep).where(Phep.worker_id == moi.worker_id, Phep.ngay == moi.ngay,
+                                           Phep.trang_thai.in_((CHO_DUYET, DA_DUYET))).order_by(Phep.id)):
+        b1, b2 = _khoang_giay(p)
+        if a1 < b2 and b1 < a2:
+            trung.append(f"{mo_ta(p)} ({TEN_TRANG_THAI[p.trang_thai].lower()})")
+    if trung:
+        raise ChamCongError(f"Ngày {moi.ngay:%d/%m/%Y} đã có phép trùng giờ: {'; '.join(trung)}. "
+                            "Chọn giờ khác, hoặc huỷ phép đó trước")
 
 
 def _tinh_lai(db: Session, worker: Worker, ngay: date, att_cfg: dict, now: datetime) -> None:
@@ -77,6 +102,7 @@ def them_phep(db: Session, worker: Worker, ngay: date, loai: str, ly_do: str, us
                  tinh_cong=(loai == RA_NGOAI_CONG_VIEC) if tinh_cong is None else bool(tinh_cong), ly_do=ly_do,
                  trang_thai=DA_DUYET if duyet_ngay else CHO_DUYET, nguoi_tao=user.id, thoi_diem_tao=now,
                  nguoi_duyet=user.id if duyet_ngay else None, thoi_diem_duyet=now if duyet_ngay else None)
+        _kiem_tra_trung(db, p)
         db.add(p)
         att = tim_bang_cong(db, worker.id, ngay, ca_mac_dinh(db).id)
         ghi_nhat_ky(db, worker.id, ngay, THEM_PHEP, att=att, phep=p,

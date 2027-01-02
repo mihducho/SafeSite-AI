@@ -7,7 +7,9 @@ moi khi phien hoac phep cua ngay do thay doi (tinh_lai_ngay).
   - Huong: ngay cong cua luot co phien "mo" -> RA; khong co -> VAO. Phien mo cua ngay khac khong anh huong.
   - VAO: nhan ra mat + bao ho DAT (hoac KHONG_KIEM_TRA: cong chi khuon mat, DE_TAI_DO_AN.md muc 6.1) + cong nhan
     dang lam, da dong y + thoi diem trong [bat dau - vao som, ket thuc] (ca 2 bien). Ngoai cua so: khong ghi, ly do
-    ngoai_gio_vao. Truoc khi ghi VAO: dieu_kien.kiem_tra_dieu_kien_vao_lam (DA3: chung chi, kham, hop dong; DE_TAI_DO_AN
+    ngoai_gio_vao. Trong attendance.khong_vao_cuoi_ca_phut phut cuoi ca (DA7): khong ghi, ly do sap_het_ca; luot do vao
+    Viec can xu ly (quet_cong_chua_cham_cong), can bo them gio bang tay neu dung la di lam.
+    Truoc khi ghi VAO: dieu_kien.kiem_tra_dieu_kien_vao_lam (DA3: chung chi, kham, hop dong; DE_TAI_DO_AN
     muc 6.3): do + che_do chan -> khong ghi, ly do khong_du_dieu_kien; do + canh_bao hoac vang -> van ghi, ket qua mang
     dieu kien de man hinh cong hien dong nhac. Luot RA khong xet dieu kien.
   - RA: nhan ra mat + ket qua khac NHIEU_NGUOI (khong xet bao ho, KHONG_CO_NGUOI van ghi ra).
@@ -25,7 +27,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db import utcnow
 from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, Phep, PpeCheck, Shift, SuKienViPham, User, \
@@ -43,6 +45,8 @@ VAO, RA = "vao", "ra"
 GHI_VAO, GHI_RA, KHONG_GHI, BO_QUA_TRUNG = "ghi_vao", "ghi_ra", "khong_ghi", "bo_qua_trung"
 BINH_THUONG, NGOAI_CA, CHAM_THU_CONG = "binh_thuong", "ngoai_ca", "cham_thu_cong"  # ngoai_ca: chi con de tuong thich
 NGOAI_GIO_VAO = "ngoai_gio_vao"
+SAP_HET_CA = "sap_het_ca"  # DA7: trong khong_vao_cuoi_ca_phut phut cuoi ca, khong co phien mo
+LY_DO_KHONG_DUNG_GIO = (NGOAI_GIO_VAO, SAP_HET_CA)  # bi tu choi chi vi gio: dung tai cho quet lai cung khong ghi duoc
 # nhat ky
 THEM_PHIEN, SUA_VAO, SUA_RA, HUY_PHIEN = "them_phien", "sua_vao", "sua_ra", "huy_phien"
 DONG_KHI_NGHI_VIEC, XAC_NHAN_KHONG_PHEP = "dong_khi_nghi_viec", "xac_nhan_khong_phep"
@@ -130,6 +134,12 @@ def chep_gio_ca(att: Attendance, shift: Shift) -> None:
         shift.early_checkin_minutes
 
 
+def moc_khong_vao(ca: GioCa, att_cfg: dict) -> datetime | None:
+    """DA7: tu luc nay den het ca, cong khong tu ghi gio VAO (attendance.khong_vao_cuoi_ca_phut). None = tat (0 phut)."""
+    phut = att_cfg["khong_vao_cuoi_ca_phut"]
+    return ca.ket_thuc - timedelta(minutes=phut) if phut else None
+
+
 def trong_khung_vao(shift: Shift, t: datetime, ngay: date, tz: ZoneInfo) -> bool:
     """t trong [bat dau - cho vao som, ket thuc], tinh ca 2 bien, chinh xac toi giay."""
     ca = gio_ca(shift, ngay, tz)
@@ -212,7 +222,8 @@ def tinh_tu_du_lieu(worker: Worker, ngay: date, att: Attendance | None, segs: li
         [phep_ngay(p, tz) for p in pheps], now=now, ngay_vao_lam=vao_lam, ngay_nghi_viec=nghi,
         nghi_tuan=tc.nghi_tuan_tu_cau_hinh({"ngay_nghi_tuan": ngay_nghi_tuan(shift, att_cfg)}),
         dung_sai_phut=att_cfg["dung_sai_phep_phut"],
-        nguong_phut=att_cfg["nguong_can_giai_trinh_phut"], da_xac_nhan_khong_phep=bool(att and att.da_xac_nhan_khong_phep))
+        nguong_phut=att_cfg["nguong_can_giai_trinh_phut"], da_xac_nhan_khong_phep=bool(att and att.da_xac_nhan_khong_phep),
+        nguong_ngay_cong=att_cfg["nguong_ngay_cong"])
 
 
 def tong_hop_ngay(db: Session, worker: Worker, ngay: date, att: Attendance | None, att_cfg: dict,
@@ -249,9 +260,11 @@ class KetQuaChamCong:
     hanh_dong: str                # ghi_vao / ghi_ra / khong_ghi / bo_qua_trung
     bang_cong: Attendance | None = None
     vao_lai: bool = False         # ghi_vao phien thu 2 tro di trong ngay
-    moc: datetime | None = None   # bo_qua_trung: lan ghi cong gan nhat; ngoai_gio_vao (som): gio mo cua vao
+    # bo_qua_trung: lan ghi cong gan nhat; ngoai_gio_vao (som): gio mo cua vao; sap_het_ca: gio ra da ghi trong khung cuoi ca,
+    # None = chua co
+    moc: datetime | None = None
     moc_huong: str | None = None  # bo_qua_trung: lan gan nhat la vao hay ra
-    ly_do: str | None = None      # khong_ghi: ngoai_gio_vao / chua_du_dieu_kien / khong_du_dieu_kien / gia_mao
+    ly_do: str | None = None      # khong_ghi: ngoai_gio_vao / sap_het_ca / chua_du_dieu_kien / khong_du_dieu_kien / gia_mao
     som_qua: bool = False         # ngoai_gio_vao: True = chua den gio vao, False = da het gio vao
     tong_hop: TongHopNgay | None = None
     nhac_ve_som: bool = False     # ghi_ra: ve som KHONG phep qua nguong (khong phai ra nghi trua / cong tac co phep)
@@ -289,6 +302,10 @@ def cham_cong_tu_dong(db: Session, worker: Worker, ket_qua: str, t: datetime, pp
     ca = gio_ca_ngay(att, shift, ngay, tz)
     if t < ca.mo_cua_vao or t > ca.ket_thuc:
         return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do=NGOAI_GIO_VAO, som_qua=t < ca.mo_cua_vao, moc=ca.mo_cua_vao)
+    cuoi_ca = moc_khong_vao(ca, att_cfg)
+    if cuoi_ca is not None and t >= cuoi_ca:
+        gio_ra = max((s.ra_at for s in segs if s.ra_at is not None and s.ra_at >= cuoi_ca), default=None)
+        return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do=SAP_HET_CA, moc=gio_ra)
     if ket_qua not in DUOC_VAO:
         return KetQuaChamCong(VAO, KHONG_GHI, att)
     if worker.status != DANG_LAM or worker.consent_at is None:  # da loc o nhan dien (Q13); giu de chac chan
@@ -575,6 +592,12 @@ def ma_duoc_phep_co_mat(db: Session, vua_ra_phut: float, now: datetime | None = 
         or_(P.trang_thai == MO, and_(P.trang_thai != HUY, P.ra_at >= moc)))))
 
 
+def cau_cac_lan(cac_lan: list[datetime], tz: ZoneInfo) -> str:
+    """"lúc 17:00", hoac "lần đầu 16:45, lần cuối 17:10". cac_lan: khong rong, theo thu tu thoi gian."""
+    dau, cuoi = gio_phut(cac_lan[0], tz), gio_phut(cac_lan[-1], tz)
+    return f"lúc {dau}" if dau == cuoi else f"lần đầu {dau}, lần cuối {cuoi}"
+
+
 @dataclass(frozen=True)
 class CoMatChuaChamCong:
     """Camera phong lab thay 1 cong nhan trong 1 ngay."""
@@ -584,9 +607,7 @@ class CoMatChuaChamCong:
     bo_qua: bool
 
     def mo_ta(self, tz: ZoneInfo) -> str:
-        dau, cuoi = gio_phut(self.cac_lan[0], tz), gio_phut(self.cac_lan[-1], tz)
-        luc = f"lúc {dau}" if dau == cuoi else f"lần đầu {dau}, lần cuối {cuoi}"
-        return f"Camera phòng lab thấy {luc}, chưa có giờ vào"
+        return f"Camera phòng lab thấy {cau_cac_lan(self.cac_lan, tz)}, chưa có giờ vào"
 
 
 def co_mat_chua_cham_cong(db: Session, att_cfg: dict, now: datetime, team_id: int | None = None,
@@ -626,20 +647,99 @@ def co_mat_chua_cham_cong(db: Session, att_cfg: dict, now: datetime, team_id: in
             for (wid, ngay), (w, ds) in thay.items()}
 
 
+@dataclass(frozen=True)
+class QuetCongChuaChamCong:
+    """DA7: 1 cong nhan quet o cong luc cuoi ca / sau gio lam cua 1 ngay, ma ngay do chua co gio cong nao toi luc do."""
+    worker: Worker
+    ngay: date
+    cac_lan: list[datetime]   # khong bao gio rong
+    gio_ra: datetime | None   # gio ra cuoi cung cua ngay; None = ngay chua co phien nao
+    bo_qua: bool
+
+    def tinh_trang(self, tz: ZoneInfo) -> str:
+        return f"sau giờ ra {gio_phut(self.gio_ra, tz)}" if self.gio_ra is not None else "chưa có giờ vào"
+
+    def mo_ta(self, tz: ZoneInfo) -> str:
+        return f"Quét ở cổng {cau_cac_lan(self.cac_lan, tz)}, {self.tinh_trang(tz)}"
+
+
+def quet_cong_chua_cham_cong(db: Session, att_cfg: dict, now: datetime, team_id: int | None = None,
+                             worker_id: int | None = None) -> dict[tuple[int, date], QuetCongChuaChamCong]:
+    """Nguon thu hai cua loai co_mat_chua_cham_cong: luot o cong da nhan ra cong nhan nhung khong ghi gio vao vi sap_het_ca /
+    ngoai_gio_vao, thoi diem tu moc_khong_vao den ket thuc ca + missing_checkout_hours (ca 2 bien), trong cung cua so ngay voi
+    nguon camera. Khong nhac khi ngay do da co phien dang mo, thieu gio ra (da co muc rieng), gio ra tu moc_khong_vao tro di,
+    hoac phep ra ngoai cong viec da duyet co den_gio tu moc_khong_vao tro di (di cong tac toi cuoi ca: coi nhu da co gio cuoi
+    ca). So truy van co dinh: 1 neu khong co luot nao, khong thi them 6. khong_vao_cuoi_ca_phut = 0: khong co nguon nay."""
+    if not att_cfg["khong_vao_cuoi_ca_phut"]:
+        return {}
+    tz = mui_gio(att_cfg)
+    hom_nay = ngay_cong(now, tz)
+    tu = hom_nay - timedelta(days=att_cfg["vang_xet_toi_da_ngay"])
+    C, N = PpeCheck, NhatKyChamCong
+    q = select(C.worker_id, C.checked_at).where(
+        C.worker_id.is_not(None), C.action_reason.in_(LY_DO_KHONG_DUNG_GIO), C.checked_at >= khoang_ngay(tu, tz)[0],
+        C.checked_at < khoang_ngay(hom_nay, tz)[1])
+    if team_id is not None:
+        q = q.join(Worker, C.worker_id == Worker.id).where(Worker.team_id == team_id)
+    if worker_id is not None:
+        q = q.where(C.worker_id == worker_id)
+    quet: dict[tuple[int, date], list[datetime]] = {}
+    for wid, luc in db.execute(q.order_by(C.checked_at)):
+        quet.setdefault((wid, ngay_cong(luc, tz)), []).append(luc)
+    if not quet:
+        return {}
+    shift, cac_id = ca_mac_dinh(db), {wid for wid, _ in quet}
+    bang_cong = {(a.worker_id, a.work_date): a for a in db.scalars(
+        select(Attendance).options(selectinload(Attendance.segments)).where(
+            Attendance.worker_id.in_(cac_id), Attendance.work_date >= tu, Attendance.work_date <= hom_nay,
+            Attendance.shift_id == shift.id))}
+    bo_qua = {tuple(x) for x in db.execute(select(N.worker_id, N.ngay).where(
+        N.hanh_dong == BO_QUA_CHUA_CHAM_CONG, N.ngay >= tu, N.ngay <= hom_nay))}
+    cong_tac: dict[tuple[int, date], list[PhepNgay]] = {}
+    for p in db.scalars(select(Phep).where(Phep.worker_id.in_(cac_id), Phep.ngay >= tu, Phep.ngay <= hom_nay,
+                                           Phep.loai == tc.RA_NGOAI_CONG_VIEC, Phep.trang_thai == "da_duyet")):
+        cong_tac.setdefault((p.worker_id, p.ngay), []).append(phep_ngay(p, tz))
+    cong_nhan = {w.id: w for w in db.scalars(select(Worker).where(Worker.id.in_(cac_id)))}
+    out = {}
+    for (wid, ngay), ds in quet.items():
+        att = bang_cong.get((wid, ngay))
+        ca, segs = gio_ca_ngay(att, shift, ngay, tz), cac_phien(att)
+        dau, cuoi = moc_khong_vao(ca, att_cfg), ca.ket_thuc + timedelta(hours=att_cfg["missing_checkout_hours"])
+        cac_lan = [t for t in ds if dau <= t <= cuoi]
+        co_gio_cuoi = any(s.ra_at is None or s.ra_at >= dau for s in segs) \
+            or any(p.den and p.den >= dau for p in cong_tac.get((wid, ngay), ()))
+        if cac_lan and not co_gio_cuoi:
+            out[wid, ngay] = QuetCongChuaChamCong(cong_nhan[wid], ngay, cac_lan, max((s.ra_at for s in segs), default=None),
+                                                  (wid, ngay) in bo_qua)
+    return out
+
+
+def mo_ta_co_mat(camera: CoMatChuaChamCong | None, cong: QuetCongChuaChamCong | None, tz: ZoneInfo) -> str | None:
+    """Mo ta muc co_mat_chua_cham_cong cua 1 cong nhan trong 1 ngay, gop hai nguon. None = khong con gi de nhac."""
+    if camera is None or not camera.cac_lan:
+        return None if cong is None else cong.mo_ta(tz)
+    if cong is None:
+        return camera.mo_ta(tz)
+    return f"Camera phòng lab thấy {cau_cac_lan(camera.cac_lan, tz)}, quét ở cổng {cau_cac_lan(cong.cac_lan, tz)}, " \
+           f"{cong.tinh_trang(tz)}"
+
+
 def bo_qua_chua_cham_cong(db: Session, worker: Worker, ngay: date, ly_do: str | None, user: User, att_cfg: dict,
                           now: datetime | None = None) -> NhatKyChamCong:
-    """Can bo bo qua loi nhac cua ngay do. Nhu xac_nhan_vang: chi ghi 1 dong nhat ky, khong tao va khong sua phien cong."""
+    """Can bo bo qua loi nhac cua ngay do (ca hai nguon: camera va cong). Nhu xac_nhan_vang: chi ghi 1 dong nhat ky, khong tao
+    va khong sua phien cong."""
     now, ly_do = now or utcnow(), (ly_do or "").strip()
     if not ly_do:
         raise ChamCongError("Bắt buộc ghi lý do khi bỏ qua")
     with khoa_cong_nhan(db, worker.id):
-        x = co_mat_chua_cham_cong(db, att_cfg, now, worker_id=worker.id).get((worker.id, ngay))
-        if x is None or not x.cac_lan:
+        camera, cong = (nguon(db, att_cfg, now, worker_id=worker.id).get((worker.id, ngay))
+                        for nguon in (co_mat_chua_cham_cong, quet_cong_chua_cham_cong))
+        mo_ta = mo_ta_co_mat(camera, cong, mui_gio(att_cfg))
+        if mo_ta is None:
             raise ChamCongError(f"Ngày {ngay:%d/%m/%Y} không có lời nhắc có mặt nhưng chưa chấm công")
-        if x.bo_qua:
+        if (camera or cong).bo_qua:
             raise ChamCongError(f"Lời nhắc ngày {ngay:%d/%m/%Y} đã được bỏ qua")
-        nk = ghi_nhat_ky(db, worker.id, ngay, BO_QUA_CHUA_CHAM_CONG, moi=x.mo_ta(mui_gio(att_cfg)), ly_do=ly_do, user=user,
-                         now=now)
+        nk = ghi_nhat_ky(db, worker.id, ngay, BO_QUA_CHUA_CHAM_CONG, moi=mo_ta, ly_do=ly_do, user=user, now=now)
         db.commit()
     return nk
 
