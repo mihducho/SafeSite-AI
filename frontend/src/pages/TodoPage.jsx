@@ -5,7 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   BellOff, CalendarPlus, CalendarSearch, Check, CircleCheckBig, ClipboardList, DoorClosed, FileSignature, HardHat, HeartPulse, IdCard, ShieldX, X,
 } from 'lucide-react'
-import { boQuaChuaChamCong, duyetPhep, huyPhep, layViecCanXuLy, tuChoiPhep, xacNhanKhongPhep, xacNhanVang } from '../api/endpoints.js'
+import { boQuaChuaChamCong, huyPhep, layViecCanXuLy, xacNhanKhongPhep, xacNhanVang, xuLyNhieuPhep } from '../api/endpoints.js'
 import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
 import ReasonModal from '../components/common/ReasonModal.jsx'
@@ -48,6 +48,13 @@ const MO_HO_SO = {
   'bao-ho': ['Mở đồ bảo hộ', HardHat],
 }
 
+/** Phép chờ duyệt: phép xin từ ngày đến ngày là MỘT việc, Duyệt / Từ chối áp dụng cho cả đợt. mo_ta của việc đó đã ghi số ngày, từ ngày, đến ngày */
+const laDot = (x) => x.so_ngay > 1
+const xuLyPhep = async (viec, x, lyDo) => {
+  const { ds: [p] } = await xuLyNhieuPhep(viec, x.phep_ids, lyDo)
+  return `${p.mo_ta}${laDot(x) ? `, ${x.so_ngay} ngày` : ''}`
+}
+
 /** Giá trị điền sẵn của hộp Thêm phép theo loại việc. */
 const phepMacDinh = (x) => {
   if (x.loai === 'vang_khong_phep') return { loai: 'nghi_ca_ngay', ngay: x.ngay }
@@ -87,8 +94,7 @@ export default function TodoPage() {
   const locDuoc = LOC.filter(([k, ma, chiKhiCo]) => co(...ma) && (!chiKhiCo || dem(k) > 0 || loc === k))
   const duyet = async (x) => {
     try {
-      const p = await duyetPhep(x.phep_id)
-      toast.success(`Đã duyệt phép của ${x.ho_ten}: ${p.mo_ta}`)
+      toast.success(`Đã duyệt phép của ${x.ho_ten}: ${await xuLyPhep('duyet', x)}`)
       lamMoi()
     } catch (err) {
       toast.error(err.message)
@@ -121,13 +127,14 @@ export default function TodoPage() {
                       <td><Person name={x.ho_ten} code={x.ma} workerId={x.worker_id} to={`/cong-nhan/${x.worker_id}`} /></td>
                       <td className="nowrap num">
                         {x.tab ? (x.han ? <><div className="small muted">Hạn</div>{thuNgay(x.han)}</> : 'Hôm nay') : thuNgay(x.ngay)}
+                        {laDot(x) && <div>đến {ngay(x.den_ngay)}</div>}
                       </td>
-                      <td>
+                      <td className="viec-noi">
                         {x.mo_ta}
                         {x.nguoi_de_nghi && <div className="small muted">Người đề nghị: {x.nguoi_de_nghi}</div>}
                       </td>
                       <td className="right shrink">
-                        <div className="d-inline-flex gap-2 align-items-center justify-content-end">
+                        <div className="viec-nut d-inline-flex gap-2 align-items-center justify-content-end">
                           {x.tab ? (() => {
                             // chỉ xem chứng chỉ (ban chỉ huy, tổ trưởng): "Xem", tab không có nút thêm / sửa / thu hồi
                             const chiXem = !co(Q.CHUNG_CHI_SUA)
@@ -137,8 +144,8 @@ export default function TodoPage() {
                             return <Button size="sm" onClick={() => navigate(`/cong-nhan/${x.worker_id}?tab=${x.tab}`)}><Icon size={15} />{nhan}</Button>
                           })() : x.loai === 'phep_cho_duyet' ? (
                             <>
-                              <Button size="sm" onClick={() => duyet(x)}><Check size={15} />Duyệt</Button>
-                              <Button size="sm" variant="secondary" onClick={() => setTuChoi(x)}><X size={15} />Từ chối</Button>
+                              <Button size="sm" onClick={() => duyet(x)}><Check size={15} />Duyệt{laDot(x) ? ' cả đợt' : ''}</Button>
+                              <Button size="sm" variant="secondary" onClick={() => setTuChoi(x)}><X size={15} />Từ chối{laDot(x) ? ' cả đợt' : ''}</Button>
                             </>
                           ) : x.loai === 'nghi_phep_van_di_lam' ? (
                             <Button size="sm" onClick={() => setHuy(x)}><X size={15} />Huỷ phép</Button>
@@ -180,10 +187,10 @@ export default function TodoPage() {
         <LeaveModal worker={worker(leave)} onClose={() => setLeave(null)} defaults={phepMacDinh(leave)} />
       )}
       {tuChoi && (
-        <ReasonModal title={`Từ chối phép của ${tuChoi.ho_ten} ngày ${ngay(tuChoi.ngay)}?`} confirmLabel="Từ chối phép" variant="danger"
+        <ReasonModal title={`Từ chối phép của ${tuChoi.ho_ten}${laDot(tuChoi) ? `, cả ${tuChoi.so_ngay} ngày` : ` ngày ${ngay(tuChoi.ngay)}`}?`} confirmLabel="Từ chối phép" variant="danger"
           message={<>{tuChoi.mo_ta}. Phép bị từ chối không có tác dụng, ngày công giữ nguyên; người đề nghị xem được lý do.</>}
           placeholder="vd Đang cao điểm đổ bê tông, đề nghị đổi sang ngày khác"
-          onConfirm={async (lyDo) => { const p = await tuChoiPhep(tuChoi.phep_id, lyDo); toast.success(`Đã từ chối phép: ${p.mo_ta}`); lamMoi() }}
+          onConfirm={async (lyDo) => { toast.success(`Đã từ chối phép: ${await xuLyPhep('tu_choi', tuChoi, lyDo)}`); lamMoi() }}
           onClose={() => setTuChoi(null)} />
       )}
       {huy && (

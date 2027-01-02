@@ -348,7 +348,11 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   - lượt bị từ chối vì giờ (`ngoai_gio_vao`, `sap_het_ca`): cổng chờ người đó rời khỏi vùng rồi mới kiểm tra lượt mới, nên ngồi yên trước camera thì
     không sinh thêm lượt;
   - cùng người, cùng lý do, trong 10 phút đã có lượt kèm ảnh: vẫn ghi dòng lượt, nhưng không lưu ảnh.
-- **Quy tắc:** `docs/LOGIC_CHAM_CONG.md` mục 3.6. Test: `CongKhongLuuAnhTest` trong `tests/test_da7_buoc1.py`. Chưa thử với webcam thật.
+- **Quy tắc:** `docs/LOGIC_CHAM_CONG.md` mục 3.6. Test: `CongKhongLuuAnhTest` trong `tests/test_da7_buoc1.py`.
+- **Chủ dự án đã thử trên webcam thật ngày 02/01/2027:** lượt đầu có ảnh, 3 lượt sau trong 10 phút không có ảnh, đúng quy tắc.
+- **Web nay nói rõ lý do (DA7 bước 3, 02/01/2027).** Trước đó ô ảnh của các lượt này chỉ để trống, người xem tưởng hỏng. Nay rê chuột vào ô ảnh ở
+  Lịch sử kiểm tra và Tổng quan thì thấy "Trùng lượt 19:26, không lưu thêm ảnh"; hộp chi tiết lượt có nút mở lượt có ảnh. Máy chủ tính lúc đọc
+  (`anh_trung_luot`) nên lượt cũ cũng có; cách lưu ảnh ở cổng không đổi. Test: `LuotTest` trong `tests/test_da7_buoc3.py`.
 - **Còn treo: ảnh lượt cổng (`data/anh_luot/`) chưa tự xoá theo hạn.** Việc xoá theo `giam_sat.luu_anh_ngay` chỉ áp dụng cho `data/giam_sat/`. Bước 1
   không xoá ảnh cũ nào. Cần chốt giữ ảnh bao nhiêu ngày rồi mới làm.
 
@@ -398,4 +402,24 @@ mã, lỗi ở test thì sửa phần chuẩn bị); không đổi kỳ vọng c
   tháng trước ai vắng thì thành "Nghỉ tuần". Ngày có đi làm không đổi.
 - **Tạm thời:** xuất Excel bảng công các tháng trước rồi mới đổi ngày nghỉ tuần hoặc ca mặc định của tổ. Chỉ cần đổi ca cho một số ngày thì phân ca
   cho đúng các ngày đó, ngày cũ không bị ảnh hưởng.
+- **Web có nhắc (DA7 bước 3):** trang Ca làm nhắc khi đổi ngày nghỉ hằng tuần, hộp đổi ca của tổ nhắc và chỉ sang trang Phân ca khi chỉ đổi vài ngày.
 - **Hết khi có chốt tháng ở DA7 bước 5:** tháng đã chốt giữ bản sao số liệu. Quy tắc: `docs/LOGIC_CHAM_CONG.md` mục 5.2.
+
+### 29. Chấm thủ công mở từ Lịch sử kiểm tra chưa đúng ngày cho người làm ca đêm (giới hạn đã biết, ghi 02/01/2027)
+
+- **Là gì:** nút "Chấm thủ công" ở Lịch sử kiểm tra và ở hộp chi tiết lượt mở ngày công theo **ngày lịch** của lượt. Người làm ca đêm quét lúc 05:40
+  sáng ngày 11 thì hộp mở ngày 11, trong khi lượt đó thuộc ngày công 10.
+- **Tạm thời:** với ca đêm thì mở ngày công từ Bảng công ngày (chọn ngày hôm trước) hoặc từ lời nhắc ở Việc cần xử lý; hai chỗ này đã đúng ngày.
+- **Hướng sửa:** máy chủ trả thêm ngày công của lượt để hộp mở đúng ngày. Chưa làm, vì nằm ngoài phạm vi DA7 bước 3.
+
+### 30. Bài test viết chưa chặt (có từ trước DA7 bước 3, sửa đầu bước 4, không đổi assert)
+
+- **a) Ba bài luôn hỏng khi chạy trong khoảng 23:30–24:00**, trên `b25d10e` cũng vậy. Ca thử kết thúc 23:59:59, mà từ DA7 bước 1 thì 30 phút cuối ca
+  không mở phiên. Hướng sửa: cố định giờ bằng `co_dinh_gio` trong `tests/app_helpers.py`.
+  - `test_co_mat_chua_cham_cong.DichVuTest.test_nhac_roi_cham_cong_o_cong_thi_dong`
+  - `test_pages.UiApiTest.test_tong_quan_co_ty_le_dat_va_nguoi_dang_co_mat`
+  - `test_pages.UiApiTest.test_cong_nhan_co_ten_nguoi_ghi_nhan_dong_y_va_bang_cong_gan_day`
+- **b) `frontend/tests/giao_dien.spec.js`, đoạn Bảng công ngày:** bảng chưa tải xong thì bài bỏ qua cả đoạn; tải xong mà có từ 2 công nhân thì hỏng,
+  vì `.dropdown-item` khớp menu của mọi dòng. Hướng sửa: chờ dòng đầu hiện ra, rồi chỉ chọn trong `.dropdown-menu.show`.
+- **c) `POST /api/phien` và `/api/phien/nhieu-nguoi` với ngày 9999-12-31 trả lỗi 500** (`OverflowError` trong `thanh_gio_ca`). Dùng bình thường không
+  gặp; nên trả 400.

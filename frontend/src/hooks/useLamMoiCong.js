@@ -1,15 +1,16 @@
 import { useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
+const CAC_BANG = ['ngay-cong', 'bang-cong-ngay', 'bang-cong-thang', 'bang-cong-cn', 'phep', 'viec-can-xu-ly', 'tong-quan',
+  'phan-ca', 'ca', 'to-doi', 'worker', 'ngay-le', 'ngay-ngung-viec']
+
 /**
- * Sau mỗi thao tác chấm công (phiên, phép, xác nhận không phép): tải lại mọi bảng có thể đổi số liệu:
- * ngày công đang mở, bảng công ngày / tháng, bảng công của công nhân, danh sách phép, Việc cần xử lý, Tổng quan.
+ * Sau mỗi thao tác chấm công (phiên, phép, xác nhận không phép) hoặc đổi ca, phân ca, ngày lễ, ngày ngừng việc, tổ: tải lại mọi bảng có thể
+ * đổi số liệu. Bảng không đang mở thì chỉ bị đánh dấu cũ, lần mở sau mới tải.
  */
 export function useLamMoiCong() {
   const qc = useQueryClient()
   return useCallback(() => {
-    for (const key of ['ngay-cong', 'bang-cong-ngay', 'bang-cong-thang', 'bang-cong-cn', 'phep', 'viec-can-xu-ly', 'tong-quan']) {
-      qc.invalidateQueries({ queryKey: [key] })
-    }
+    for (const key of CAC_BANG) qc.invalidateQueries({ queryKey: [key] })
   }, [qc])
 }

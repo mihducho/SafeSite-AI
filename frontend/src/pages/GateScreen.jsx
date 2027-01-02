@@ -347,6 +347,8 @@ export default function GateScreen() {
               <div className="gs-name">{result.cong_nhan?.ten ?? result.thong_bao}</div>
               {result.cong_nhan?.ma && <div className="gs-code">Mã {result.cong_nhan.ma}</div>}
               {result.cong_nhan && <div className="gs-msg">{tb.msg}</div>}
+              {/* chỉ hiện chữ, không đọc (loa chỉ đọc thong_bao và thong_bao_phu) */}
+              {result.ca_hom_nay && <div className="gs-ca">{result.ca_hom_nay}</div>}
               {tb.nhan.length > 0 && (
                 <div className="gs-tags">
                   {tb.nhan.map(({ icon: Icon, text }) => <span key={text}><Icon size={18} strokeWidth={1.75} />{text}</span>)}
@@ -416,7 +418,7 @@ export default function GateScreen() {
                   {recent.cong_nhan?.ma && <span className="gs-recent-card__code">{recent.cong_nhan.ma}</span>}
                 </div>
                 <div className="gs-recent-card__sub">
-                  {[tbRecent.chao, tbRecent.msg, ...tbRecent.nhan.map((n) => n.text), tbRecent.phu].filter(Boolean).join(' · ')}
+                  {[tbRecent.chao, tbRecent.msg, recent.ca_hom_nay, ...tbRecent.nhan.map((n) => n.text), tbRecent.phu].filter(Boolean).join(' · ')}
                 </div>
               </div>
               <div className={`gs-recent-card__pill ${recent.mau ?? 'neutral'}`}>

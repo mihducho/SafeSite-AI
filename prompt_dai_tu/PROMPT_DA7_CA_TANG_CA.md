@@ -41,7 +41,7 @@ Quy tắc đầy đủ: các chỗ ghi "DA7" trong `docs/LOGIC_CHAM_CONG.md`. Te
 | Ngày lễ dương lịch | trong `scripts/khoi_tao_danh_muc.py`, bốn ngày | script riêng `scripts/khoi_tao_ngay_le.py`, có thêm 24/11 (từ 2026) và 27/07 (từ 2027) |
 | Kỳ vọng của test cũ (CA1) | không sửa | sửa hai con số đếm truy vấn (`tests/test_da7_buoc1.py`, `tests/test_co_mat_chua_cham_cong.py`) và một dòng kiểm khoá của `attendance` (`tests/test_migrations.py`, chủ dự án đã duyệt) |
 
-Để lại cho bước 3, vì cần API: CA13 trả mã 400, CA14 (tổ trưởng phân ca tổ khác bị từ chối), cột Excel của CA15. Trang Cấu hình ca hiện nay vẫn từ chối ca qua đêm.
+Ba việc cần API nên làm ở bước 3: CA13 trả mã 400, CA14 (tổ trưởng phân ca tổ khác bị từ chối), cột Excel của CA15.
 
 Test: `tests/test_da7_buoc2.py`, 90 test. Số trong tên test là số tình huống dưới đây. Ca đêm mẫu: 22:00–06:00, nghỉ 02:00 trong 60 phút.
 
@@ -68,6 +68,48 @@ Test: `tests/test_da7_buoc2.py`, 90 test. Số trong tên test là số tình hu
 **Bước 3. API và trang web:** ca, phân ca, ngày lễ, ngừng việc; phép từ ngày đến ngày; chấm bù cả tổ một lần; cảnh báo khi hai ca cách nhau dưới 12 giờ.
 - Ngưng ca mặc định của hệ thống: trang web phải hỏi lại trước khi ngưng, nêu rõ tên và giờ của ca sẽ thay (ca đang dùng có id nhỏ nhất kế tiếp; điểm N13 trong `docs/LOGIC_CHAM_CONG.md`).
 
+**Bước 3 đã làm ngày 02/01/2027, chờ soát.** Không có migration. Prompt của bước 3 có những chỗ khác mục trên hoặc khác phần A.5 cũ. Các chỗ đó theo cột "Nay":
+
+| Chỗ khác | Kế hoạch trên hoặc phần A.5 cũ | Nay |
+|---|---|---|
+| Xoá phân ca | `DELETE /api/phan-ca` | `POST /api/phan-ca/xoa`, vì lệnh có danh sách người và khoảng ngày |
+| Ngưng, dùng lại ca | không nói API | `POST /api/ca/{id}/ngung` kèm `ca_thay_id`, `POST /api/ca/{id}/dung-lai` |
+| Ca mặc định hệ thống | chọn được ở trang Cấu hình ca | không chọn; vẫn là ca đang dùng có id nhỏ nhất, trên web gọi là "Ca chung" |
+| Cách phân ca trên web | chọn nhiều ô rồi gán ca | tích chọn người, chọn ca và khoảng ngày, xem trước số ngày và cảnh báo rồi mới ghi; bấm một ô để đổi một ngày |
+| Tổ trưởng phân ca | chỉ tổ mình | chỉ tổ mình và chỉ từ hôm nay trở đi |
+| Trang ngày lễ | trang "Ngày lễ" trong Cài đặt | trang "Lễ, ngừng việc" trong nhóm Chấm công, hai thẻ |
+| Ngày ngừng việc | chưa nói ai nhập | người có `cham_cong.sua` (nhân sự, quản trị) |
+| Ngày lễ dương lịch | chạy script | thêm nút "Thêm các ngày cố định" trên web, có gợi ý nghỉ bù và nhắc ngày còn thiếu; script vẫn dùng được |
+| Phép từ ngày đến ngày | chưa nói cách lưu | mỗi ngày một dòng phép; "một đợt" nhận ra bằng các cột có sẵn, không thêm cột |
+| Chấm bù cả tổ | cả tổ một lần | tối đa 100 người tuỳ chọn; thêm giờ vào, giờ ra hoặc chỉ nhập giờ ra; một người lỗi thì không ghi cho ai |
+| Cột Ca, Làm đêm của Excel | chưa nói ở sheet nào | cột Ca, Làm đêm (phút), Ngày lễ ở "Chi tiet"; "Bang cong" thêm bốn cột tổng và ký hiệu L, N, P, CT |
+| Màn hình cổng khi ngoài giờ vào | nói đúng giờ ca của người đó | câu chính giữ nguyên, thêm dòng phụ "Ca hôm nay: …", chỉ hiện chữ, không đọc |
+| Lượt không có ảnh | chưa có trong kế hoạch | web nói lượt nào đã có ảnh, tính lúc đọc |
+
+Test: `tests/test_da7_buoc3.py`, 58 test, số trong tên test là số tình huống dưới đây; giao diện: `frontend/tests/ca_lam.spec.js`, 12 bài.
+
+1. Quyền: sáu vai trò × mọi API mới.
+2. Thêm, sửa ca qua đêm; trùng tên, nghỉ ngoài giờ ca bị từ chối; `PATCH /api/ca-lam` vẫn từ chối ca qua đêm.
+3. Ngưng ca chung: thiếu hoặc sai ca thay vào thì từ chối, không đổi gì; đúng thì ngưng.
+4. Ngưng ca đang là ca của tổ hoặc đã phân cho ngày tới: từ chối. Dùng lại ca.
+5. Ca của tổ: đặt, bỏ; ca hôm nay của công nhân đúng nguồn (phân ca, ca của tổ, ca chung).
+6. Chuyển tổ từ ngày: bảng công tổ cũ, tổ mới đúng theo ngày; ngày sai bị từ chối.
+7. CA13: phân ca cho ngày đã có công theo ca khác: 400, nêu người và ngày, không ai được phân.
+8. CA14: tổ trưởng phân ca, bỏ phân ca của tổ khác, lệnh trộn hai tổ, ngày hôm qua: 403; tổ mình từ hôm nay: được.
+9. Xem trước: không ghi dòng nào, không có nhật ký; số ngày bằng lúc ghi thật.
+10. Nghỉ dưới 12 giờ: 11 giờ 59 có cảnh báo, đúng 12 giờ không; xét cả ngày liền trước và liền sau; qua ngày nghỉ hoặc cùng một ca thì không.
+11. Cảnh báo ghi đè phân ca cũ, cảnh báo phép theo giờ.
+12. Lưới phân ca: nguồn ca, ngày khoá, ngày ở tổ khác không lộ ca; số truy vấn không tăng theo số người, số ngày.
+13. Ngày lễ: thêm một khoảng, trùng một ngày thì không thêm ngày nào; tạo sẵn hai lần; 30/04/2028 gợi ý bù 02/05/2028, thêm xong thì hết gợi ý; các ngày còn thiếu.
+14. Ngừng việc: cả công trường, một tổ, trùng ngày; tổ trưởng: 403.
+15. Phép nhiều ngày: bỏ Chủ nhật và ngày lễ; trùng một ngày thì không tạo ngày nào; quá 31 ngày, quá hạn báo trước, toàn ngày nghỉ: 400.
+16. Tổ trưởng xin 5 ngày: một mục ở Việc cần xử lý; duyệt, từ chối, huỷ cả đợt; một phép sai trạng thái thì không đổi phép nào; lẫn hai công nhân: 400.
+17. Chấm bù nhiều người: thêm phiên, đóng phiên, ca đêm; một người lỗi thì không ghi cho ai, lỗi nêu đủ người.
+18. "(hôm sau)" trong ngày công, phép, phiên của ca đêm; ca ngày không có.
+19. CA15, Excel: L, N, P, CT, vắng để trống, cột mới đúng số, 14 cột cuối giữ nguyên, số truy vấn không tăng.
+20. Ảnh trùng lượt: trong 10 phút có, đúng 10 phút không, khác người, khác lý do, lượt không nhận ra thì không; danh sách thêm nhiều nhất một truy vấn.
+21. Màn hình cổng: dòng phụ đúng ca của người đó, cả ca ngày và ca đêm; câu chính không đổi.
+
 **Bước 4. Tăng ca (migration `0008`):** như phần B. Thêm: có tăng ca đã duyệt thì hạn "thiếu giờ ra" tính từ lúc hết tăng ca.
 
 **Bước 5. Chốt bảng công tháng, đóng DA7:**
@@ -79,6 +121,8 @@ Test: `tests/test_da7_buoc2.py`, 90 test. Số trong tên test là số tình hu
 > Ghi chú lúc làm bước 1: kịch bản 5, 20, 25, 28, 30 của `scripts/kich_ban_cham_cong.py` đã đổi kết quả. Từ bước 2, chỗ nào phần A yêu cầu "36 kịch bản giống hệt" thì so với `docs/bao_cao/ket_qua_goc/kich_ban_cham_cong_ket_qua_da7_b1.txt`, không so với bản cũ.
 >
 > Ghi chú lúc làm bước 2: script có thêm kịch bản 37 đến 44 (ca đêm, lễ, ngừng việc, đổi tổ), 36 kịch bản cũ không đổi kết quả. Từ bước 3 so với `docs/bao_cao/ket_qua_goc/kich_ban_cham_cong_ket_qua_da7_b2.txt`; kịch bản 23 có số ngẫu nhiên, mỗi lần chạy một khác.
+>
+> Ghi chú lúc làm bước 3: so với `…_da7_b2.txt`, chỉ kịch bản 28 khác, và chỉ ở phần in Excel: thêm bốn cột tổng, ba cột chi tiết và dòng chú thích ký hiệu; mọi cột cũ giữ nguyên số. Chưa ghi tệp kết quả mới vào `docs/bao_cao` (để tới DA8), nên bước 4 vẫn so với `…_da7_b2.txt`, trừ phần in Excel của kịch bản 28.
 
 ---
 

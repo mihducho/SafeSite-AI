@@ -16,10 +16,13 @@ from sqlalchemy import literal, null, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models import Attendance, DotLamViec, LichSuTo, NgayLe, NgayNgungViec, PhanCa, Shift, Team, Worker
-from app.services.tinh_cong import HUY, GioCa
+from app.services.tinh_cong import HUY, GioCa, nghi_tuan_tu_cau_hinh
 
 MOT_NGAY = timedelta(days=1)
+HOM_SAU = " (hôm sau)"  # ghi sau gio:phut cua sang hom sau ngay cong
 CHUA_CO_CA = "Chưa có ca làm trong CSDL: chạy scripts\\seed_demo.py"
+# LichCa.nguon_ca: ca cua mot ngay lay tu dau
+NGUON_PHAN_CA, NGUON_TO, NGUON_CA_CHUNG, NGUON_GIO_CONG = "phan_ca", "to", "ca_chung", "gio_cong"
 
 
 class ChamCongError(ValueError):
@@ -33,6 +36,24 @@ def mui_gio(att_cfg: dict) -> ZoneInfo:
 def ngay_cong(t: datetime, tz: ZoneInfo) -> date:
     """Ngay theo gio Viet Nam (vd 23:30 UTC ngay 28 = 06:30 ngay 29 o Viet Nam)."""
     return t.astimezone(tz).date()
+
+
+def kiem_tra_nam(nam: int) -> None:
+    """O chon ngay cua trinh duyet nhan ca nam 0026: bao loi thay vi luu ngay vo nghia."""
+    if not 2000 <= nam <= 2100:
+        raise ChamCongError(f"Năm {nam} không hợp lệ, cần từ 2000 đến 2100")
+
+
+def moi_ngay(tu: date, den: date, toi_da: int, viec: str) -> list[date]:
+    """Moi ngay cua [tu, den] cho mot lenh nhieu ngay. viec: chu trong cau loi, vd "phân ca"."""
+    so_ngay = (den - tu).days + 1
+    if so_ngay < 1:
+        raise ChamCongError("Đến ngày phải từ ngày bắt đầu trở đi")
+    if so_ngay > toi_da:
+        raise ChamCongError(f"Mỗi lần {viec} tối đa {toi_da} ngày (đang chọn {so_ngay} ngày)")
+    for d in (tu, den):
+        kiem_tra_nam(d.year)
+    return [tu + i * MOT_NGAY for i in range(so_ngay)]
 
 
 # --- gio cua mot ca ---
@@ -59,6 +80,17 @@ def gio_ca(shift: Shift, ngay: date, tz: ZoneInfo) -> GioCa:
                         shift.early_checkin_minutes)
 
 
+def chu_gio_ca(bat_dau: time, ket_thuc: time) -> str:
+    """"07:00–17:00", ca qua dem "22:00–06:00 (hôm sau)"."""
+    return f"{bat_dau:%H:%M}–{ket_thuc:%H:%M}" + (HOM_SAU if ket_thuc <= bat_dau else "")
+
+
+def ca_gon_json(s: Shift) -> dict:
+    """Du de goi ten mot ca: ten, gio, co qua dem khong."""
+    return {"id": s.id, "name": s.name, "start_time": f"{s.start_time:%H:%M}", "end_time": f"{s.end_time:%H:%M}",
+            "qua_dem": s.end_time <= s.start_time}
+
+
 def gio_ca_ngay(att: Attendance | None, shift: Shift, ngay: date, tz: ZoneInfo) -> GioCa:
     """Gio ca cua 1 ngay: ban chep trong dong cong (luc tao dong) neu co, khong thi ca hien tai."""
     if att is None or att.ca_bat_dau is None:
@@ -76,6 +108,11 @@ def khung_nhap_gio(ca: GioCa) -> tuple[datetime, datetime]:
     return dau, dau + MOT_NGAY
 
 
+def moc_hom_sau(ca: GioCa) -> str | None:
+    """Ca qua dem: gio:phut nhap tay truoc moc nay la cua sang hom sau. Ca thuong: None."""
+    return f"{khung_nhap_gio(ca)[1]:%H:%M}" if ca.qua_dem else None
+
+
 def thoi_diem(gio: time, ca: GioCa) -> datetime:
     """Gio:phut nhap tay -> thoi diem trong khung_nhap_gio: voi ca qua dem, gio nho hon diem giua la cua sang hom sau."""
     dau, _ = khung_nhap_gio(ca)
@@ -86,7 +123,7 @@ def thoi_diem(gio: time, ca: GioCa) -> datetime:
 def kiem_tra_thu_tu(tu: datetime, den: datetime, ca: GioCa, loi: str) -> None:
     """den phai sau tu. Ca qua dem: nhac moc chia ngay, vi nguoi nhap chi thay gio:phut."""
     if den <= tu:
-        raise ChamCongError(loi + (f" (ca qua đêm: giờ trước {khung_nhap_gio(ca)[1]:%H:%M} là của sáng hôm sau)" if ca.qua_dem else ""))
+        raise ChamCongError(loi + (f" (ca qua đêm: giờ trước {moc_hom_sau(ca)} là của sáng hôm sau)" if ca.qua_dem else ""))
 
 
 def ngay_nghi_tuan(shift: Shift, att_cfg: dict, att: Attendance | None = None) -> list[str]:
@@ -96,6 +133,10 @@ def ngay_nghi_tuan(shift: Shift, att_cfg: dict, att: Attendance | None = None) -
         if ds is not None:
             return [x for x in ds.split(",") if x]
     return list(att_cfg.get("ngay_nghi_tuan") or [])
+
+
+def la_nghi_tuan(shift: Shift, ngay: date, att_cfg: dict, att: Attendance | None = None) -> bool:
+    return ngay.weekday() in nghi_tuan_tu_cau_hinh({"ngay_nghi_tuan": ngay_nghi_tuan(shift, att_cfg, att)})
 
 
 def chep_gio_ca(att: Attendance, shift: Shift, att_cfg: dict) -> None:
@@ -172,12 +213,17 @@ class LichCa:
     Tao SAU khi da giu khoa_cong_nhan: khoa bo moi doi tuong da doc truoc do. worker_ids: chi nhung nguoi nay (None = moi nguoi)."""
 
     def __init__(self, db: Session, att_cfg: dict, tu: date, den: date, worker_ids=None):
-        self._db, self._worker_ids = db, None if worker_ids is None else list(worker_ids)
+        self._db, self._att_cfg, self._worker_ids = db, att_cfg, None if worker_ids is None else list(worker_ids)
         self.tu, self.den, self.tz = tu, den, mui_gio(att_cfg)
 
     @cached_property
     def _dl(self) -> _DuLieu:
         return _nap(self._db, self.tu, self.den, self._worker_ids)
+
+    @property
+    def cac_ca(self) -> list[Shift]:
+        """Moi ca, ke ca ca da ngung dung, theo id."""
+        return list(self._dl.ca.values())
 
     @property
     def ca_he_thong(self) -> Shift:
@@ -215,6 +261,21 @@ class LichCa:
             return self._dl.ca[att.shift_id], att
         ca = self.ca(worker, ngay)
         return ca, att if att is not None and att.shift_id == ca.id else None
+
+    def nguon_ca(self, worker: Worker, ngay: date, att: Attendance | None = None) -> str:
+        """Ca cua ngay (ca_cua_dong) lay tu dau: phan ca rieng, ca cua to ngay do, ca chung. NGUON_GIO_CONG: ca ma dong cong con giu, khac ca
+        theo lich bay gio (ca cua to hoac ca chung da doi sau khi nguoi do di lam)."""
+        if self.ca_cua_dong(worker, ngay, att)[0] is not self.ca(worker, ngay):
+            return NGUON_GIO_CONG
+        if (worker.id, ngay) in self._dl.phan_ca:
+            return NGUON_PHAN_CA
+        to = self.to(worker, ngay)
+        return NGUON_TO if to is not None and to.ca_mac_dinh_id is not None else NGUON_CA_CHUNG
+
+    def nghi_tuan(self, worker: Worker, ngay: date, att: Attendance | None = None) -> bool:
+        """Ngay nghi hang tuan cua ca ngay do."""
+        ca, ban_chep = self.ca_cua_dong(worker, ngay, att)
+        return la_nghi_tuan(ca, ngay, self._att_cfg, ban_chep)
 
     def gio_ca(self, worker: Worker, ngay: date, att: Attendance | None = None) -> GioCa:
         ca, ban_chep = self.ca_cua_dong(worker, ngay, att)

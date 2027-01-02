@@ -4,8 +4,8 @@ import { useSelector } from 'react-redux'
 import { useQuery } from '@tanstack/react-query'
 import { Dropdown } from 'react-bootstrap'
 import {
-  Award, Building2, CalendarDays, CalendarRange, Cctv, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo,
-  LogOut, MonitorPlay, PanelLeftClose, PanelLeftOpen, ScrollText, Settings2, TriangleAlert, UserCog, Users, UsersRound,
+  Award, Building2, CalendarClock, CalendarDays, CalendarOff, CalendarRange, Cctv, ChevronDown, Clock, Code2, History, KeyRound, LayoutDashboard,
+  LifeBuoy, ListTodo, LogOut, MonitorPlay, PanelLeftClose, PanelLeftOpen, ScrollText, Settings2, TriangleAlert, UserCog, Users, UsersRound,
 } from 'lucide-react'
 import { selectUser } from '../../store/authSlice.js'
 import { layViecCanXuLy } from '../../api/endpoints.js'
@@ -41,6 +41,8 @@ const NAV = [
     { to: '/bang-cong', icon: CalendarDays, label: 'Bảng công ngày' },
     { to: '/bang-cong-thang', icon: CalendarRange, label: 'Bảng công tháng' },
     { to: '/viec-can-xu-ly', icon: ListTodo, label: 'Việc cần xử lý', badge: 'viec' },
+    { to: '/phan-ca', icon: CalendarClock, label: 'Phân ca' },
+    { to: '/ngay-nghi', icon: CalendarOff, label: 'Lễ, ngừng việc' },
     { to: '/cau-hinh-ca', icon: Clock, label: 'Ca làm' },
   ] },
   { group: 'Hệ thống', items: [

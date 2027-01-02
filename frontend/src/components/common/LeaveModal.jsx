@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Form, Modal, Spinner } from 'react-bootstrap'
 import { CircleAlert } from 'lucide-react'
-import { themPhep } from '../../api/endpoints.js'
+import { themPhep, themPhepNhieuNgay } from '../../api/endpoints.js'
 import { useLamMoiCong } from '../../hooks/useLamMoiCong.js'
 import { hhmm, thuNgay } from '../../lib/format.js'
 import { LOAI_PHEP } from '../../lib/labels.js'
@@ -24,9 +24,17 @@ const TINH_CONG = {
   ra_ngoai_cong_viec: 'Có tính công (thời gian ra ngoài trong khoảng này được cộng vào công quy đổi)',
 }
 
+/** Câu báo sau khi lưu: r là một phép, hoặc { so_ngay, phep, bo_qua } của phép từ ngày đến ngày */
+function cauDaThem(r) {
+  const p = r.phep ? r.phep[0] : r
+  if (!r.phep) return p.trang_thai === 'cho_duyet' ? `Đã gửi đề nghị phép, chờ duyệt: ${p.mo_ta}` : `Đã thêm phép: ${p.mo_ta}`
+  const so = `${r.so_ngay} ngày${r.bo_qua.length ? `, bỏ ${r.bo_qua.length} ngày nghỉ` : ''}`
+  return p.trang_thai === 'cho_duyet' ? `Đã gửi đề nghị phép ${so}, chờ duyệt` : `Đã thêm phép ${so}`
+}
+
 /**
  * Form thêm phép (dùng trong modal Thêm phép và tab Phép của modal ngày công).
- * defaults = { loai, ngay, tu_gio, den_gio }; lockDate = không cho đổi ngày (đang xem 1 ngày cụ thể).
+ * defaults = { loai, ngay, tu_gio, den_gio }; lockDate = không cho đổi ngày (đang xem 1 ngày cụ thể), cũng không có ô Đến ngày.
  */
 export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onCancel, submitLabel = 'Thêm phép' }) {
   const lamMoi = useLamMoiCong()
@@ -34,18 +42,20 @@ export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onC
   const choDuyet = !co(Q.PHEP_DUYET)   // tổ trưởng: phép tạo ra ở trạng thái chờ duyệt
   const [loai, setLoai] = useState(defaults.loai ?? 've_som')
   const [ngay, setNgay] = useState(defaults.ngay ?? '')
+  const [denNgay, setDenNgay] = useState('')   // trống hoặc bằng ngày đầu: phép một ngày
+  const nhieuNgay = !!denNgay && denNgay !== ngay
   const [tu, setTu] = useState(defaults.tu_gio ?? '')
   const [den, setDen] = useState(defaults.den_gio ?? '')
   const [tinhCong, setTinhCong] = useState(defaults.tinh_cong ?? (defaults.loai === 'ra_ngoai_cong_viec'))
   const [lyDo, setLyDo] = useState('')
   const [error, setError] = useState('')
   const save = useMutation({
-    mutationFn: themPhep,
+    mutationFn: (body) => (body.tu_ngay ? themPhepNhieuNgay(body) : themPhep(body)),
     meta: { silent: true },
-    onSuccess: (p) => {
-      toast.success(p.trang_thai === 'cho_duyet' ? `Đã gửi đề nghị phép, chờ duyệt: ${p.mo_ta}` : `Đã thêm phép: ${p.mo_ta}`)
+    onSuccess: (r) => {
+      toast.success(cauDaThem(r))
       lamMoi()
-      onDone?.(p)
+      onDone?.()
     },
     onError: (err) => setError(err.message),
   })
@@ -54,7 +64,7 @@ export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onC
     e.preventDefault()
     try {
       if (!ngay) throw new Error('Chọn ngày của phép.')
-      const body = { worker_id: worker.id, ngay, loai, ly_do: lyDo, tinh_cong: tinhCong }
+      const body = { worker_id: worker.id, ...(nhieuNgay ? { tu_ngay: ngay, den_ngay: denNgay } : { ngay }), loai, ly_do: lyDo, tinh_cong: tinhCong }
       if (loai === 've_som') body.tu_gio = hhmm(tu, 'Được về từ') ?? (() => { throw new Error('Nhập giờ được phép về.') })()
       if (loai === 'di_muon') body.den_gio = hhmm(den, 'Dự kiến đến') ?? (() => { throw new Error('Nhập giờ dự kiến đến.') })()
       if (loai === 'ra_ngoai_cong_viec') {
@@ -82,11 +92,15 @@ export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onC
       </Form.Group>
       <div className="row g-3 mb-3">
         <Form.Group className="col-sm-6">
-          <Form.Label htmlFor="p-ngay">Ngày</Form.Label>
+          <Form.Label htmlFor="p-ngay">{lockDate ? 'Ngày' : 'Từ ngày'}</Form.Label>
           {lockDate
             ? <div className="form-static num">{thuNgay(ngay)}</div>
             : <Form.Control id="p-ngay" type="date" value={ngay} onChange={(e) => setNgay(e.target.value)} />}
         </Form.Group>
+        {!lockDate && (
+          <Form.Group className="col-sm-6"><Form.Label htmlFor="p-den-ngay">Đến ngày (trống = một ngày)</Form.Label>
+            <Form.Control id="p-den-ngay" type="date" value={denNgay} min={ngay || undefined} onChange={(e) => setDenNgay(e.target.value)} /></Form.Group>
+        )}
         {loai === 've_som' && (
           <Form.Group className="col-sm-6"><Form.Label htmlFor="p-tu">Được về từ</Form.Label><TimeInput id="p-tu" value={tu} onChange={setTu} /></Form.Group>
         )}
@@ -100,6 +114,7 @@ export function LeaveForm({ worker, defaults = {}, lockDate = false, onDone, onC
           </>
         )}
       </div>
+      {nhieuNgay && <div className="small muted mb-3">Mỗi ngày một phép. Ngày nghỉ hằng tuần và ngày lễ trong khoảng này được bỏ ra.</div>}
       {TINH_CONG[loai] && (
         <Form.Check className="mb-3" id="p-tinh-cong" checked={tinhCong} onChange={(e) => setTinhCong(e.target.checked)}
           label={TINH_CONG[loai]} />

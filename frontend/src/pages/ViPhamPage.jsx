@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FilterX, ListChecks, Plus, ShieldCheck } from 'lucide-react'
 import { layDanhSachCongNhan, layDanhSachViPham } from '../api/endpoints.js'
-import { Card, EmptyRow, EmptyState, PageHead, Pager, Segmented, SkeletonRows, StatusBadge } from '../components/common/ui.jsx'
+import { Card, EmptyRow, EmptyState, OChon, PageHead, Pager, Segmented, SkeletonRows, StatusBadge } from '../components/common/ui.jsx'
 import { LinkBienBan, TabViPham } from '../components/vipham/BienBanChung.jsx'
 import GhiViPhamModal from '../components/vipham/GhiViPhamModal.jsx'
 import { AnhNho, DanhSachGon, KeoDai, TenNguoi, gioViPham } from '../components/vipham/ViPhamChung.jsx'
@@ -20,17 +20,6 @@ import { showToast } from '../lib/toast.js'
 import { selectUser } from '../store/authSlice.js'
 
 const LOC = ['loai', 'cong_nhan_id', 'danh_tinh', 'mon', 'trang_thai']
-
-/** Ô vuông để chọn; vùng bấm rộng hơn ô cho dễ bấm trên điện thoại. motPhan: mới chọn một phần (ô chọn cả trang) */
-function OChon({ chon, motPhan = false, onDoi, ten, children }) {
-  return (
-    <label className="vp-chon" onClick={(ev) => ev.stopPropagation()}>
-      <input type="checkbox" className="form-check-input" checked={chon} onChange={onDoi} aria-label={ten}
-        ref={(o) => { if (o) o.indeterminate = motPhan }} />
-      {children}
-    </label>
-  )
-}
 
 /** Dòng của bảng; xem mọi ngày thì chia nhóm theo ngày */
 function cacDong(ds, chiaNgay, soCot, dongCua) {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, ImageOff } from 'lucide-react'
 import { getUrlAnhLuot } from '../../api/endpoints.js'
+import { gioHomSau } from '../../lib/format.js'
 import { NGUON, TRANG_THAI_PHIEN } from '../../lib/labels.js'
 import { Pill, StatusBadge } from './ui.jsx'
 
@@ -30,7 +31,7 @@ export default function SessionList({ phien, actions, onOpenCheck, compact = fal
           <li key={p.id} className={p.trang_thai === 'huy' ? 'cancelled' : ''}>
             <span className="seg-idx num">{i + 1}</span>
             <span className="seg-time num">
-              {p.vao}<ArrowRight size={13} strokeWidth={1.5} />{p.ra ?? <span className="muted">chưa ra</span>}
+              {gioHomSau(p.vao, p.vao_hom_sau)}<ArrowRight size={13} strokeWidth={1.5} />{gioHomSau(p.ra, p.ra_hom_sau) ?? <span className="muted">chưa ra</span>}
             </span>
             {!compact && (
               <span className="seg-thumbs">

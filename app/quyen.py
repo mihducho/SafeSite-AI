@@ -5,7 +5,7 @@ bang vai tro rieng (quyet dinh 22/12/2026, DE_TAI_DO_AN.md muc 13).
   du lieu cu chay duoc; migration 0003_phan_quyen doi "admin" -> "quan_tri" trong CSDL.
 - MA_TRAN: moi dong 1 ma quyen, ghi muc cua tung vai tro: CO (moi to) hoac TO (chi to minh); vai tro khong co trong dong
   = khong co quyen. Dong nao cua DE_TAI_DO_AN.md muc 5 co hai muc (vd "Chung chi: Co / Xem") thi tach hai ma (.xem / .sua).
-  Quyen cua module chua lam (chung chi, suc khoe, giam sat, vi pham, tang ca, phan ca) khai bao san cho DA3, DA5-DA7.
+  Quyen tang ca khai bao san cho DA7 buoc 4.
 - co_quyen(user, ma): vai tro co ma do (CO hoac TO). Pham vi to: pham_vi_to(user) = None (moi to) hoac id to cua to
   truong. To truong: MOI du lieu deu chi trong to minh (cong nhan, bang cong, luot, phep...), tru man hinh cong.
 - yeu_cau(*ma): dependency FastAPI. Chua dang nhap / tai khoan bi khoa -> 401 (app/auth.py current_user). Khong co ma

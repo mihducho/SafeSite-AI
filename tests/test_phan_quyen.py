@@ -226,6 +226,26 @@ class MaTranTest(PhanQuyenCase):
             ("GET", "/api/tai-khoan", None, ("tai_khoan.quan_ly",)),
             ("GET", "/api/nhat-ky-he-thong", None, ("nhat_ky_he_thong.xem",)),
             ("GET", "/api/toi", None, ()),
+            # DA7 buoc 3 (app/routers/ca.py va 3 API nhieu ngay / nhieu nguoi)
+            ("GET", "/api/ca", None, ("cham_cong.xem", "cau_hinh.sua", "phan_ca.sua")),
+            ("POST", "/api/ca", {}, ("cau_hinh.sua",)),
+            ("PATCH", "/api/ca/999999", {}, ("cau_hinh.sua",)),
+            ("POST", "/api/ca/999999/ngung", None, ("cau_hinh.sua",)),
+            ("POST", "/api/ca/999999/dung-lai", None, ("cau_hinh.sua",)),
+            ("POST", "/api/to-doi/999999/ca-mac-dinh", {}, ("cong_nhan.sua",)),
+            ("GET", "/api/phan-ca", None, ("phan_ca.sua", "cham_cong.xem")),
+            ("POST", "/api/phan-ca", {}, ("phan_ca.sua",)),
+            ("POST", "/api/phan-ca/xoa", {}, ("phan_ca.sua",)),
+            ("GET", "/api/ngay-le", None, ("cham_cong.xem", "cau_hinh.sua")),
+            ("POST", "/api/ngay-le", {}, ("cau_hinh.sua",)),
+            ("POST", "/api/ngay-le/tao-san", {}, ("cau_hinh.sua",)),
+            ("DELETE", "/api/ngay-le/999999", None, ("cau_hinh.sua",)),
+            ("GET", "/api/ngay-ngung-viec", None, ("cham_cong.xem", "cau_hinh.sua")),
+            ("POST", "/api/ngay-ngung-viec", {}, ("cham_cong.sua",)),
+            ("DELETE", "/api/ngay-ngung-viec/999999", None, ("cham_cong.sua",)),
+            ("POST", "/api/phep/nhieu-ngay", {}, ("phep.de_nghi",)),
+            ("POST", "/api/phep/nhieu", {}, ("phep.de_nghi", "phep.duyet")),
+            ("POST", "/api/phien/nhieu-nguoi", {}, ("cham_cong.sua",)),
         ]
 
     def test_q2_moi_vai_tro_goi_api_dai_dien_dung_ma_tran(self):

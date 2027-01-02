@@ -1,9 +1,15 @@
 import { CircleMinus, Eye, ImageOff, LogIn, LogOut, PencilLine, Repeat, ScanFace } from 'lucide-react'
 import { gio, soVN, thuNgay } from '../../lib/format.js'
-import { HANH_DONG, KET_QUA, MAT, thieuText } from '../../lib/labels.js'
+import { HANH_DONG, KET_QUA, MAT, thieuText, viSaoKhongAnh } from '../../lib/labels.js'
 import { EmptyRow, RowMenu, SkeletonRows, StatusBadge } from './ui.jsx'
 
 const ACTION_ICON = { ghi_vao: LogIn, ghi_ra: LogOut, bo_qua_trung: Repeat, khong_ghi: CircleMinus }
+
+/** Ảnh nhỏ của một lượt. Lượt không có ảnh là ô trống, rê chuột cho biết vì sao */
+export function AnhLuot({ c, style }) {
+  return c.anh ? <img className="thumb" src={c.anh} alt="" loading="lazy" style={style} />
+    : <span className="thumb thumb--empty" title={viSaoKhongAnh(c)} style={style}><ImageOff size={18} strokeWidth={1.5} /></span>
+}
 
 /** Cột "Chấm công": icon vào/ra + chữ */
 export function ChamCongCell({ value }) {
@@ -37,7 +43,7 @@ export default function CheckTable({ ds, loading, onOpen, onManual, dayTotals, e
       <tr key={c.id} className="clickable" onClick={() => onOpen(c.id)}>
         <td className="shrink">
           <div className="d-flex align-items-center gap-3">
-            {c.anh ? <img className="thumb" src={c.anh} alt="" loading="lazy" /> : <span className="thumb thumb--empty"><ImageOff size={18} /></span>}
+            <AnhLuot c={c} />
             <span className="num" style={{ fontWeight: 600 }}>{gio(c.thoi_diem, true)}</span>
           </div>
         </td>

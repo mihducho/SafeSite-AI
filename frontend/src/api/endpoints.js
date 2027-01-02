@@ -108,10 +108,17 @@ export const themPhien = (body) => client.post('/phien', body).then(data)
 /** { gio_vao?, gio_ra?, ly_do } (giờ ra cho phiên mở / thiếu giờ ra = đóng phiên) */
 export const suaPhien = (id, body) => client.patch(`/phien/${id}`, body).then(data)
 export const huyPhien = (id, lyDo) => client.post(`/phien/${id}/huy`, { ly_do: lyDo }).then(data)
+/** { worker_ids, ngay, gio_vao, gio_ra, ly_do } -> { so_nguoi }. Có giờ vào: thêm một phiên cho từng người; chỉ có giờ ra: đóng phiên chưa có giờ ra của
+ *  từng người. Một người sai thì không ghi cho ai */
+export const chamBuNhieuNguoi = (body) => client.post('/phien/nhieu-nguoi', body).then(data)
 /** params: { worker_id, ngay, tu, den, ca_huy, trang_thai } -> { ds } */
 export const layDanhSachPhep = (params = {}) => client.get('/phep', { params }).then(data)
 /** { worker_id, ngay, loai, tu_gio?, den_gio?, tinh_cong?, ly_do } */
 export const themPhep = (body) => client.post('/phep', body).then(data)
+/** Như themPhep, tu_ngay và den_ngay thay cho ngay; mỗi ngày một phép, tự bỏ ngày nghỉ hằng tuần và ngày lễ -> { so_ngay, phep, bo_qua: [{ ngay, ly_do }] } */
+export const themPhepNhieuNgay = (body) => client.post('/phep/nhieu-ngay', body).then(data)
+/** hanhDong: duyet | tu_choi | huy; ids: các phép của CÙNG một công nhân. Một phép không làm được thì không đổi phép nào -> { so_phep, ds } */
+export const xuLyNhieuPhep = (hanhDong, ids, lyDo = null) => client.post('/phep/nhieu', { hanh_dong: hanhDong, ids, ly_do: lyDo }).then(data)
 export const huyPhep = (id, lyDo) => client.post(`/phep/${id}/huy`, { ly_do: lyDo }).then(data)
 /** Duyệt phép đang chờ duyệt (ngày công tính lại) */
 export const duyetPhep = (id) => client.post(`/phep/${id}/duyet`).then(data)
@@ -127,10 +134,38 @@ export const xacNhanVang = (workerId, ngay, lyDo) =>
 export const boQuaChuaChamCong = (workerId, ngay, lyDo) =>
   client.post('/viec-can-xu-ly/bo-qua-chua-cham-cong', { worker_id: workerId, ngay, ly_do: lyDo }).then(data)
 
-// ─── CA LÀM ────────────────────────────────────────────────────────────────────
-export const layCaLam = () => client.get('/ca-lam').then(data)
+// ─── CA LÀM, PHÂN CA, NGÀY LỄ, NGỪNG VIỆC (DA7) ────────────────────────────────
+// Ca: { id, name, start_time, end_time, qua_dem }; qua_dem: hết ca vào sáng hôm sau.
+/** Mọi ca, kể cả ca đã ngưng -> { ds: [{ ...ca, break_start, break_minutes, grace_minutes, early_checkin_minutes, phut_chong_trung, ngay_nghi_tuan,
+ *  phut_chuan, dang_dung, la_ca_he_thong, se_la_ca_chung, cac_to: [tên tổ] }], ca_thay_khi_ngung: ca thay vào nếu ngưng ca chung | null } */
+export const layDanhSachCa = () => client.get('/ca').then(data)
+export const themCa = (body) => client.post('/ca', body).then(data)
 /** -> { ...ca, so_dong_tinh_lai } (bảng công hôm nay được tính lại) */
-export const capNhatCaLam = (body) => client.patch('/ca-lam', body).then(data)
+export const suaCa = (id, body) => client.patch(`/ca/${id}`, body).then(data)
+/** caThayId: bắt buộc khi ngưng ca chung, là id của ca_thay_khi_ngung đang hiện cho người bấm */
+export const ngungCa = (id, caThayId = null) => client.post(`/ca/${id}/ngung`, { ca_thay_id: caThayId }).then(data)
+export const dungLaiCa = (id) => client.post(`/ca/${id}/dung-lai`).then(data)
+/** Ca mặc định của tổ; caId null = theo ca chung */
+export const datCaCuaTo = (toId, caId) => client.post(`/to-doi/${toId}/ca-mac-dinh`, { shift_id: caId }).then(data)
+/** params: { tu, den, to_doi } -> { tu, den, cac_ca, ca_da_ngung, ds: [{ worker_id, ma, ho_ten, to_doi, ngay: { 'YYYY-MM-DD': { ca_id, ca, bat_dau, ket_thuc,
+ *  nguon: phan_ca | to | ca_chung | gio_cong, neu_bo_phan_ca, da_co_cong, nghi_tuan, ten_ngay_le, ngung_viec, ngoai_thoi_gian, khac_to } } }] } */
+export const layLuoiPhanCa = (params) => client.get('/phan-ca', { params }).then(data)
+/** { worker_ids, tu, den, shift_id, bo_ngay_nghi_tuan, chi_xem_truoc } -> { da_ghi, so_ngay_cong, canh_bao: [{ loai, so, cau }] } (cảnh báo chỉ có khi xem trước) */
+export const phanCa = (body) => client.post('/phan-ca', body).then(data)
+/** { worker_ids, tu, den } -> { so_ngay_cong }: các ngày đó theo lại ca của tổ hoặc ca chung */
+export const boPhanCa = (body) => client.post('/phan-ca/xoa', body).then(data)
+/** -> { nam, ds: [{ id, ngay, ten }], goi_y_nghi_bu: [{ ngay_le, ten_le, ngay, ten }], con_thieu: [tên ngày phải nhập tay mà chưa có] } */
+export const layNgayLe = (nam) => client.get('/ngay-le', { params: { nam } }).then(data)
+/** { tu_ngay, den_ngay (trống = một ngày), ten } -> { ds: các ngày vừa thêm } */
+export const themNgayLe = (body) => client.post('/ngay-le', body).then(data)
+/** Thêm các ngày lễ dương lịch còn thiếu của một năm -> { ds: các ngày vừa thêm } */
+export const taoNgayLeCoDinh = (nam) => client.post('/ngay-le/tao-san', { nam }).then(data)
+export const xoaNgayLe = (id) => client.delete(`/ngay-le/${id}`).then(data)
+/** thang YYYY-MM -> { thang, ds: [{ id, ngay, team_id, ten_to, ly_do, nguoi_tao, tao_luc }] }; team_id null = cả công trường */
+export const layNgayNgungViec = (thang) => client.get('/ngay-ngung-viec', { params: { thang } }).then(data)
+/** { ngay, team_id (null = cả công trường), ly_do } */
+export const themNgayNgungViec = (body) => client.post('/ngay-ngung-viec', body).then(data)
+export const xoaNgayNgungViec = (id) => client.delete(`/ngay-ngung-viec/${id}`).then(data)
 
 // ─── CỔNG ──────────────────────────────────────────────────────────────────────
 export const layCauHinhCong = () => client.get('/cong').then(data)

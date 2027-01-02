@@ -180,7 +180,15 @@ Quy tắc thêm ở DA7 bước 2 (02/01/2027), chi tiết: `docs/LOGIC_CHAM_CON
 - **Nghỉ việc rồi đi làm lại:** ngày vắng của đợt cũ vẫn là vắng và vẫn chấm bù được.
 - **Kiểm khi lưu ca:** giờ vào khác giờ hết ca, ca dài tối đa 16 giờ, giờ nghỉ nằm trong ca, giờ được vào sớm không lùi sang hôm trước.
 - **Ngày lễ dương lịch cố định** thêm bằng `scripts/khoi_tao_ngay_le.py`: 01/01, 30/04, 01/05, 02/09, 24/11 (từ 2026), 27/07 (từ 2027). Tết Âm lịch, Giỗ Tổ, ngày nghỉ thứ hai của Quốc khánh và ngày nghỉ bù thì nhập tay. **24/11 và 27/07 là ngày mới, phải đối chiếu văn bản luật trước khi đưa vào báo cáo.**
-- Bước 2 mới có phần lõi và số liệu JSON. API, trang web và cột Excel làm ở bước 3.
+
+Quy tắc thêm ở DA7 bước 3 (02/01/2027), chi tiết: `docs/LOGIC_CHAM_CONG.md`:
+- **API và trang web của các phần trên đã có:** Ca làm, Phân ca, Lễ ngừng việc, ca mặc định của tổ, phép từ ngày đến ngày, chấm bù nhiều người, cột Excel. Không đổi CSDL, không đổi quy tắc tính công của bước 2.
+- **Ngưng ca mặc định hệ thống** (trên web gọi là "Ca chung"): phải xác nhận đúng ca sẽ thay vào; thiếu hoặc sai thì từ chối.
+- **Tổ trưởng phân ca từ hôm nay trở đi**, chỉ cho người đang thuộc tổ mình. Ngày đã qua do nhân sự hoặc quản trị sửa.
+- **Xem trước khi phân ca:** cảnh báo khi ghi đè phân ca cũ, khi nghỉ giữa hai ca khác nhau dưới 12 giờ, khi ngày đó có phép theo giờ. Cảnh báo không chặn.
+- **Ngày ngừng việc** do người có quyền chấm công tay (`cham_cong.sua`: nhân sự, quản trị) nhập. **Ngày lễ** do quản trị nhập (`cau_hinh.sua`).
+- **Phép từ ngày đến ngày** (tối đa 31 ngày): mỗi ngày một dòng phép, tự bỏ ngày nghỉ hằng tuần và ngày lễ; duyệt, từ chối, huỷ được cả đợt.
+- **Chấm bù nhiều người:** có một người không ghi được thì không ghi cho ai, câu báo nêu đủ mã và tên.
 
 ### 6.6. Giám sát phòng lab: danh tính
 1. Chỉ theo dõi lớp người (`Person`). Mỗi track có trạng thái bảo hộ riêng.

@@ -21,6 +21,8 @@ import MonthlyAttendancePage from './pages/MonthlyAttendancePage.jsx'
 import ShiftConfigPage from './pages/ShiftConfigPage.jsx'
 import GateConfigPage from './pages/GateConfigPage.jsx'
 import TodoPage from './pages/TodoPage.jsx'
+import PhanCaPage from './pages/PhanCaPage.jsx'
+import NgayNghiPage from './pages/NgayNghiPage.jsx'
 import AccountsPage from './pages/AccountsPage.jsx'
 import SystemLogPage from './pages/SystemLogPage.jsx'
 import NhaThauPage from './pages/NhaThauPage.jsx'
@@ -75,6 +77,8 @@ export default function App() {
           <Route path="bang-cong" element={can('/bang-cong', <AttendancePage />)} />
           <Route path="bang-cong-thang" element={can('/bang-cong-thang', <MonthlyAttendancePage />)} />
           <Route path="viec-can-xu-ly" element={can('/viec-can-xu-ly', <TodoPage />)} />
+          <Route path="phan-ca" element={can('/phan-ca', <PhanCaPage />)} />
+          <Route path="ngay-nghi" element={can('/ngay-nghi', <NgayNghiPage />)} />
           <Route path="cau-hinh-ca" element={can('/cau-hinh-ca', <ShiftConfigPage />)} />
           <Route path="cau-hinh-cong" element={can('/cau-hinh-cong', <GateConfigPage />)} />
           <Route path="tai-khoan" element={can('/tai-khoan', <AccountsPage />)} />

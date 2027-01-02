@@ -36,8 +36,8 @@ from app.db import utcnow
 from app.models import DANG_LAM, Attendance, AttendanceSegment, NhatKyChamCong, Phep, PpeCheck, Shift, SuKienViPham, User, \
     Worker
 from app.services import tinh_cong as tc
-from app.services.ca import (MOT_NGAY, ChamCongError, LichCa, ca_mac_dinh, chep_gio_ca, gio_ca, gio_ca_ngay,  # noqa: F401
-                             khoang_lam_viec, kiem_tra_thu_tu, mui_gio, ngay_cong, ngay_nghi_tuan, thanh_gio_ca, thoi_diem)
+from app.services.ca import (HOM_SAU, MOT_NGAY, ChamCongError, LichCa, ca_mac_dinh, chep_gio_ca, chu_gio_ca, gio_ca,  # noqa: F401
+                             gio_ca_ngay, khoang_lam_viec, kiem_tra_thu_tu, mui_gio, ngay_cong, ngay_nghi_tuan, thanh_gio_ca, thoi_diem)
 # ca_mac_dinh, gio_ca, khoang_lam_viec: khong dung o day, chi de api.py va test goi qua cham_cong nhu truoc DA7 buoc 2
 from app.services.tinh_cong import DONG, HUY, MO, THIEU_GIO_RA, THU_CONG, TU_DONG, GioCa, PhepNgay, Phien, TongHopNgay
 from app.services.dieu_kien import KHONG_DU_DIEU_KIEN, DieuKienVaoLam, chan_vao, kiem_tra_dieu_kien_vao_lam
@@ -59,6 +59,7 @@ DONG_KHI_NGHI_VIEC, XAC_NHAN_KHONG_PHEP = "dong_khi_nghi_viec", "xac_nhan_khong_
 XAC_NHAN_VANG = "xac_nhan_vang"
 BO_QUA_CHUA_CHAM_CONG = "bo_qua_chua_cham_cong"
 TRONG = "(trống)"
+CHAM_BU_TOI_DA_NGUOI = 100
 
 
 # --- thoi gian ---
@@ -72,12 +73,22 @@ def gio_phut(t: datetime | None, tz: ZoneInfo) -> str | None:
     return t.astimezone(tz).strftime("%H:%M") if t else None
 
 
+def la_hom_sau(t: datetime | None, tz: ZoneInfo, ngay: date) -> bool:
+    """t la gio cua sang hom sau ngay cong `ngay` (ca dem)."""
+    return t is not None and ngay_cong(t, tz) == ngay + MOT_NGAY
+
+
+def gio_phut_ngay(t: datetime | None, tz: ZoneInfo, ngay: date) -> str | None:
+    """gio_phut, them "(hôm sau)" neu t la gio cua sang hom sau ngay cong `ngay`: "06:05 (hôm sau)"."""
+    return None if t is None else gio_phut(t, tz) + (HOM_SAU if la_hom_sau(t, tz, ngay) else "")
+
+
 def _gio(t: datetime | None, tz: ZoneInfo, ngay: date) -> str:
     """Gio:phut:giay de ghi nhat ky (rong -> "(trống)"). Gio cua hom sau ngay cong `ngay`: them "(hôm sau)"."""
     if t is None:
         return TRONG
     t = t.astimezone(tz)
-    return f"{t:%H:%M:%S}" + (" (hôm sau)" if t.date() == ngay + MOT_NGAY else "")
+    return f"{t:%H:%M:%S}" + (HOM_SAU if la_hom_sau(t, tz, ngay) else "")
 
 
 def _khoang(vao: datetime, ra: datetime | None, tz: ZoneInfo, ngay: date) -> str:
@@ -126,6 +137,15 @@ def khoa_cong_nhan(db: Session, *worker_ids: int):
 
 
 # --- doc du lieu ---
+def cac_cong_nhan(db: Session, worker_ids) -> list[Worker]:
+    """Cac cong nhan cua mot lenh cho nhieu nguoi, theo ma."""
+    ds = db.scalars(select(Worker).where(Worker.id.in_(worker_ids)).order_by(Worker.code)).all()
+    thieu = sorted(set(worker_ids) - {w.id for w in ds})
+    if thieu:
+        raise ChamCongError(f"Không có công nhân id={', '.join(map(str, thieu))}")
+    return ds
+
+
 def tim_bang_cong(db: Session, worker_id: int, ngay: date) -> Attendance | None:
     """Dong cong cua 1 nguoi 1 ngay, du theo ca nao (moi nguoi moi ngay toi da 1 dong)."""
     return db.scalar(select(Attendance).where(Attendance.worker_id == worker_id, Attendance.work_date == ngay))
@@ -212,6 +232,7 @@ class KetQuaChamCong:
     moc_huong: str | None = None  # bo_qua_trung: lan gan nhat la vao hay ra
     ly_do: str | None = None      # khong_ghi: ngoai_gio_vao / sap_het_ca / chua_du_dieu_kien / khong_du_dieu_kien / gia_mao
     som_qua: bool = False         # ngoai_gio_vao: True = chua den gio vao, False = da het gio vao
+    ca_hom_nay: str | None = None  # ngoai_gio_vao: ten va gio ca cua chinh nguoi do, de man hinh cong hien them mot dong
     tong_hop: TongHopNgay | None = None
     nhac_ve_som: bool = False     # ghi_ra: ve som KHONG phep qua nguong (khong phai ra nghi trua / cong tac co phep)
     dieu_kien: DieuKienVaoLam | None = None  # DA3: dieu kien vao lam da xet (chi luot VAO se ghi / bi chan vi dieu kien)
@@ -258,7 +279,8 @@ def cham_cong_tu_dong(db: Session, worker: Worker, ket_qua: str, t: datetime, pp
         return KetQuaChamCong(RA, GHI_RA, att, tong_hop=th, nhac_ve_som=nhac)
 
     if t < ca.mo_cua_vao or t > ca.ket_thuc:
-        return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do=NGOAI_GIO_VAO, som_qua=t < ca.mo_cua_vao, moc=ca.mo_cua_vao)
+        return KetQuaChamCong(VAO, KHONG_GHI, att, ly_do=NGOAI_GIO_VAO, som_qua=t < ca.mo_cua_vao, moc=ca.mo_cua_vao,
+                              ca_hom_nay=f"{shift.name} {chu_gio_ca(ca.bat_dau.time(), ca.ket_thuc.time())}")
     cuoi_ca = moc_khong_vao(ca, att_cfg)
     if cuoi_ca is not None and t >= cuoi_ca:
         gio_ra = max((s.ra_at for s in segs if s.ra_at is not None and s.ra_at >= cuoi_ca), default=None)
@@ -362,8 +384,9 @@ def _kiem_tra_chong_lan(db: Session, worker_id: int, ngay: date, vao: datetime, 
 
 # --- cham cong thu cong theo phien (Q11) ---
 def _them_phien(db: Session, worker: Worker, ngay: date, gio_vao: time | None, gio_ra: time | None, ly_do: str,
-                user: User, att_cfg: dict, now: datetime) -> AttendanceSegment:
-    tz, lich = mui_gio(att_cfg), LichCa(db, att_cfg, ngay, ngay, [worker.id])
+                user: User, att_cfg: dict, now: datetime, lich: LichCa | None = None) -> AttendanceSegment:
+    """lich: dung lai lich da doc cua ngay do (cham bu nhieu nguoi)."""
+    tz, lich = mui_gio(att_cfg), lich or LichCa(db, att_cfg, ngay, ngay, [worker.id])
     _kiem_tra_ngay_lam(worker, ngay, lich)
     if gio_vao is None:
         raise ChamCongError("Chưa có giờ vào: nhập giờ vào trước")
@@ -390,14 +413,14 @@ def _them_phien(db: Session, worker: Worker, ngay: date, gio_vao: time | None, g
 
 
 def _sua_phien(db: Session, seg: AttendanceSegment, gio_vao: time | None, gio_ra: time | None, ly_do: str, user: User,
-               att_cfg: dict, now: datetime) -> AttendanceSegment:
+               att_cfg: dict, now: datetime, lich: LichCa | None = None) -> AttendanceSegment:
     tz = mui_gio(att_cfg)
     if seg.trang_thai == HUY:
         raise ChamCongError("Phiên này đã huỷ, không sửa được")
     if gio_vao is None and gio_ra is None:
         raise ChamCongError("Cần nhập giờ vào hoặc giờ ra")
     att, ngay = seg.attendance, seg.attendance.work_date
-    lich = LichCa(db, att_cfg, ngay, ngay, [att.worker_id])
+    lich = lich or LichCa(db, att_cfg, ngay, ngay, [att.worker_id])
     _kiem_tra_ngay_lam(att.worker, ngay, lich)
     ca = lich.gio_ca(att.worker, ngay, att)
     vao = thoi_diem(gio_vao, ca) if gio_vao is not None else seg.vao_at
@@ -444,6 +467,44 @@ def sua_phien(db: Session, seg: AttendanceSegment, gio_vao: time | None, gio_ra:
         seg = _sua_phien(db, seg, gio_vao, gio_ra, ly_do, user, att_cfg, now or utcnow())
         db.commit()
     return seg
+
+
+def phien_chua_ra(att: Attendance | None) -> AttendanceSegment | None:
+    """Phien dang mo hoac da danh dau thieu gio ra cua 1 ngay (moi ngay toi da 1 phien nhu vay)."""
+    return next((s for s in reversed(cac_phien(att)) if s.trang_thai in (MO, THIEU_GIO_RA)), None)
+
+
+def cham_bu_nhieu_nguoi(db: Session, worker_ids: list[int], ngay: date, gio_vao: time | None, gio_ra: time | None, ly_do: str,
+                        user: User, att_cfg: dict, now: datetime | None = None) -> list[AttendanceSegment]:
+    """DA7: cham bu cung mot gio cho nhieu nguoi (cong mat dien, dien cong tac quen quet). Co gio vao: them 1 phien cho tung nguoi (gio ra trong =
+    phien dang mo). Khong co gio vao: gio ra dong phien chua co gio ra cua tung nguoi. Mot nguoi sai thi khong ghi cho ai: cau loi neu du moi nguoi
+    sai, loi giong nhau thi gom lai. Moi nguoi mot dong nhat ky nhu cham tay."""
+    ly_do, now = _ly_do(ly_do), now or utcnow()
+    if gio_vao is None and gio_ra is None:
+        raise ChamCongError("Cần nhập giờ vào hoặc giờ ra")
+    so_nguoi = len(set(worker_ids))
+    if not so_nguoi:
+        raise ChamCongError("Chưa chọn công nhân nào")
+    if so_nguoi > CHAM_BU_TOI_DA_NGUOI:
+        raise ChamCongError(f"Mỗi lần chấm bù tối đa {CHAM_BU_TOI_DA_NGUOI} người (đang chọn {so_nguoi} người)")
+    segs, loi = [], {}
+    with khoa_cong_nhan(db, *worker_ids):
+        cong_nhan, lich = cac_cong_nhan(db, worker_ids), LichCa(db, att_cfg, ngay, ngay, worker_ids)
+        for w in cong_nhan:
+            try:
+                if gio_vao is not None:
+                    segs.append(_them_phien(db, w, ngay, gio_vao, gio_ra, ly_do, user, att_cfg, now, lich))
+                    continue
+                seg = phien_chua_ra(tim_bang_cong(db, w.id, ngay))
+                if seg is None:
+                    raise ChamCongError(f"Ngày {ngay:%d/%m/%Y} không có phiên nào chưa có giờ ra")
+                segs.append(_sua_phien(db, seg, None, gio_ra, ly_do, user, att_cfg, now, lich))
+            except ChamCongError as e:
+                loi.setdefault(str(e), []).append(f"{w.code} {w.full_name}")
+        if loi:  # khoa_cong_nhan rollback ca nhung nguoi khong sai
+            raise ChamCongError("Chưa ghi cho ai. " + ". ".join(f"{', '.join(ds)}: {cau}" for cau, ds in loi.items()))
+        db.commit()
+    return segs
 
 
 def huy_phien(db: Session, seg: AttendanceSegment, ly_do: str, user: User, att_cfg: dict,

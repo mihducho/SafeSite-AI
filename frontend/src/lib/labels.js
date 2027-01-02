@@ -39,6 +39,9 @@ export const LY_DO_GHI = {
   khong_du_dieu_kien: 'Hồ sơ an toàn chưa đủ',
 }
 
+/** Vì sao lượt kiểm tra không có ảnh (máy chủ trả anh_trung_luot khi người đó vừa có ảnh ở một lượt ngay trước, cùng lý do) */
+export const viSaoKhongAnh = (c) => (c.anh_trung_luot ? `Trùng lượt ${c.anh_trung_luot.gio}, không lưu thêm ảnh` : 'Lượt này không có ảnh')
+
 export const CHAM_CONG = {
   binh_thuong: ['Bình thường', 'ok'],
   ngoai_ca: ['Ngoài ca', 'warn'],
@@ -94,6 +97,14 @@ export function trangThaiNgay(r) {
   const [text, tone] = TRANG_THAI_NGAY[r.trang_thai_ngay] ?? [r.ten_trang_thai ?? '', 'neutral']
   return [r.ten_trang_thai ?? text, tone]
 }
+
+/** Chú thích của trạng thái ngày: tên ngày lễ, lý do ngừng việc (rê chuột mới hiện); không có gì thì undefined */
+export const chuThichNgay = (r) => [
+  r.ten_ngay_le && `Ngày lễ: ${r.ten_ngay_le}`, r.ngung_viec && `Ngừng việc: ${r.ngung_viec}`,
+].filter(Boolean).join('\n') || undefined
+
+/** Ca của một người trong một ngày lấy từ đâu (máy chủ trả mã nguon) */
+export const NGUON_CA = { phan_ca: 'phân ca riêng', to: 'ca của tổ', ca_chung: 'ca chung', gio_cong: 'theo giờ công đã có' }
 
 export const TRANG_THAI_PHIEN = {
   mo: ['Đang mở', 'info'],

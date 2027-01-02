@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Button, Form, Spinner } from 'react-bootstrap'
 import { useNavigate } from 'react-router-dom'
-import { CalendarRange, ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react'
+import { CalendarRange, FileSpreadsheet } from 'lucide-react'
 import { layBangCongThang, layDanhSachToDoi, taiExcelThang } from '../api/endpoints.js'
-import { Card, EmptyState, PageHead, Person, Skeleton } from '../components/common/ui.jsx'
+import { Card, ChonKy, EmptyState, PageHead, Person, Skeleton } from '../components/common/ui.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
-import { gioPhutChu, laChuNhat, phut, soVN, thuNgan, thuNgay } from '../lib/format.js'
+import { doiThang, gioHomSau, gioPhutChu, laChuNhat, phut, soVN, thuNgan, thuNgay } from '../lib/format.js'
 import { TRANG_THAI_NGAY } from '../lib/labels.js'
 import { toast } from '../lib/toast.js'
 import { Q, useQuyen } from '../lib/quyen.js'
@@ -24,12 +24,6 @@ const quyTacNgayCong = (nguong) => (nguong > 0
   ? `Một ngày được tính 1 ngày công khi giờ làm, giờ công tác và phép tính công cộng lại từ ${soVN(nguong * 100, 1).replace(/,0$/, '')}% giờ chuẩn của ca; ít hơn thì tính 0`
   : 'Số ngày được tính công')
 
-function doiThang(ym, n) {
-  const [y, m] = ym.split('-').map(Number)
-  const d = new Date(Date.UTC(y, m - 1 + n, 1))
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
-}
-
 /** Ô một ngày: màu theo trạng thái backend, ghi số giờ làm; rê chuột: trạng thái, các phiên, các phép của ngày */
 function DayCell({ code, c, iso, daXacNhanVang }) {
   const [label, , kind] = TRANG_THAI_NGAY[code] ?? ['', 'neutral', 'trong']
@@ -37,13 +31,15 @@ function DayCell({ code, c, iso, daXacNhanVang }) {
   const soHuy = (c?.phien ?? []).filter((p) => p.trang_thai === 'huy').length
   const tip = [
     `${thuNgay(iso)}: ${c?.ten_trang_thai ?? label}`,
+    c ? `${c.ca} ${gioHomSau(`${c.ca_gio.bat_dau}–${c.ca_gio.ket_thuc}`, c.ca_gio.qua_dem)}` : '',
     daXacNhanVang ? 'Đã xác nhận không phép' : '',
     c?.lam_ngay_le ? `Làm ngày lễ: ${c.ten_ngay_le}` : '',
     c?.ngung_viec ? `Ngày ngừng việc: ${c.ngung_viec}` : '',
     code === 'khac_to' ? 'Không cộng vào bảng công của tổ đang xem' : '',
     ...(c?.phien ?? []).filter((p) => p.trang_thai !== 'huy')
-      .map((p, i) => `Phiên ${i + 1}: ${p.vao} – ${p.ra ?? (p.trang_thai === 'thieu_gio_ra' ? 'thiếu giờ ra' : 'chưa ra')}`),
+      .map((p, i) => `Phiên ${i + 1}: ${gioHomSau(p.vao, p.vao_hom_sau)} – ${gioHomSau(p.ra, p.ra_hom_sau) ?? (p.trang_thai === 'thieu_gio_ra' ? 'thiếu giờ ra' : 'chưa ra')}`),
     c?.so_phut_lam ? `Làm ${gioPhutChu(c.so_phut_lam)}` : '',
+    c?.phut_lam_dem > 0 ? `Trong đó làm đêm ${gioPhutChu(c.phut_lam_dem)}` : '',
     c?.di_muon_phut > 0 ? `Đi muộn ${c.di_muon_phut} phút${c.muon_co_phep ? ' (có phép)' : ''}` : '',
     c?.ve_som_phut > 0 && c?.gio_ra ? `Về sớm ${c.ve_som_phut} phút${c.som_co_phep ? ' (có phép)' : ''}` : '',
     c?.phut_ra_ngoai > 0 ? `Ra ngoài ${c.phut_ra_ngoai} phút` : '',
@@ -109,11 +105,7 @@ export default function MonthlyAttendancePage() {
       </PageHead>
 
       <div className="d-flex align-items-center gap-2 flex-wrap mb-3">
-        <div className="day-picker">
-          <Button variant="secondary" className="btn-icon" onClick={() => setThang(doiThang(thang, -1))} aria-label="Tháng trước"><ChevronLeft size={18} /></Button>
-          <span className="day-picker__label"><CalendarRange size={17} />Tháng {Number(m)}/{y}</span>
-          <Button variant="secondary" className="btn-icon" onClick={() => setThang(doiThang(thang, 1))} aria-label="Tháng sau"><ChevronRight size={18} /></Button>
-        </div>
+        <ChonKy ky="Tháng" onLui={() => setThang(doiThang(thang, -1))} onToi={() => setThang(doiThang(thang, 1))}>Tháng {Number(m)}/{y}</ChonKy>
         <Button variant="secondary" onClick={() => setThang(cfg.today.slice(0, 7))} disabled={thang === cfg.today.slice(0, 7)}>Tháng này</Button>
         <Form.Select value={toDoi} onChange={(e) => setToDoi(e.target.value)} aria-label="Tổ đội" style={{ width: 200 }}>
           <option value="">Tất cả tổ</option>
@@ -167,7 +159,8 @@ export default function MonthlyAttendancePage() {
                             )
                           })}
                           <td className="mstick-r r6 num" style={{ fontWeight: 600 }}>{wk.so_ngay_cong}</td>
-                          <td className="mstick-r r5 num" style={{ fontWeight: 600 }}>{phut(wk.tong_phut)}</td>
+                          <td className="mstick-r r5 num" style={{ fontWeight: 600 }}
+                            title={wk.tong_phut_lam_dem > 0 ? `Trong đó làm đêm ${gioPhutChu(wk.tong_phut_lam_dem)}` : undefined}>{phut(wk.tong_phut)}</td>
                           <td className="mstick-r r4 num" style={{ fontWeight: 600 }}>{soVN(wk.tong_cong_quy_doi)}</td>
                           <td className={`mstick-r r3 num${wk.so_ngay_vang ? ' text-bad' : ''}`}>{wk.so_ngay_vang}</td>
                           <td className={`mstick-r r2 num${wk.so_ngay_thieu_gio_ra ? ' text-bad' : ''}`}>{wk.so_ngay_thieu_gio_ra}</td>

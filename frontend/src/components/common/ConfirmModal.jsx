@@ -1,5 +1,15 @@
+import { useMutation } from '@tanstack/react-query'
 import { Modal, Button, Spinner } from 'react-bootstrap'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
+
+/** Hỏi lại rồi làm luôn: lam() trả Promise, xong thì đóng; lỗi của máy chủ hiện ngay trong hộp */
+export function HoiLai({ title, message, nut, variant = 'danger', lam, onClose }) {
+  const chay = useMutation({ mutationFn: lam, meta: { silent: true }, onSuccess: onClose })
+  return (
+    <ConfirmModal show title={title} variant={variant} confirmLabel={nut} loading={chay.isPending} onConfirm={() => chay.mutate()} onCancel={onClose}
+      message={<>{message}{chay.error && <div className="note bad mt-3"><CircleAlert size={17} strokeWidth={1.5} /><div>{chay.error.message}</div></div>}</>} />
+  )
+}
 
 /**
  * Hộp xác nhận dùng chung (thay cho window.confirm của trình duyệt).

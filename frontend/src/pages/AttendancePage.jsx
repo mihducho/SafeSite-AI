@@ -4,18 +4,19 @@ import { Button, Form, Spinner } from 'react-bootstrap'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   CalendarDays, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileClock, History, PencilLine,
-  Users,
+  UserRoundPen, Users,
 } from 'lucide-react'
 import { layBangCongNgay, layDanhSachToDoi } from '../api/endpoints.js'
+import ChamBuModal from '../components/common/ChamBuModal.jsx'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
-import DayStatus from '../components/common/DayStatus.jsx'
+import DayStatus, { GioLam } from '../components/common/DayStatus.jsx'
 import LeaveModal from '../components/common/LeaveModal.jsx'
 import ManualAttendanceModal from '../components/common/ManualAttendanceModal.jsx'
 import SessionList from '../components/common/SessionList.jsx'
 import { Card, EmptyRow, PageHead, Person, Pill, RowMenu, SkeletonRows } from '../components/common/ui.jsx'
 import { useWebConfig } from '../hooks/useWebConfig.js'
 import { useGateEvents } from '../lib/events.js'
-import { doiNgay, gioPhutChu, soVN, thuNgay } from '../lib/format.js'
+import { doiNgay, gioHomSau, soVN, thuNgay } from '../lib/format.js'
 import { Q, useQuyen } from '../lib/quyen.js'
 
 // Thẻ tóm tắt: bấm vào thì lọc bảng. Mọi điều kiện dựa trên số liệu / trạng thái BACKEND trả về.
@@ -51,6 +52,7 @@ export default function AttendancePage() {
   const [params, setParams] = useSearchParams()
   const [dayModal, setDayModal] = useState(null)   // { row, tab }
   const [leave, setLeave] = useState(null)
+  const [chamBu, setChamBu] = useState(false)   // hộp chấm bù nhiều người
   const [checkId, setCheckId] = useState(null)
   const [open, setOpen] = useState(() => new Set(params.get('cn') ? [Number(params.get('cn'))] : []))
   const [only, setOnly] = useState(null)       // lọc theo thẻ tóm tắt
@@ -63,7 +65,7 @@ export default function AttendancePage() {
     setParams(p, { replace: true })
   }
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, isPlaceholderData } = useQuery({
     queryKey: ['bang-cong-ngay', ngayXem, toDoi],
     queryFn: () => layBangCongNgay({ ngay: ngayXem, to_doi: toDoi || undefined }),
     placeholderData: keepPreviousData,
@@ -88,6 +90,7 @@ export default function AttendancePage() {
   return (
     <div className="page">
       <PageHead title="Bảng công ngày" sub={data ? `${ds.length} công nhân${isFetching ? ' · đang cập nhật…' : ''}` : ' '}>
+        {co(Q.CHAM_CONG_SUA) && <Button onClick={() => setChamBu(true)} disabled={!ds.length || isPlaceholderData}><UserRoundPen size={18} />Chấm bù nhiều người</Button>}
         <Link to="/viec-can-xu-ly" className="btn btn-secondary"><ClipboardList size={18} />Việc cần xử lý</Link>
         <Link to="/bang-cong-thang" className="btn btn-secondary"><CalendarRange size={18} />Bảng công tháng</Link>
       </PageHead>
@@ -137,12 +140,12 @@ export default function AttendancePage() {
                             <ChevronDown size={16} strokeWidth={1.5} />
                           </span>
                         </td>
-                        <td><Person name={r.ho_ten} code={r.ma} sub={r.to_doi} workerId={r.worker_id} to={`/cong-nhan/${r.worker_id}`} /></td>
-                        <td className="num" style={{ fontWeight: 600 }}>{r.gio_vao}</td>
-                        <td className="num" style={{ fontWeight: 600 }}>{r.gio_ra}</td>
+                        <td><Person name={r.ho_ten} code={r.ma} sub={[r.to_doi, r.ca].filter(Boolean).join(' · ')} workerId={r.worker_id} to={`/cong-nhan/${r.worker_id}`} /></td>
+                        <td className="num nowrap" style={{ fontWeight: 600 }}>{gioHomSau(r.gio_vao, r.gio_vao_hom_sau)}</td>
+                        <td className="num nowrap" style={{ fontWeight: 600 }}>{gioHomSau(r.gio_ra, r.gio_ra_hom_sau)}</td>
                         <td>{r.di_muon_phut > 0 && <Pill tone={r.muon_co_phep ? 'info' : 'warn'}>+{r.di_muon_phut} phút</Pill>}</td>
                         <td className="nowrap">{r.ve_som_phut > 0 && r.gio_ra ? `${r.ve_som_phut} phút` : ''}</td>
-                        <td className="nowrap">{r.so_phut_lam ? gioPhutChu(r.so_phut_lam) : ''}</td>
+                        <td className="nowrap"><GioLam r={r} /></td>
                         <td className="nowrap">{r.so_lan_ra_ngoai > 0 ? `${r.so_lan_ra_ngoai} lần · ${r.phut_ra_ngoai} phút` : ''}</td>
                         <td className="right num">{hasSegs || r.trang_thai_ngay === 'cong_tac' ? soVN(r.cong_quy_doi) : ''}</td>
                         <td><DayStatus r={r} /></td>
@@ -192,6 +195,7 @@ export default function AttendancePage() {
         <ManualAttendanceModal worker={{ id: dayModal.row.worker_id, ma: dayModal.row.ma, ten: dayModal.row.ho_ten }}
           ngay={dayModal.row.ngay} tab={dayModal.tab} onClose={() => setDayModal(null)} />
       )}
+      {chamBu && <ChamBuModal ngay={ngayXem} tenTo={teams?.ds.find((t) => String(t.id) === toDoi)?.name} ds={ds} onClose={() => setChamBu(false)} />}
       {leave && (
         <LeaveModal worker={{ id: leave.worker_id, ma: leave.ma, ten: leave.ho_ten }} defaults={{ ngay: leave.ngay }}
           onClose={() => setLeave(null)} />

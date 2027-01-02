@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import {
-  CalendarClock, ChevronRight, ClipboardX, DoorOpen, FileWarning, ImageOff, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert,
-  TriangleAlert, UserCheck, Users,
+  CalendarClock, ChevronRight, ClipboardX, DoorOpen, FileWarning, ListTodo, LogIn, MonitorPlay, ScanFace, ShieldAlert, TriangleAlert,
+  UserCheck, Users,
 } from 'lucide-react'
 import { layDanhSachViPham, layTongQuan, layViPhamTheoNgay } from '../api/endpoints.js'
 import BieuDoCot from '../components/common/BieuDoCot.jsx'
 import CheckDetailModal from '../components/common/CheckDetailModal.jsx'
+import { AnhLuot } from '../components/common/CheckTable.jsx'
 import { Card, EmptyState, PageHead, Person, Pill, Skeleton, StatCard, StatusBadge } from '../components/common/ui.jsx'
 import { useSoChoXacMinh } from '../hooks/useSoChoXacMinh.js'
 import { useWebConfig } from '../hooks/useWebConfig.js'
@@ -49,8 +50,7 @@ function GateCard({ last, xemLuot = true }) {
       {xemLuot && <div className="small muted mt-3 mb-2">Lượt gần nhất</div>}
       {!xemLuot ? null : last ? (
         <div className="d-flex gap-3 align-items-center">
-          {last.anh ? <img className="thumb" style={{ width: 64, height: 84 }} src={last.anh} alt="" />
-            : <span className="thumb thumb--empty" style={{ width: 64, height: 84 }}><ImageOff size={18} strokeWidth={1.5} /></span>}
+          <AnhLuot c={last} style={{ width: 64, height: 84 }} />
           <div style={{ minWidth: 0 }}>
             <div className="person__name">{last.cong_nhan?.ten ?? (MAT[last.trang_thai_mat] ?? ['Không nhận ra'])[0]}</div>
             <div className="small muted num mono-meta mb-2">{gio(last.thoi_diem)}{last.cong_nhan ? ` · ${last.cong_nhan.ma}` : ''}</div>
@@ -278,7 +278,7 @@ export default function DashboardPage() {
                     {luot.map((c) => (
                       <tr key={c.id} className={`clickable${newIds.includes(c.id) ? ' flash' : ''}`} onClick={() => setCheckId(c.id)}>
                         <td className="shrink">
-                          {c.anh ? <img className="thumb" src={c.anh} alt="" loading="lazy" /> : <span className="thumb thumb--empty"><ImageOff size={17} strokeWidth={1.5} /></span>}
+                          <AnhLuot c={c} />
                         </td>
                         <td>
                           {c.cong_nhan

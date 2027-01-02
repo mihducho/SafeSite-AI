@@ -15,6 +15,7 @@ export const Q = {
   CHAM_CONG_SUA: 'cham_cong.sua',
   PHEP_DE_NGHI: 'phep.de_nghi',
   PHEP_DUYET: 'phep.duyet',
+  PHAN_CA: 'phan_ca.sua',                  // DA7: phân ca (tổ trưởng: tổ mình, từ hôm nay trở đi)
   CAU_HINH: 'cau_hinh.sua',
   TAI_KHOAN: 'tai_khoan.quan_ly',
   NHAT_KY_HE_THONG: 'nhat_ky_he_thong.xem',
@@ -55,6 +56,8 @@ export const QUYEN_TRANG = {
   '/bang-cong': [Q.CHAM_CONG_XEM],
   '/bang-cong-thang': [Q.CHAM_CONG_XEM],
   '/viec-can-xu-ly': [Q.CHAM_CONG_SUA, Q.PHEP_DE_NGHI, Q.PHEP_DUYET, Q.CHUNG_CHI_XEM],
+  '/phan-ca': [Q.PHAN_CA, Q.CHAM_CONG_XEM],
+  '/ngay-nghi': [Q.CHAM_CONG_SUA, Q.CAU_HINH],
   '/cau-hinh-ca': [Q.CAU_HINH],
   '/cau-hinh-cong': [Q.CAU_HINH],
   '/tai-khoan': [Q.TAI_KHOAN],

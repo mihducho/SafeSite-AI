@@ -146,6 +146,20 @@ def da_co_anh_gan_day(db: Session, check: PpeCheck) -> bool:
         PpeCheck.checked_at <= check.checked_at).limit(1)) is not None
 
 
+def anh_trung_luot(db: Session, checks: list[PpeCheck]) -> dict[int, tuple[int, datetime]]:
+    """Luc DOC (web, DA7 buoc 3): luot khong co anh vi da_co_anh_gan_day -> (id, thoi diem) cua luot co anh MOI NHAT, de o anh trong noi ro vi sao.
+    Dung dieu kien cua da_co_anh_gan_day, tinh lai moi lan doc nen luot cu cung co. Nhieu nhat 1 truy van cho ca danh sach."""
+    can = [c for c in checks if not c.image_path and c.worker_id is not None and c.action_reason in LY_DO_KHONG_DUNG_GIO]
+    if not can:
+        return {}
+    P, lui, cac_luc = PpeCheck, timedelta(minutes=ANH_LAP_PHUT), [c.checked_at for c in can]
+    co_anh = db.execute(select(P.id, P.worker_id, P.action_reason, P.checked_at).where(
+        P.worker_id.in_({c.worker_id for c in can}), P.action_reason.in_(LY_DO_KHONG_DUNG_GIO), P.image_path.is_not(None),
+        P.checked_at > min(cac_luc) - lui, P.checked_at <= max(cac_luc)).order_by(P.checked_at, P.id)).all()
+    return {c.id: (r.id, r.checked_at) for c in can for r in co_anh  # cu truoc, nen luot moi nhat ghi de len luot cu
+            if r.worker_id == c.worker_id and r.action_reason == c.action_reason and c.checked_at - lui < r.checked_at <= c.checked_at}
+
+
 def phan_loai_luot(ket_qua: str, nhan_ra: bool, hanh_dong: str, ly_do: str | None = None) -> str:
     """Mau cua 1 luot tren man hinh cong (xanh / do / vang). Dung chung voi trang Tong quan (Q14): "luot khong dat"
     = luot mau DO = luot VAO cua nguoi DA NHAN RA bi KHONG_DAT (trong gio vao ca). DA1: gia mao (ly do gia_mao, nghi
@@ -264,6 +278,8 @@ def xu_ly_luot(db: Session, luot: LuotKiemTra, *, settings: dict, nhan_dien: Nha
         "mau": mau,
         "thong_bao": text,
         "thong_bao_phu": phu,  # vd "Về sớm chưa có phép, vui lòng báo tổ trưởng"
+        # DA7 buoc 3, chi luot ngoai gio vao ca: dong phu chi hien chu, man hinh cong khong doc (khac thong_bao_phu)
+        **({"ca_hom_nay": f"Ca hôm nay: {kq.ca_hom_nay}"} if kq.ca_hom_nay else {}),
         "cong_nhan": None if worker is None else {"id": worker.id, "ma": worker.code, "ten": worker.full_name},
         "hanh_dong": kq.hanh_dong,
         "huong": kq.huong,

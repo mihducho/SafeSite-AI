@@ -19,17 +19,20 @@ const MENU_DAY_DU = ['Tổng quan', 'Màn hình cổng', 'Công nhân', 'Tổ đ
 const DM = 'Danh mục chứng chỉ'
 // DA5 thêm nhóm An toàn ngay sau Màn hình cổng. Không ghi thẳng vào MENU_DAY_DU: tổ trưởng chỉ có Vi phạm, nhân sự không có mục nào
 const AN_TOAN = ['Giám sát', 'Vi phạm']
+// DA7 thêm 2 mục ngay sau Việc cần xử lý: Phân ca (ai xem được bảng công), Lễ, ngừng việc (quản trị, nhân sự)
+const PC = 'Phân ca'
+const NGAY_NGHI = 'Lễ, ngừng việc'
 const themAnToan = (menu, muc = AN_TOAN) => menu.flatMap((m) => (m === 'Màn hình cổng' ? [m, ...muc] : [m]))
 
 // [tài khoản, tên vai trò, trang mở đầu, menu, trang cấm (mở thẳng địa chỉ), trang để chụp menu]
 const VAI_TRO = [
-  ['quantri', 'Quản trị', '/', [...themAnToan(MENU_DAY_DU), 'Ca làm', 'Cấu hình cổng', 'Tài khoản', DM, 'Nhật ký hệ thống'], null, '/'],
-  ['chihuy', 'Ban chỉ huy', '/', [...themAnToan(MENU_DAY_DU), DM], '/tai-khoan', '/'],
+  ['quantri', 'Quản trị', '/', [...themAnToan(MENU_DAY_DU), PC, NGAY_NGHI, 'Ca làm', 'Cấu hình cổng', 'Tài khoản', DM, 'Nhật ký hệ thống'], null, '/'],
+  ['chihuy', 'Ban chỉ huy', '/', [...themAnToan(MENU_DAY_DU), PC, DM], '/tai-khoan', '/'],
   // DA3 được duyệt: giám sát an toàn mở được Tổng quan (không có thẻ chấm công) và Việc cần xử lý (mục hồ sơ an toàn)
   ['giamsat', 'Giám sát an toàn', '/', ['Tổng quan', 'Màn hình cổng', ...AN_TOAN, 'Công nhân', 'Tổ đội', 'Nhà thầu', 'Việc cần xử lý', DM],
     '/bang-cong', '/'],
-  ['totruong', 'Tổ trưởng', '/', [...themAnToan(MENU_DAY_DU, ['Vi phạm']), DM], '/cau-hinh-cong', '/'],
-  ['nhansu', 'Nhân sự', '/', [...MENU_DAY_DU, DM], '/nhat-ky', '/'],
+  ['totruong', 'Tổ trưởng', '/', [...themAnToan(MENU_DAY_DU, ['Vi phạm']), PC, DM], '/cau-hinh-cong', '/'],
+  ['nhansu', 'Nhân sự', '/', [...MENU_DAY_DU, PC, NGAY_NGHI, DM], '/nhat-ky', '/'],
   ['baove', 'Bảo vệ', '/man-hinh-cong', ['Màn hình cổng', 'Lịch sử kiểm tra'], '/bang-cong', '/lich-su'],
 ]
 const CHUP_MENU = new Set(['totruong', 'baove', 'nhansu'])

@@ -6,8 +6,8 @@ import {
   duyetPhep, huyPhep, huyPhien, layDanhSachCongNhan, layNgayCong, suaPhien, themPhien, tuChoiPhep,
 } from '../../api/endpoints.js'
 import { useLamMoiCong } from '../../hooks/useLamMoiCong.js'
-import { gio, gioPhutChu, hhmm, ngay as ngayVN, soVN, thuNgay } from '../../lib/format.js'
-import { NHAT_KY, SUA_TAY_TIP, TRANG_THAI_PHEP, trangThaiNgay } from '../../lib/labels.js'
+import { gio, gioHomSau, gioPhutChu, hhmm, ngay as ngayVN, soVN, thuNgay } from '../../lib/format.js'
+import { chuThichNgay, NHAT_KY, SUA_TAY_TIP, TRANG_THAI_PHEP, trangThaiNgay } from '../../lib/labels.js'
 import { toast } from '../../lib/toast.js'
 import { Q, useQuyen } from '../../lib/quyen.js'
 import { LeaveForm } from './LeaveModal.jsx'
@@ -24,7 +24,7 @@ const MO_TA_THAO_TAC = {
 /** Dòng tóm tắt số liệu của ngày: giờ làm, muộn, về sớm, ra ngoài, công quy đổi */
 function DaySummary({ r }) {
   const parts = [
-    r.so_phut_lam ? `Làm ${gioPhutChu(r.so_phut_lam)}` : null,
+    r.so_phut_lam ? `Làm ${gioPhutChu(r.so_phut_lam)}${r.phut_lam_dem ? `, trong đó đêm ${gioPhutChu(r.phut_lam_dem)}` : ''}` : null,
     r.di_muon_phut ? `Muộn ${r.di_muon_phut} phút` : null,
     r.ve_som_phut && r.gio_ra ? `Về sớm ${r.ve_som_phut} phút` : null,
     r.phut_ra_ngoai ? `Ra ngoài ${r.phut_ra_ngoai} phút (${r.so_lan_ra_ngoai} lần)` : null,
@@ -33,6 +33,16 @@ function DaySummary({ r }) {
     r.cong_quy_doi ? `Công quy đổi ${soVN(r.cong_quy_doi)}` : null,
   ].filter(Boolean)
   return <div className="small muted num">{parts.join(' · ') || 'Chưa có số liệu công'}</div>
+}
+
+/** Ca của ngày: tên, giờ; ca đêm thì nhắc giờ nhập trước mốc nào là của sáng hôm sau. Ngày lễ, ngày ngừng việc thì ghi thêm tên, lý do */
+function CaCuaNgay({ r }) {
+  const { bat_dau, ket_thuc, qua_dem, moc_hom_sau: moc } = r.ca_gio
+  return (
+    <div className="small muted" style={{ whiteSpace: 'pre-line' }}>
+      {r.ca}, {gioHomSau(`${bat_dau}–${ket_thuc}`, qua_dem)}{moc && `. Giờ trước ${moc} là của sáng hôm sau`}{chuThichNgay(r) && `\n${chuThichNgay(r)}`}
+    </div>
+  )
 }
 
 /** Nhật ký lưu giờ có giây (giờ ở cổng chính xác tới giây); giây ":00" (giờ nhập tay) thì bỏ cho gọn: 17:00:00 -> 17:00 */
@@ -170,12 +180,14 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
           <div style={{ minWidth: 0 }}>
             {ten ? <div style={{ fontWeight: 600 }}>{ten} <span className="muted" style={{ fontWeight: 400 }}>· {ma}</span></div> : null}
             <div className="small muted">{thuNgay(ngay)}{note ? ` · ${note}` : ''}</div>
+            {r && <CaCuaNgay r={r} />}
           </div>
           {r && (
             <div className="text-end">
               <div className="d-flex gap-1 justify-content-end flex-wrap">
                 <Pill tone={stTone}>{stText}</Pill>
                 {(r.muon_co_phep || r.som_co_phep || phepHieuLuc.length > 0) && <Pill tone="info" className="no-dot">Có phép</Pill>}
+                {r.lam_ngay_le && <Pill tone="info" className="no-dot">Làm ngày lễ</Pill>}
                 {r.co_sua_tay && <Pill tone="neutral" className="no-dot" title={SUA_TAY_TIP}>Sửa tay</Pill>}
               </div>
               <DaySummary r={r} />
@@ -224,7 +236,7 @@ export default function ManualAttendanceModal({ worker, ngay, gioVao = '', gioRa
                 <Form onSubmit={submit} noValidate className="action-panel mt-3">
                   <div className="action-panel__head">
                     <b>{MO_TA_THAO_TAC[mode.type]}</b>
-                    {mode.seg && <span className="muted num">phiên {mode.seg.vao} – {mode.seg.ra ?? 'chưa ra'}</span>}
+                    {mode.seg && <span className="muted num">phiên {gioHomSau(mode.seg.vao, mode.seg.vao_hom_sau)} – {gioHomSau(mode.seg.ra, mode.seg.ra_hom_sau) ?? 'chưa ra'}</span>}
                     <button type="button" className="btn btn-text btn-icon btn-sm ms-auto" aria-label="Đóng" onClick={() => { setMode(null); setError('') }}><X size={16} /></button>
                   </div>
                   {mode.type === 'huy'

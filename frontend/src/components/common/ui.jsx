@@ -1,8 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Dropdown, Form, Pagination } from 'react-bootstrap'
+import { Button, Dropdown, Form, Pagination } from 'react-bootstrap'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Inbox, MoreHorizontal } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, Inbox, MoreHorizontal } from 'lucide-react'
 import { layDanhSachMauMat, STREAM_URL } from '../../api/endpoints.js'
 import { chuCaiDau } from '../../lib/format.js'
 import { Q, useQuyen } from '../../lib/quyen.js'
@@ -230,6 +230,28 @@ export function Segmented({ options, value, onChange, ariaLabel }) {
         </button>
       ))}
     </div>
+  )
+}
+
+/** "‹ Tháng 1/2027 ›": lùi, tới một kỳ (tuần, tháng, năm). ky: tên kỳ để đọc nút, vd "Tháng" -> "Tháng trước", "Tháng sau" */
+export function ChonKy({ ky, onLui, onToi, children }) {
+  return (
+    <div className="day-picker">
+      <Button variant="secondary" className="btn-icon" onClick={onLui} aria-label={`${ky} trước`}><ChevronLeft size={18} /></Button>
+      <span className="day-picker__label"><CalendarRange size={17} />{children}</span>
+      <Button variant="secondary" className="btn-icon" onClick={onToi} aria-label={`${ky} sau`}><ChevronRight size={18} /></Button>
+    </div>
+  )
+}
+
+/** Ô vuông để chọn; vùng bấm rộng hơn ô cho dễ bấm trên điện thoại. motPhan: mới chọn một phần (ô chọn cả trang); tat: không chọn được */
+export function OChon({ chon, motPhan = false, tat = false, onDoi, ten, children }) {
+  return (
+    <label className="vp-chon" onClick={(ev) => ev.stopPropagation()}>
+      <input type="checkbox" className="form-check-input" checked={chon} disabled={tat} onChange={onDoi} aria-label={ten}
+        ref={(o) => { if (o) o.indeterminate = motPhan }} />
+      {children}
+    </label>
   )
 }
 

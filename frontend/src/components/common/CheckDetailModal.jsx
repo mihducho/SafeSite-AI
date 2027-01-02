@@ -1,18 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Modal, Spinner } from 'react-bootstrap'
-import { ImageOff, PencilLine, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { ArrowLeft, ImageOff, PencilLine, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { danhGiaLuot, layChiTietLuot } from '../../api/endpoints.js'
 import { gio, soVN, thuNgay } from '../../lib/format.js'
-import { DO_BAO_HO, KET_QUA, LY_DO_GHI, MAT, thieuText } from '../../lib/labels.js'
+import { DO_BAO_HO, KET_QUA, LY_DO_GHI, MAT, thieuText, viSaoKhongAnh } from '../../lib/labels.js'
 import { toast } from '../../lib/toast.js'
 import { ChamCongCell } from './CheckTable.jsx'
 import ManualAttendanceModal from './ManualAttendanceModal.jsx'
 import { Q, useQuyen } from '../../lib/quyen.js'
 import { Skeleton, StatusBadge } from './ui.jsx'
 
-/** Cửa sổ chi tiết một lượt kiểm tra: ảnh lượt lớn (khung dọc) + số liệu + Đúng / Báo nhầm + Chấm thủ công. */
-export default function CheckDetailModal({ id, onHide }) {
+/**
+ * Cửa sổ chi tiết một lượt kiểm tra: ảnh lượt lớn (khung dọc) + số liệu + Đúng / Báo nhầm + Chấm thủ công.
+ * Lượt không lưu ảnh vì trùng một lượt ngay trước: nói rõ, có nút mở lượt có ảnh đó ngay trong cửa sổ này.
+ */
+export default function CheckDetailModal({ id: idMo, onHide }) {
+  const [khac, setKhac] = useState(null)   // { id, tuGio }: đang xem lượt có ảnh, mở từ lượt idMo lúc tuGio
+  useEffect(() => setKhac(null), [idMo])
+  const id = khac?.id ?? idMo
   const qc = useQueryClient()
   const co = useQuyen()
   const [manual, setManual] = useState(false)
@@ -81,7 +87,16 @@ export default function CheckDetailModal({ id, onHide }) {
               <div style={{ flex: '0 0 auto' }}>
                 {c.anh
                   ? <img src={c.anh} alt={`Ảnh lượt ${c.id}`} className="portrait" style={{ height: 'min(64vh, 620px)', width: 'calc(min(64vh, 620px) * 0.5625)' }} />
-                  : <div className="portrait thumb--empty" style={{ height: 360, width: 202, display: 'flex', color: '#94A3B8' }}><ImageOff size={32} /></div>}
+                  : (
+                    <div style={{ width: 202 }}>
+                      <div className="portrait thumb--empty" style={{ height: 360, width: 202, display: 'flex', color: '#94A3B8' }}><ImageOff size={32} /></div>
+                      <div className="small muted my-2">{viSaoKhongAnh(c)}</div>
+                      {c.anh_trung_luot && (
+                        <Button size="sm" variant="secondary" onClick={() => setKhac({ id: c.anh_trung_luot.id, tuGio: gio(c.thoi_diem) })}>Xem ảnh lượt {c.anh_trung_luot.gio}</Button>
+                      )}
+                    </div>
+                  )}
+                {khac && <Button size="sm" variant="secondary" className="mt-2" onClick={() => setKhac(null)}><ArrowLeft size={15} />Quay lại lượt {khac.tuGio}</Button>}
               </div>
               <div style={{ flex: "1 1 280px", minWidth: 280 }}>
                 <div className="mb-3">

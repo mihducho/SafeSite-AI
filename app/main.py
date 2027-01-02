@@ -37,7 +37,7 @@ from app.giam_sat_service import GiamSatService
 from app.ket_noi import SoKetNoi
 from app.models import User
 from app.phien_ban_csdl import kiem_tra_phien_ban
-from app.routers import api, bien_ban, frontend, giam_sat, ho_so, pages, stream, thong_bao, ws
+from app.routers import api, bien_ban, ca, frontend, giam_sat, ho_so, pages, stream, thong_bao, ws
 from app.services.bien_ban import CaiDat as CaiDatBienBan
 from app.services.cham_cong import ChamCongError, danh_dau_thieu_gio_ra, mui_gio, ngay_cong
 from app.services.cong_nhan import CongNhanError
@@ -239,8 +239,8 @@ def create_app(cfg: AppConfig | None = None, *, start_gate: bool | None = None, 
     async def _conflict(request: Request, exc: IntegrityError):
         return JSONResponse({"detail": "Dữ liệu bị trùng hoặc tham chiếu không hợp lệ"}, status_code=409)
 
-    for r in (pages.router, pages.docs_router, api.public, api.router, ho_so.router, giam_sat.router, bien_ban.router, thong_bao.router, ws.router,
-              stream.router, stream.giam_sat_router):
+    for r in (pages.router, pages.docs_router, api.public, api.router, ca.router, ho_so.router, giam_sat.router, bien_ban.router, thong_bao.router,
+              ws.router, stream.router, stream.giam_sat_router):
         app.include_router(r)
     # Bootstrap, CSS, JavaScript cua giao dien cu: phuc vu tu may (khong CDN), khong can dang nhap (trang /cu/login dung)
     app.mount("/static", StaticFiles(directory=Path(__file__).resolve().parent / "static"), name="static")

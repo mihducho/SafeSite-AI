@@ -682,12 +682,13 @@ def kb28():
         hdr = [c.value for c in ws[2]]
         print(f"  → EXCEL sheet 'Bang cong': {len(hdr)} cột = Mã, Họ tên, Tổ đội, 1..{th['so_ngay']}, "
               f"{', '.join(hdr[3 + th['so_ngay']:])}")
-        for row in ws.iter_rows(min_row=3, values_only=True):
+        for row in ws.iter_rows(min_row=3, max_row=ws.max_row - 2, values_only=True):  # hai dong cuoi: dong trong, dong chu thich
             print(f"    {row[0]}: ngày 1–4 = {list(row[3:7])} | tổng = {list(row[3 + th['so_ngay']:])}")
+        print(f"    {ws.cell(ws.max_row, 1).value}")
         ct = wb["Chi tiet"]
         print(f"  → EXCEL sheet 'Chi tiet': cột {[c.value for c in ct[1]]}")
         for row in ct.iter_rows(min_row=2, values_only=True):
-            print(f"    {list(row[:15])}")
+            print(f"    {list(row[:-1])}")  # tru cot Ghi chu
         k.done()
 
 

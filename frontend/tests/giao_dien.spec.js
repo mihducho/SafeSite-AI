@@ -16,6 +16,8 @@ const PAGES = [
   ['/bang-cong', 'Bảng công ngày'],
   ['/bang-cong-thang', 'Bảng công tháng'],
   ['/viec-can-xu-ly', 'Việc cần xử lý'],
+  ['/phan-ca', 'Phân ca'],
+  ['/ngay-nghi', 'Lễ, ngừng việc'],
   ['/cau-hinh-ca', 'Ca làm'],
   ['/cau-hinh-cong', 'Cấu hình cổng'],
   ['/tai-khoan', 'Tài khoản'],

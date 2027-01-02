@@ -16,19 +16,20 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.auth import authenticate, current_user, login_session
 from app.db import get_db, utcnow
 from app.config import mask_source
 from app.models import DANG_LAM, Attendance, AttendanceSegment, FaceSample, Gate, NhatKyChamCong, NhatKyHeThong, Phep, \
-    PpeCheck, Team, User, Worker
+    PpeCheck, Shift, Team, User, Worker
 from app.quyen import (BAO_CAO, CAU_HINH, CHAM_CONG_SUA, CHAM_CONG_XEM, CHUNG_CHI_XEM, CONG_NHAN_SUA, CONG_NHAN_XEM,
                        DANG_NHAP, DIEU_KIEN_XEM, LUOT_DANH_GIA, LUOT_HOM_NAY, MAN_HINH_CONG, MAU_MAT, NHAT_KY_HE_THONG,
-                       PHEP_DE_NGHI, PHEP_DUYET, SUC_KHOE, TAI_KHOAN, VAI_TRO, co_quyen, kiem_tra_cong_nhan, pham_vi_to,
-                       quyen_cua, ten_vai_tro, to_duoc_xem, vai_tro, yeu_cau)
+                       PHEP_DE_NGHI, PHEP_DUYET, SUC_KHOE, TAI_KHOAN, VAI_TRO, co_quyen, kiem_tra, kiem_tra_cong_nhan,
+                       pham_vi_to, quyen_cua, ten_vai_tro, to_duoc_xem, vai_tro, yeu_cau)
 from app.services import bao_cao, bao_ho, cham_cong, cong_nhan, dieu_kien, phep, quan_ly_ca, tai_khoan
-from app.services.ca import LichCa
+from app.services.ca import LichCa, chu_gio_ca
+from app.services.luot import anh_trung_luot
 from app.services.tinh_cong import LOAI_PHEP, THU
 from app.services.dang_ky_mat import CAMERA, NOI_DUNG_DONG_Y, UPLOAD, DangKyMatError
 from src.zone.zone import zone_to_pixels
@@ -108,10 +109,20 @@ def worker_json(w: Worker, tz, so_mau: int | None = None, xem_suc_khoe: bool = F
             "nha_thau_id": nt.id if nt else None, "ten_nha_thau": nt.ten if nt else None}
 
 
-def team_json(t: Team, so_cong_nhan: int | None = None) -> dict:
+def _ca_cua_to(db: Session, cac_to: list[Team]) -> dict[int, Shift]:
+    """Ca mac dinh cua cac to, doc mot lan (teams.ca_mac_dinh_id khong co relationship)."""
+    ids = {t.ca_mac_dinh_id for t in cac_to} - {None}
+    return {s.id: s for s in db.scalars(select(Shift).where(Shift.id.in_(ids)))} if ids else {}
+
+
+def team_json(t: Team, so_cong_nhan: int | None = None, cac_ca: dict[int, Shift] | None = None) -> dict:
+    """DA7: ca mac dinh cua to; null = theo ca chung. cac_ca: _ca_cua_to."""
+    ca = (cac_ca or {}).get(t.ca_mac_dinh_id)
     return {"id": t.id, "name": t.name, "contractor": t.contractor, "leader_name": t.leader_name,
             "so_cong_nhan": so_cong_nhan, "nha_thau_id": t.nha_thau_id,
-            "ten_nha_thau": t.nha_thau.ten if t.nha_thau else None}
+            "ten_nha_thau": t.nha_thau.ten if t.nha_thau else None,
+            "ca_mac_dinh_id": t.ca_mac_dinh_id, "ten_ca_mac_dinh": ca.name if ca is not None else None,
+            "gio_ca_mac_dinh": chu_gio_ca(ca.start_time, ca.end_time) if ca is not None else None}
 
 
 def sample_json(s: FaceSample, tz, phien_ban: str | None = None) -> dict:
@@ -124,13 +135,16 @@ def sample_json(s: FaceSample, tz, phien_ban: str | None = None) -> dict:
             "do_net": None if s.do_net is None else round(s.do_net, 1)}
 
 
-def check_json(c: PpeCheck, tz) -> dict:
+def check_json(c: PpeCheck, tz, anh_trung: dict[int, tuple[int, datetime]] | None = None) -> dict:
+    """anh_trung (luot.anh_trung_luot): luot khong co anh vi trung mot luot vua co anh -> anh_trung_luot {id, gio} cua luot do."""
+    trung = (anh_trung or {}).get(c.id)
     return {"id": c.id, "thoi_diem": _iso(c.checked_at, tz), "gio": cham_cong.gio_phut(c.checked_at, tz),
             "cong_id": c.gate_id,
             "cong_nhan": None if c.worker is None else {"id": c.worker.id, "ma": c.worker.code, "ten": c.worker.full_name},
             "trang_thai_mat": c.face_status, "diem": c.face_score, "ket_qua": c.result, "thieu": c.missing,
             "ty_le_co_mat": c.presence_ratio, "ly_do": c.reason, "thoi_gian_ms": c.duration_ms, "huong": c.direction,
             "hanh_dong": c.action, "ly_do_ghi": c.action_reason, "anh": f"/api/luot/{c.id}/anh" if c.image_path else None,
+            "anh_trung_luot": {"id": trung[0], "gio": cham_cong.gio_phut(trung[1], tz)} if trung is not None else None,
             "danh_gia": c.review_status, "chi_tiet": c.detail}
 
 
@@ -141,7 +155,7 @@ def attendance_json(a: Attendance, tz) -> dict:
             "phut_lam_dem": a.phut_lam_dem, "trang_thai": a.status, "ghi_chu": a.note,
             "updated_by": a.updated_by, "updated_at": _iso(a.updated_at, tz),
             "so_lan_ra_ngoai": a.so_lan_ra_ngoai, "phut_ra_ngoai": a.phut_ra_ngoai, "phut_cong_tac": a.phut_cong_tac,
-            "phien": [bao_cao.phien_json(s, tz) for s in sorted(a.segments, key=lambda s: s.vao_at)]}
+            "phien": [bao_cao.phien_json(s, tz, a.work_date) for s in sorted(a.segments, key=lambda s: s.vao_at)]}
 
 
 def nhat_ky_json(n: NhatKyChamCong, tz) -> dict:
@@ -249,6 +263,7 @@ class WorkerPatch(BaseModel):
     ngay_sinh: date | None = None
     nhom_huan_luyen: int | None = None
     kham_6_thang: bool | None = None
+    chuyen_to_tu_ngay: date | None = Field(None, description="DA7: ngày đầu ở tổ mới, chỉ dùng khi team_id đổi; bỏ trống = hôm nay")
 
 
 class ConsentIn(BaseModel):
@@ -299,19 +314,23 @@ def create_worker(body: WorkerIn, request: Request, db: Session = Depends(get_db
 @router.get("/cong-nhan/{worker_id}", tags=["cong nhan"])
 def get_worker(worker_id: int, request: Request, db: Session = Depends(get_db),
                user: User = Depends(yeu_cau(CONG_NHAN_XEM))):
+    """DA7: ca_hom_nay {id, name, start_time, end_time, qua_dem, nguon: phan_ca | to | ca_chung | gio_cong}; null = hôm nay ngoài thời gian
+    làm việc."""
     w = _worker(db, worker_id, user)
-    return worker_json(w, _tz(request), _sample_count(db, w.id, _phien_ban(request)), co_quyen(user, SUC_KHOE))
+    return {**worker_json(w, _tz(request), _sample_count(db, w.id, _phien_ban(request)), co_quyen(user, SUC_KHOE)),
+            "ca_hom_nay": bao_cao.ca_hom_nay(db, w, _state(request).settings["attendance"], utcnow())}
 
 
 @router.patch("/cong-nhan/{worker_id}", tags=["cong nhan"])
 def update_worker(worker_id: int, body: WorkerPatch, request: Request, db: Session = Depends(get_db),
                   user: User = Depends(yeu_cau(CONG_NHAN_SUA))):
     """DA3: đổi nhóm huấn luyện / khám 6 tháng -> điều kiện vào làm tính lại, ghi nhật ký hệ thống. Đặt "khám 6
-    tháng" cần quyền xem sức khoẻ. DA7: đổi tổ tính từ hôm nay, các ngày trước vẫn thuộc tổ cũ."""
+    tháng" cần quyền xem sức khoẻ. DA7: đổi tổ tính từ chuyen_to_tu_ngay (mặc định hôm nay), các ngày trước vẫn thuộc tổ cũ."""
     data = body.model_dump(exclude_unset=True)
+    tu_ngay = data.pop("chuyen_to_tu_ngay", None)
     if "kham_6_thang" in data and not co_quyen(user, SUC_KHOE):
         raise HTTPException(403, "Bạn không có quyền xem, sửa chi tiết khám sức khoẻ (dữ liệu sức khoẻ)")
-    w = cong_nhan.sua_cong_nhan(db, _get(db, Worker, worker_id, "công nhân"), data, user, _state(request).settings["attendance"])
+    w = cong_nhan.sua_cong_nhan(db, _get(db, Worker, worker_id, "công nhân"), data, user, _state(request).settings["attendance"], tu_ngay)
     return worker_json(w, _tz(request), _sample_count(db, w.id, _phien_ban(request)), co_quyen(user, SUC_KHOE))
 
 
@@ -378,7 +397,9 @@ def list_teams(db: Session = Depends(get_db), user: User = Depends(yeu_cau(CONG_
     q, to = select(Team).order_by(Team.name), pham_vi_to(user)
     if to is not None:
         q = q.where(Team.id == to)
-    return {"ds": [team_json(t, counts.get(t.id, 0)) for t in db.scalars(q)]}
+    cac_to = db.scalars(q).all()
+    cac_ca = _ca_cua_to(db, cac_to)
+    return {"ds": [team_json(t, counts.get(t.id, 0), cac_ca) for t in cac_to]}
 
 
 @router.post("/to-doi", status_code=201, tags=["to doi"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
@@ -388,7 +409,8 @@ def create_team(body: TeamIn, db: Session = Depends(get_db)):
 
 @router.patch("/to-doi/{team_id}", tags=["to doi"], dependencies=[Depends(yeu_cau(CONG_NHAN_SUA))])
 def update_team(team_id: int, body: TeamPatch, db: Session = Depends(get_db)):
-    return team_json(cong_nhan.sua_to_doi(db, _get(db, Team, team_id, "tổ đội"), body.model_dump(exclude_unset=True)))
+    t = cong_nhan.sua_to_doi(db, _get(db, Team, team_id, "tổ đội"), body.model_dump(exclude_unset=True))
+    return team_json(t, cac_ca=_ca_cua_to(db, [t]))
 
 
 # ---------- mau khuon mat ----------
@@ -523,16 +545,22 @@ def list_checks(request: Request, ngay: date | None = Query(None, description="Y
     if hanh_dong:
         stmt = stmt.where(PpeCheck.action == hanh_dong)
     tong = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    rows = db.scalars(stmt.order_by(PpeCheck.checked_at.desc(), PpeCheck.id.desc())
+    rows = db.scalars(stmt.options(selectinload(PpeCheck.worker)).order_by(PpeCheck.checked_at.desc(), PpeCheck.id.desc())
                       .offset((trang - 1) * so_dong).limit(so_dong)).all()
     return {"tong": tong, "trang": trang, "so_dong": so_dong, "so_trang": (tong + so_dong - 1) // so_dong,
-            "ds": [check_json(c, tz) for c in rows]}
+            "ds": _cac_luot_json(db, rows, tz)}
+
+
+def _cac_luot_json(db: Session, rows: list[PpeCheck], tz) -> list[dict]:
+    trung = anh_trung_luot(db, rows)
+    return [check_json(c, tz, trung) for c in rows]
 
 
 @router.get("/luot/{check_id}", tags=["luot kiem tra"])
 def get_check(check_id: int, request: Request, db: Session = Depends(get_db),
               user: User = Depends(yeu_cau(CHAM_CONG_XEM, LUOT_HOM_NAY))):
-    return check_json(_check(db, check_id, user, request), _tz(request))
+    """anh_trung_luot {id, gio}: lượt này không có ảnh vì cùng người, cùng lý do vừa có ảnh ở lượt đó trong 10 phút (DA7)."""
+    return _cac_luot_json(db, [_check(db, check_id, user, request)], _tz(request))[0]
 
 
 class ReviewIn(BaseModel):
@@ -546,7 +574,7 @@ def review_check(check_id: int, body: ReviewIn, request: Request, db: Session = 
     c = _check(db, check_id, user, request)
     c.review_status = body.danh_gia
     db.commit()
-    return check_json(c, _tz(request))
+    return _cac_luot_json(db, [c], _tz(request))[0]
 
 
 @router.get("/luot/{check_id}/anh", tags=["luot kiem tra"])
@@ -664,6 +692,10 @@ def _day_json(db: Session, a: Attendance, request: Request) -> dict:
     return bao_cao.chi_tiet_ngay(db, a.worker, a.work_date, _state(request).settings["attendance"], utcnow())
 
 
+def _phien_va_ngay(db: Session, s: AttendanceSegment, request: Request) -> dict:
+    return {"phien": bao_cao.phien_json(s, _tz(request), s.attendance.work_date), "ngay": _day_json(db, s.attendance, request)}
+
+
 @router.post("/phien", status_code=201, tags=["cham cong"])
 def add_segment(body: SegmentIn, request: Request, db: Session = Depends(get_db),
                 user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
@@ -672,7 +704,24 @@ def add_segment(body: SegmentIn, request: Request, db: Session = Depends(get_db)
     w = _worker(db, body.worker_id, user)
     s = cham_cong.them_phien(db, w, body.ngay, body.gio_vao, body.gio_ra, body.ly_do, user,
                              _state(request).settings["attendance"])
-    return {"phien": bao_cao.phien_json(s, _tz(request)), "ngay": _day_json(db, s.attendance, request)}
+    return _phien_va_ngay(db, s, request)
+
+
+class ManySegmentsIn(BaseModel):
+    worker_ids: list[int] = Field(description="1 đến 100 người")
+    ngay: date = Field(description="YYYY-MM-DD (ngày công)")
+    gio_vao: time | None = Field(None, description="Có: thêm một phiên cho từng người")
+    gio_ra: time | None = Field(None, description="Có giờ vào: bỏ trống = phiên đang mở. Không có giờ vào: đóng phiên chưa có giờ ra")
+    ly_do: str = Field(description="Bắt buộc")
+
+
+@router.post("/phien/nhieu-nguoi", status_code=201, tags=["cham cong"])
+def add_many_segments(body: ManySegmentsIn, request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
+    """Chấm bù cùng một giờ cho nhiều người (DA7). Một người sai thì không ghi cho ai; câu lỗi nêu đủ mã và tên những người sai."""
+    segs = cham_cong.cham_bu_nhieu_nguoi(db, body.worker_ids, body.ngay, body.gio_vao, body.gio_ra, body.ly_do, user,
+                                         _state(request).settings["attendance"])
+    return {"so_nguoi": len(segs)}
 
 
 @router.patch("/phien/{segment_id}", tags=["cham cong"])
@@ -681,7 +730,7 @@ def edit_segment(segment_id: int, body: SegmentPatch, request: Request, db: Sess
     """Chấm tay: sửa giờ vào / giờ ra của 1 phiên (kể cả đóng phiên thiếu giờ ra). Mỗi thay đổi 1 dòng nhật ký."""
     s = cham_cong.sua_phien(db, _get(db, AttendanceSegment, segment_id, "phiên"), body.gio_vao, body.gio_ra,
                             body.ly_do, user, _state(request).settings["attendance"])
-    return {"phien": bao_cao.phien_json(s, _tz(request)), "ngay": _day_json(db, s.attendance, request)}
+    return _phien_va_ngay(db, s, request)
 
 
 @router.post("/phien/{segment_id}/huy", tags=["cham cong"])
@@ -689,18 +738,32 @@ def cancel_segment(segment_id: int, body: ReasonIn, request: Request, db: Sessio
                    user: User = Depends(yeu_cau(CHAM_CONG_SUA))):
     s = cham_cong.huy_phien(db, _get(db, AttendanceSegment, segment_id, "phiên"), body.ly_do, user,
                             _state(request).settings["attendance"])
-    return {"phien": bao_cao.phien_json(s, _tz(request)), "ngay": _day_json(db, s.attendance, request)}
+    return _phien_va_ngay(db, s, request)
 
 
 # ---------- phep / giai trinh ----------
-class PhepIn(BaseModel):
+class NoiDungPhepIn(BaseModel):
     worker_id: int
-    ngay: date = Field(description="YYYY-MM-DD (ngày công)")
     loai: Literal[LOAI_PHEP] = Field(description="ve_som | di_muon | ra_ngoai_cong_viec | nghi_ca_ngay")
     tu_gio: time | None = Field(None, description="về sớm: giờ được về; ra ngoài: từ giờ")
     den_gio: time | None = Field(None, description="đi muộn: giờ dự kiến đến; ra ngoài: đến giờ")
     tinh_cong: bool | None = Field(None, description="mặc định: có cho ra_ngoai_cong_viec, không cho loại khác")
     ly_do: str = Field(description="Bắt buộc")
+
+
+class PhepIn(NoiDungPhepIn):
+    ngay: date = Field(description="YYYY-MM-DD (ngày công)")
+
+
+class PhepNhieuNgayIn(NoiDungPhepIn):
+    tu_ngay: date = Field(description="YYYY-MM-DD")
+    den_ngay: date = Field(description="YYYY-MM-DD, cả ngày này; tối đa 31 ngày")
+
+
+def _cac_phep_json(db: Session, ds: list[Phep], request: Request) -> list[dict]:
+    """mo_ta ghi "(hôm sau)" theo ca cua tung ngay: doc ca mot luot cho ca danh sach."""
+    tz, gio = _tz(request), phep.gio_ca_cua_phep(db, ds, _state(request).settings["attendance"])
+    return [bao_cao.phep_json(p, tz, gio.get(p.id)) for p in ds]
 
 
 @router.get("/phep", tags=["phep"])
@@ -709,12 +772,13 @@ def list_leaves(request: Request, worker_id: int | None = None, ngay: date | Non
                 trang_thai: Literal[phep.TRANG_THAI] | None = Query(None, description="cho_duyet / da_duyet / tu_choi / huy"),
                 db: Session = Depends(get_db), user: User = Depends(yeu_cau(CHAM_CONG_XEM, PHEP_DUYET))):
     """Liệt kê phép theo công nhân và / hoặc theo ngày (mới nhất trước). Không gửi trang_thai: mọi trạng thái trừ đã
-    huỷ (ca_huy=true: cả đã huỷ). Tổ trưởng: chỉ công nhân tổ mình."""
-    tz = _tz(request)
+    huỷ (ca_huy=true: cả đã huỷ). Tổ trưởng: chỉ công nhân tổ mình. dot (DA7): các phép tạo trong một lệnh từ ngày đến ngày và còn cùng
+    trạng thái có cùng giá trị này (id phép đầu của đợt)."""
     if worker_id is not None:
         _worker(db, worker_id, user)
     ds = phep.liet_ke(db, worker_id, ngay, tu, den, ca_huy, trang_thai, team_id=pham_vi_to(user))
-    return {"ds": [bao_cao.phep_json(p, tz) for p in ds]}
+    dot = {p.id: cac[0].id for cac in phep.gom_dot(ds) for p in cac}
+    return {"ds": [{**x, "dot": dot[x["id"]]} for x in _cac_phep_json(db, ds, request)]}
 
 
 @router.post("/phep", status_code=201, tags=["phep"])
@@ -724,7 +788,54 @@ def add_leave(body: PhepIn, request: Request, db: Session = Depends(get_db), use
     w = _worker(db, body.worker_id, user)
     p = phep.them_phep(db, w, body.ngay, body.loai, body.ly_do, user, _state(request).settings["attendance"],
                        tu_gio=body.tu_gio, den_gio=body.den_gio, tinh_cong=body.tinh_cong)
-    return bao_cao.phep_json(p, _tz(request))
+    return _cac_phep_json(db, [p], request)[0]
+
+
+@router.post("/phep/nhieu-ngay", status_code=201, tags=["phep"])
+def add_leave_range(body: PhepNhieuNgayIn, request: Request, db: Session = Depends(get_db), user: User = Depends(yeu_cau(PHEP_DE_NGHI))):
+    """Phép từ ngày đến ngày (DA7): mỗi ngày một dòng phép, bỏ ngày nghỉ hằng tuần và ngày lễ (bo_qua). Một ngày trùng phép khác hoặc ngoài
+    thời gian làm việc thì không tạo ngày nào. Quyền và trạng thái chờ duyệt như thêm một phép."""
+    w = _worker(db, body.worker_id, user)
+    ds, bo_qua = phep.them_phep_nhieu_ngay(db, w, body.tu_ngay, body.den_ngay, body.loai, body.ly_do, user,
+                                           _state(request).settings["attendance"], tu_gio=body.tu_gio, den_gio=body.den_gio,
+                                           tinh_cong=body.tinh_cong)
+    return {"so_ngay": len(ds), "phep": _cac_phep_json(db, ds, request),
+            "bo_qua": [{"ngay": d.isoformat(), "ly_do": vi_sao} for d, vi_sao in bo_qua]}
+
+
+CHI_HUY_PHEP_CHO_DUYET = "Bạn chỉ được huỷ phép đang chờ duyệt; phép đã duyệt do ban chỉ huy hoặc nhân sự huỷ"
+
+
+def _kiem_tra_huy_phep(user: User, p: Phep) -> None:
+    """Khong co quyen duyet (to truong): chi huy duoc phep dang cho duyet."""
+    if not co_quyen(user, PHEP_DUYET) and p.trang_thai != phep.CHO_DUYET:
+        raise HTTPException(403, CHI_HUY_PHEP_CHO_DUYET)
+
+
+class NhieuPhepIn(BaseModel):
+    hanh_dong: Literal["duyet", "tu_choi", "huy"]
+    ids: list[int] = Field(max_length=100, description="các phép của CÙNG một công nhân")
+    ly_do: str | None = Field(None, description="Bắt buộc khi từ chối, huỷ")
+
+
+@router.post("/phep/nhieu", tags=["phep"])
+def change_many_leaves(body: NhieuPhepIn, request: Request, db: Session = Depends(get_db),
+                       user: User = Depends(yeu_cau(PHEP_DE_NGHI, PHEP_DUYET))):
+    """Duyệt, từ chối hoặc huỷ nhiều phép của một công nhân trong một lệnh (DA7: cả đợt phép từ ngày đến ngày). Quyền như từng API một phép. Một
+    phép sai trạng thái thì không đổi phép nào."""
+    if body.hanh_dong != "huy":
+        kiem_tra(user, PHEP_DUYET)
+    ds = db.scalars(select(Phep).options(selectinload(Phep.worker)).where(Phep.id.in_(body.ids))).all()
+    thieu = sorted(set(body.ids) - {p.id for p in ds})
+    if thieu:
+        raise HTTPException(404, f"Không có phép id={', '.join(map(str, thieu))}")
+    for p in ds:
+        kiem_tra_cong_nhan(user, p.worker)
+        if body.hanh_dong == "huy":
+            _kiem_tra_huy_phep(user, p)
+    hanh_dong = {"duyet": phep.DUYET_PHEP, "tu_choi": phep.TU_CHOI_PHEP, "huy": phep.HUY_PHEP}[body.hanh_dong]
+    ds = phep.xu_ly_phep(db, ds, hanh_dong, body.ly_do, user, _state(request).settings["attendance"])
+    return {"so_phep": len(ds), "ds": _cac_phep_json(db, ds, request)}
 
 
 @router.post("/phep/{phep_id}/huy", tags=["phep"])
@@ -733,10 +844,9 @@ def cancel_leave(phep_id: int, body: ReasonIn, request: Request, db: Session = D
     """Huỷ phép chờ duyệt hoặc đã duyệt. Không có quyền duyệt (tổ trưởng): chỉ huỷ được phép đang chờ duyệt của tổ mình."""
     p = _get(db, Phep, phep_id, "phép")
     kiem_tra_cong_nhan(user, p.worker)
-    if not co_quyen(user, PHEP_DUYET) and p.trang_thai != phep.CHO_DUYET:
-        raise HTTPException(403, "Bạn chỉ được huỷ phép đang chờ duyệt; phép đã duyệt do ban chỉ huy hoặc nhân sự huỷ")
+    _kiem_tra_huy_phep(user, p)
     p = phep.huy_phep(db, p, body.ly_do, user, _state(request).settings["attendance"])
-    return bao_cao.phep_json(p, _tz(request))
+    return _cac_phep_json(db, [p], request)[0]
 
 
 class TuChoiIn(BaseModel):
@@ -750,7 +860,7 @@ def approve_leave(phep_id: int, request: Request, db: Session = Depends(get_db),
     p = _get(db, Phep, phep_id, "phép")
     kiem_tra_cong_nhan(user, p.worker)
     p = phep.duyet_phep(db, p, user, _state(request).settings["attendance"])
-    return bao_cao.phep_json(p, _tz(request))
+    return _cac_phep_json(db, [p], request)[0]
 
 
 @router.post("/phep/{phep_id}/tu-choi", tags=["phep"])
@@ -760,7 +870,7 @@ def reject_leave(phep_id: int, request: Request, body: TuChoiIn | None = None, d
     p = _get(db, Phep, phep_id, "phép")
     kiem_tra_cong_nhan(user, p.worker)
     p = phep.tu_choi_phep(db, p, body.ly_do if body else None, user, _state(request).settings["attendance"])
-    return bao_cao.phep_json(p, _tz(request))
+    return _cac_phep_json(db, [p], request)[0]
 
 
 # ---------- viec can xu ly ----------
@@ -827,7 +937,7 @@ def overview(request: Request, db: Session = Depends(get_db),
                              che_do=st.settings["gate"].get("che_do", "khuon_mat_bao_ho"), nguoi_xem=user,
                              dk_cfg=st.settings.get("dieu_kien"), bh_cfg=bao_ho.cau_hinh(st.settings))
     if "luot_moi_nhat" in data:
-        data["luot_moi_nhat"] = [check_json(c, tz) for c in data["luot_moi_nhat"]]
+        data["luot_moi_nhat"] = _cac_luot_json(db, data["luot_moi_nhat"], tz)
     data["cong"] = st.gate.status()
     return data
 
